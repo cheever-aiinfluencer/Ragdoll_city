@@ -1,0 +1,254 @@
+--!strict
+-- Studio-grade Weapons & Arsenal controller: ModalManager integration, category tabs, 4-slot quick bar & firing API.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local CustomAssetIds = require(Shared:WaitForChild("CustomAssetIds"))
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Types = require(Shared:WaitForChild("Types"))
+local ToyShopPanel = require(script.Parent:WaitForChild("ToyShopPanel"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
+local ModalManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ModalManager"))
+local AutoAimController = require(script.Parent.Parent:WaitForChild("Physics"):WaitForChild("AutoAimController") :: ModuleScript)
+
+export type ToybarDeps = { BindKeys: boolean? }
+local ToybarAndShopUi = {}
+
+local MODAL_ID = "Arsenal"
+local CATALOG = GameConfig.Toys.Catalog :: { [string]: ToyShopPanel.ToySpec }
+local QUICK_KEYS: { [Enum.KeyCode]: number } = {
+	[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
+}
+local initialized, shopOpen = false, false
+local screenGui: ScreenGui?, uiRefs: ToyShopPanel.ToyboxUiRefs?, tickThread: thread? = nil, nil, nil
+local connections: { RBXScriptConnection } = {}
+local cash, trialRemainingSec, lastCarSpawnAt, lastUseAt = 0, 0, 0, 0
+local unlockedSet: { [string]: boolean } = {}
+local quickSlots: { string } = { "TetherRope", "BaseballBat", "Pistol9mm", "Balloon" }
+local activeSlotIndex, activeCategory = 1, "All"
+local equippedToy: string? = "TetherRope"
+local trialToy: string? = nil
+
+local function on(sig: RBXScriptSignal, fn: (...any) -> ()) table.insert(connections, sig:Connect(fn)) end
+local function formatCash(amount: number): string
+	local r = math.floor(amount)
+	return if r >= 1000 then string.format("$%d,%03d", math.floor(r / 1000), r % 1000) else string.format("$%d", r)
+end
+local function resetStarterUnlocks()
+	table.clear(unlockedSet)
+	for _, id in GameConfig.Toys.Order do if CATALOG[id] and CATALOG[id].Cost <= 0 then unlockedSet[id] = true end end
+end
+local function isUsableToy(toyId: string): boolean
+	return unlockedSet[toyId] == true or (trialToy == toyId and trialRemainingSec > 0)
+end
+local function syncAutoAimContext(toyOverride: string?)
+	local toyId = if toyOverride ~= nil then toyOverride else equippedToy
+	local spec = if toyId then CATALOG[toyId] else nil
+	AutoAimController.SetToolContext(toyId, if spec then spec.Range else 55)
+end
+local function putInQuickSlot(toyId: string)
+	for i, id in quickSlots do if id == toyId then activeSlotIndex = i; return end end
+	quickSlots[activeSlotIndex] = toyId
+end
+local function setCardState(c: ToyShopPanel.ToyCardRefs, bg: Color3, txt: string, fg: Color3, sCol: Color3, sTr: number, ratio: number?)
+	c.ActionBtn.BackgroundColor3, c.ActionLabel.Text, c.ActionLabel.TextColor3 = bg, txt, fg
+	c.Stroke.Color, c.Stroke.Transparency = sCol, sTr
+	c.ProgressFill.Visible = ratio ~= nil
+	if ratio ~= nil then c.ProgressFill.Size = UDim2.fromScale(ratio, 1) end
+end
+
+local function refreshUi()
+	local refs = uiRefs
+	if not refs then return end
+	local C = UiTheme.Colors
+	refs.Modal.Visible, refs.QuickBar.Visible, refs.CashLabel.Text = shopOpen, not shopOpen, formatCash(cash)
+	refs.ToysToggleBtn.BackgroundColor3 = if shopOpen then C.AccentGold else C.AccentBlue
+	refs.ToysToggleBtn.TextColor3 = if shopOpen then C.PanelBg else C.TextMain
+
+	local unlockedCount = 0
+	for _, id in GameConfig.Toys.Order do
+		if unlockedSet[id] then unlockedCount += 1 end
+		local card, spec = refs.Cards[id], CATALOG[id]
+		if card and spec then
+			card.Root.Visible = (activeCategory == "All" or card.Category == activeCategory)
+			if equippedToy == id then setCardState(card, C.CashGreen, "EQUIPPED", C.PanelBg, C.CashGreen, 0.05)
+			elseif (not unlockedSet[id]) and trialToy == id and trialRemainingSec > 0 then
+				setCardState(card, C.AccentPurple, string.format("TRIAL %ds", math.ceil(trialRemainingSec)), C.TextMain, C.AccentPurple, 0.1)
+			elseif unlockedSet[id] then setCardState(card, C.SlowMoCyan, "EQUIP", C.PanelBg, C.PanelStroke, 0.3)
+			elseif cash >= spec.Cost then setCardState(card, C.AccentGold, string.format("BUY $%d", spec.Cost), C.PanelBg, C.AccentGold, 0.15)
+			else setCardState(card, C.PillBg, string.format("$%d", spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
+		end
+	end
+	refs.UnlockedLabel.Text = string.format("%d / %d UNLOCKED", unlockedCount, #GameConfig.Toys.Order)
+	for cat, tabBtn in refs.Tabs do
+		local sel = cat == activeCategory
+		tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
+	end
+	for i, sRef in refs.QuickSlots do
+		local slotId = quickSlots[i]
+		local spec, isEq = if slotId then CATALOG[slotId] else nil, slotId ~= nil and slotId == equippedToy
+		sRef.NameLabel.Text = if spec then spec.Name else "---"
+		sRef.Accent.BackgroundColor3 = if spec then spec.Color else C.PanelStroke
+		sRef.Button.BackgroundColor3 = if isEq then C.PanelBg else C.PanelLight
+		sRef.Stroke.Color, sRef.Stroke.Transparency = if isEq then C.SlowMoCyan else C.PanelStroke, if isEq then 0.05 else 0.55
+		local iconId = if slotId then CustomAssetIds.GetIcon("Weapons", slotId) else nil
+		if iconId then
+			sRef.IconImage.Image, sRef.IconImage.Visible = iconId, true
+			sRef.NameLabel.Visible = false
+		else
+			sRef.IconImage.Visible = false
+			sRef.NameLabel.Visible = true
+		end
+	end
+
+	local spec = if equippedToy then CATALOG[equippedToy] else nil
+	if spec then
+		refs.ActiveToyName.Text, refs.ActiveToyKind.Text = spec.Name, string.upper(spec.Category)
+		refs.ActiveToyKind.BackgroundColor3 = ToyShopPanel.CategoryColors[spec.Category] or C.SlowMoCyan
+		refs.UseToyBtn.Text = if equippedToy == "TetherRope" then "HOLD [R]" else "FIRE"
+		refs.UseToyBtn.BackgroundColor3, refs.UseToyBtn.TextColor3 = if equippedToy == "TetherRope" then C.AccentGold else C.CashGreen, C.PanelBg
+	else
+		refs.ActiveToyName.Text, refs.ActiveToyKind.Text = "Unarmed (Fists)", "MELEE"
+		refs.ActiveToyKind.BackgroundColor3, refs.UseToyBtn.BackgroundColor3 = C.PanelLight, C.PanelLight
+		refs.UseToyBtn.Text, refs.UseToyBtn.TextColor3 = "PUNCH", C.TextMain
+	end
+	refs.TrialBadge.Visible = trialToy ~= nil and trialRemainingSec > 0
+	if refs.TrialBadge.Visible then refs.TrialBadge.Text = string.format("TRIAL %ds", math.ceil(trialRemainingSec)) end
+end
+
+local function equipToyLocalAndServer(toyId: string)
+	if not isUsableToy(toyId) then return end
+	putInQuickSlot(toyId); equippedToy = toyId; syncAutoAimContext(toyId); refreshUi()
+	Remotes.get(Remotes.Names.RequestEquipToy):FireServer(toyId)
+end
+
+local function computeAimRaycast(range: number): (Vector3, Vector3, Vector3, BasePart?)
+	local cam, player = Workspace.CurrentCamera, Players.LocalPlayer
+	local char = if player then player.Character else nil
+	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	local camPos = if cam then cam.CFrame.Position else Vector3.new(0, 6, 0)
+	local camDir = if cam then cam.CFrame.LookVector else Vector3.new(0, 0, -1)
+	local params = RaycastParams.new(); params.FilterType = Enum.RaycastFilterType.Exclude
+	if char then params.FilterDescendantsInstances = { char } end
+	local hit = Workspace:Raycast(camPos, camDir * math.max(range, 80), params)
+	local hitPos = if hit then hit.Position else camPos + camDir * range
+	local hitPart = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
+	local origin = if hrp and hrp:IsA("BasePart") then hrp.Position + Vector3.new(0, 1.5, 0) else camPos
+	local delta = hitPos - origin
+	return origin, (if delta.Magnitude > 0.5 then delta.Unit else camDir), hitPos, hitPart
+end
+
+function ToybarAndShopUi.UseEquippedToy()
+	if not equippedToy then return end
+	local spec, now = CATALOG[equippedToy], os.clock()
+	if not spec or (now - lastUseAt) < math.min(spec.Cooldown * 0.65, 0.25) then return end
+	lastUseAt = now
+	local origin, lookDir, hitPos, hitPart = computeAimRaycast(spec.Range)
+	local aimPos, aimPart = AutoAimController.GetAimTarget(spec.Range, nil)
+	if aimPos and aimPart then
+		hitPos, hitPart = aimPos, aimPart
+		if (hitPos - origin).Magnitude > 0.2 then lookDir = (hitPos - origin).Unit end
+	end
+	Remotes.get(Remotes.Names.RequestUseToy):FireServer(equippedToy, origin, lookDir, hitPos, hitPart)
+end
+
+function ToybarAndShopUi.FireActiveWeapon(): boolean
+	if not equippedToy or equippedToy == "Fists" or equippedToy == "TetherRope" then return false end
+	ToybarAndShopUi.UseEquippedToy(); return true
+end
+
+function ToybarAndShopUi.CycleWeapon(delta: number)
+	local step = if delta >= 0 then 1 else -1
+	for offset = 1, #quickSlots do
+		local idx = ((activeSlotIndex - 1 + step * offset) % #quickSlots) + 1
+		if quickSlots[idx] and isUsableToy(quickSlots[idx]) then activeSlotIndex = idx; equipToyLocalAndServer(quickSlots[idx]); return end
+	end
+end
+
+function ToybarAndShopUi.GetEquippedToy(): string? return equippedToy end
+function ToybarAndShopUi.IsShopOpen(): boolean return shopOpen end
+function ToybarAndShopUi.OpenShop() if not shopOpen then shopOpen = true; refreshUi(); ModalManager.Open(MODAL_ID) end end
+function ToybarAndShopUi.CloseShop() if shopOpen then ModalManager.Close(MODAL_ID) end end
+function ToybarAndShopUi.ToggleShop() if shopOpen then ToybarAndShopUi.CloseShop() else ToybarAndShopUi.OpenShop() end end
+
+local function applySnapshot(snapshot: Types.HudSnapshot)
+	cash = snapshot.Cash or 0; resetStarterUnlocks()
+	if snapshot.UnlockedToys then for _, id in snapshot.UnlockedToys do unlockedSet[id] = true end end
+	if snapshot.EquippedToy ~= nil then
+		equippedToy = snapshot.EquippedToy :: any
+		if equippedToy then putInQuickSlot(equippedToy) end
+	end
+	trialToy, trialRemainingSec = snapshot.TrialToy :: any, snapshot.TrialRemainingSec or 0
+	syncAutoAimContext(); refreshUi()
+end
+
+local function onInputBegan(input: InputObject, gp: boolean)
+	if gp or UserInputService:GetFocusedTextBox() ~= nil then return end
+	if input.KeyCode == Enum.KeyCode.B then ToybarAndShopUi.ToggleShop(); return end
+	if ModalManager.IsAnyOpen() then return end
+	local slotIdx = QUICK_KEYS[input.KeyCode]
+	if slotIdx and quickSlots[slotIdx] then activeSlotIndex = slotIdx; equipToyLocalAndServer(quickSlots[slotIdx]) end
+end
+
+function ToybarAndShopUi.Init(deps: ToybarDeps?)
+	if initialized then return end
+	initialized = true; resetStarterUnlocks(); AutoAimController.Init()
+	local player = Players.LocalPlayer
+	if not player then return end
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder, gui.IgnoreGuiInset = "RagdollToyboxUi", false, 14, false
+	gui.ScreenInsets, gui.ZIndexBehavior, gui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, player:WaitForChild("PlayerGui")
+	screenGui = gui
+
+	local refs = ToyShopPanel.build(gui, connections)
+	uiRefs = refs
+	ModalManager.Register(MODAL_ID, {
+		Close = function() shopOpen = false; refreshUi() end,
+		IsOpen = function(): boolean return shopOpen end,
+		FocusTarget = refs.FirstFocus,
+	})
+	on(refs.ToysToggleBtn.Activated, ToybarAndShopUi.ToggleShop)
+	on(refs.CloseBtn.Activated, ToybarAndShopUi.CloseShop)
+	on(refs.UseToyBtn.Activated, ToybarAndShopUi.UseEquippedToy)
+	on(refs.SpawnCarBtn.Activated, function()
+		if os.clock() - lastCarSpawnAt < 0.5 then return end
+		lastCarSpawnAt = os.clock(); Remotes.get(Remotes.Names.RequestSpawnVehicle):FireServer("MuscleCar")
+	end)
+	for cat, tabBtn in refs.Tabs do on(tabBtn.Activated, function() activeCategory = cat; refreshUi() end) end
+	for _, card in refs.Cards do
+		on(card.ActionBtn.Activated, function()
+			if isUsableToy(card.ToyId) then equipToyLocalAndServer(card.ToyId)
+			else Remotes.get(Remotes.Names.RequestBuyToy):FireServer(card.ToyId) end
+		end)
+	end
+	for _, sRef in refs.QuickSlots do
+		on(sRef.Button.Activated, function() activeSlotIndex = sRef.Index; if quickSlots[sRef.Index] then equipToyLocalAndServer(quickSlots[sRef.Index]) end end)
+	end
+	if deps == nil or deps.BindKeys ~= false then on(UserInputService.InputBegan, onInputBegan) end
+	on(Remotes.get(Remotes.Names.HudStateSync).OnClientEvent, applySnapshot)
+	tickThread = task.spawn(function()
+		while initialized do task.wait(0.5); if trialRemainingSec > 0 then trialRemainingSec = math.max(0, trialRemainingSec - 0.5); refreshUi() end end
+	end)
+	syncAutoAimContext(); refreshUi()
+end
+
+function ToybarAndShopUi.Destroy()
+	ModalManager.Unregister(MODAL_ID)
+	local refs = uiRefs
+	initialized, shopOpen, uiRefs = false, false, nil
+	if tickThread then task.cancel(tickThread); tickThread = nil end
+	for _, conn in connections do conn:Disconnect() end
+	table.clear(connections)
+	if refs then
+		if refs.ToysToggleBtn.Parent then refs.ToysToggleBtn:Destroy() end
+		if refs.SpawnCarBtn.Parent then refs.SpawnCarBtn:Destroy() end
+	end
+	if screenGui then screenGui:Destroy(); screenGui = nil end
+end
+
+return ToybarAndShopUi

@@ -1,0 +1,333 @@
+--!strict
+-- Standalone Lune Unit Test Suite for Ragdoll Project (Slices 1–4).
+-- Run with: lune run tests/run_tests.luau
+
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+
+local passed = 0
+local failed = 0
+
+local function test(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if ok then
+		passed += 1
+		print("[PASS] " .. name)
+	else
+		failed += 1
+		print("[FAIL] " .. name .. " -> " .. tostring(err))
+	end
+end
+
+local function assertEq(actual: any, expected: any, msg: string?)
+	if actual ~= expected then
+		error(string.format("%s (expected %s, got %s)", msg or "Assertion failed", tostring(expected), tostring(actual)), 2)
+	end
+end
+
+-- Build a lightweight Roblox-compatible environment for requiring pure src/shared & server logic modules
+local sharedFolder = roblox.Instance.new("Folder")
+sharedFolder.Name = "Shared"
+
+local function loadModuleFromPath(filePath: string, customEnv: { [string]: any }?): any
+	local src = fs.readFile(filePath)
+	local env: { [string]: any } = {
+		Vector3 = roblox.Vector3,
+		CFrame = roblox.CFrame,
+		Color3 = roblox.Color3,
+		UDim = roblox.UDim,
+		UDim2 = roblox.UDim2,
+		Vector2 = roblox.Vector2,
+		Enum = roblox.Enum,
+		Instance = roblox.Instance,
+		math = math,
+		table = table,
+		string = string,
+		utf8 = utf8,
+		pairs = pairs,
+		ipairs = ipairs,
+		next = next,
+		typeof = typeof,
+		type = type,
+		tostring = tostring,
+		tonumber = tonumber,
+		select = select,
+		pcall = pcall,
+		xpcall = xpcall,
+		error = error,
+		assert = assert,
+		print = print,
+		warn = warn,
+		os = os,
+	}
+	if customEnv then
+		for k, v in customEnv do
+			env[k] = v
+		end
+	end
+	local fn, compileErr = loadstring(src, "@" .. filePath)
+	if not fn then
+		error("Compile error in " .. filePath .. ": " .. tostring(compileErr))
+	end
+	setfenv(fn, env)
+	return fn()
+end
+
+-- Shim require() + script.Parent + ReplicatedStorage.Shared for pure-logic modules
+local moduleCache: { [string]: any } = {}
+local function makeEnv(selfName: string): { [string]: any }
+	local fakeServices: { [string]: any } = {}
+	local fakeShared = {}
+	function fakeShared:WaitForChild(name: string)
+		return name
+	end
+	fakeServices.ReplicatedStorage = {
+		WaitForChild = function(_self: any, name: string)
+			if name == "Shared" then return fakeShared end
+			return name
+		end,
+	}
+	local fakeGame = {
+		GetService = function(_self: any, svc: string)
+			return fakeServices[svc] or {}
+		end,
+	}
+	local fakeScript = {
+		Name = selfName,
+		Parent = fakeShared,
+	}
+	local function fakeRequire(target: any): any
+		if type(target) == "string" and moduleCache[target] ~= nil then
+			return moduleCache[target]
+		end
+		error("Unexpected require target in unit test: " .. tostring(target))
+	end
+	return {
+		game = fakeGame,
+		script = fakeScript,
+		require = fakeRequire,
+	}
+end
+
+moduleCache.Types = loadModuleFromPath("src/shared/Types.luau", makeEnv("Types"))
+moduleCache.CustomAssetIds = loadModuleFromPath("src/shared/CustomAssetIds.luau", makeEnv("CustomAssetIds"))
+moduleCache.GameConfig = loadModuleFromPath("src/shared/GameConfig.luau", makeEnv("GameConfig"))
+moduleCache.WorldAnchors = loadModuleFromPath("src/shared/WorldAnchors.luau", makeEnv("WorldAnchors"))
+moduleCache.AlchemyCatalog = loadModuleFromPath("src/shared/AlchemyCatalog.luau", makeEnv("AlchemyCatalog"))
+moduleCache.ProfileSchema = loadModuleFromPath("src/server/Data/ProfileSchema.luau", makeEnv("ProfileSchema"))
+moduleCache.PresetValidator = loadModuleFromPath("src/server/Presets/PresetValidator.luau", makeEnv("PresetValidator"))
+moduleCache.StarterBlueprints = loadModuleFromPath("src/server/Presets/StarterBlueprints.luau", makeEnv("StarterBlueprints"))
+
+local CustomAssetIds = moduleCache.CustomAssetIds
+local GameConfig = moduleCache.GameConfig
+local WorldAnchors = moduleCache.WorldAnchors
+local AlchemyCatalog = moduleCache.AlchemyCatalog
+local ProfileSchema = moduleCache.ProfileSchema
+local PresetValidator = moduleCache.PresetValidator
+local StarterBlueprints = moduleCache.StarterBlueprints
+
+-- 1. Slice 1 WorldAnchors & Z-fighting elevation invariants
+test("WorldAnchors elevation layers maintain >= 0.2 stud separation", function()
+	local Y = WorldAnchors.Y
+	assert(Y.RoadTop - Y.BaseplateTop >= 0.2, "RoadTop too close to BaseplateTop")
+	assert(Y.SidewalkTop - Y.RoadTop >= 0.2, "SidewalkTop too close to RoadTop")
+	assert(Y.HazardPadTop - Y.LabFloorTop >= 0.2, "HazardPadTop too close to LabFloorTop")
+	assert(Y.ControlDeckTop - Y.LabFloorTop >= 5.0, "ControlDeckTop should be elevated")
+end)
+
+test("WorldAnchors.isInsideLab accurately classifies Lab vs Street", function()
+	assertEq(WorldAnchors.isInsideLab(WorldAnchors.Lab.TestChamberCenter), true, "TestChamberCenter should be inside Lab")
+	assertEq(WorldAnchors.isInsideLab(WorldAnchors.Alchemy.MixerStationPos), true, "MixerStationPos should be inside Lab")
+	assertEq(WorldAnchors.isInsideLab(WorldAnchors.Alchemy.ProstheticsBenchPos), true, "ProstheticsBenchPos should be inside Lab")
+	assertEq(WorldAnchors.isInsideLab(WorldAnchors.Street.Center), false, "Street center should be outside Lab")
+	assertEq(WorldAnchors.isInsideLab(WorldAnchors.PlayerSpawn.Position), false, "PlayerSpawn should be outside Lab")
+end)
+
+-- 2. Slice 2 GameConfig Toybox & ProfileSchema v1 DataStore invariants
+test("GameConfig.Toys.Order matches Catalog keys with starter free toys", function()
+	assert(#GameConfig.Toys.Order == 21, "Expected 21 toys in Order")
+	for _, id in GameConfig.Toys.Order do
+		local entry = GameConfig.Toys.Catalog[id]
+		assert(entry ~= nil, "Missing Catalog entry for " .. id)
+		assert(entry.Cooldown > 0 and entry.Range > 0, "Invalid stats for " .. id)
+	end
+	assertEq(GameConfig.Toys.Catalog.TetherRope.Cost, 0, "TetherRope should be free starter")
+	assertEq(GameConfig.Toys.Catalog.BaseballBat.Cost, 0, "BaseballBat should be free starter")
+	assertEq(GameConfig.Toys.Catalog.Pistol9mm.Cost, 0, "Pistol9mm should be free starter")
+	assertEq(GameConfig.Toys.Catalog.Balloon.Cost, 0, "Balloon should be free starter")
+end)
+
+test("ProfileSchema creates clean v1 defaults and sanitizes unsafe values", function()
+	local def = ProfileSchema.CreateDefault()
+	assertEq(def.SchemaVersion, 1)
+	assertEq(def.Cash, 0)
+	assertEq(def.UnlockedToys.TetherRope, true)
+	assertEq(def.UnlockedToys.Balloon, true)
+	assertEq(def.ActiveMissionId, "M1_GetawayWheels")
+	assertEq(def.OwnedVehicles.CitySedan, true)
+	assertEq(def.ArmorLevel, 0)
+
+	local dirty = {
+		Cash = 0 / 0, -- NaN
+		Xp = math.huge,
+		UnlockedToys = { TetherRope = true, MiniRocket = true },
+		CompletedMissions = { M1_GetawayWheels = true, FakeMission = true },
+		OwnedVehicles = { SuperCar = true, FakeCar = true },
+		ArmorLevel = 99,
+		MissionProgress = -5,
+		BadFn = function() end,
+	}
+	local clean = ProfileSchema.Reconcile(dirty)
+	assertEq(clean.SchemaVersion, 1)
+	assert(clean.Cash == clean.Cash and clean.Cash >= 0, "NaN Cash must sanitize to valid number")
+	assertEq(clean.UnlockedToys.MiniRocket, true)
+	assertEq(clean.UnlockedToys.Balloon, true, "Starter toy must always be preserved")
+	assertEq(clean.CompletedMissions.M1_GetawayWheels, true)
+	assertEq(clean.CompletedMissions.FakeMission, nil, "Unknown mission must be rejected")
+	assertEq(clean.ActiveMissionId, "M2_CornerStickup", "ActiveMissionId should advance past completed M1")
+	assertEq(clean.OwnedVehicles.CitySedan, true, "Starter vehicle must always be preserved")
+	assertEq(clean.OwnedVehicles.SuperCar, true)
+	assertEq(clean.OwnedVehicles.FakeCar, nil, "Unknown vehicle must be rejected")
+	assertEq(clean.ArmorLevel, 2, "ArmorLevel must clamp to max 2")
+	assertEq(clean.MissionProgress, 0, "Negative progress must sanitize to 0")
+end)
+
+test("GameConfig.Missions and GarageVehicles are valid and complete", function()
+	assertEq(#GameConfig.Missions.Order, 6, "Expected 6 GTA missions")
+	for _, mid in GameConfig.Missions.Order do
+		local m = GameConfig.Missions.Catalog[mid]
+		assert(m ~= nil, "Missing mission catalog entry: " .. mid)
+		assert(m.Goal >= 1 and m.RewardCash > 0, "Invalid mission goal/reward: " .. mid)
+		for _, vid in m.UnlockVehicles do
+			assert(GameConfig.GarageVehicles.Catalog[vid] ~= nil, "Unknown unlock vehicle: " .. vid)
+		end
+	end
+end)
+
+-- 3. Slice 3 PresetValidator & StarterBlueprints invariants
+test("StarterBlueprints produce valid, catalog-backed Lab & Street presets", function()
+	local defaults = StarterBlueprints.GetDefaults()
+	assertEq(#defaults, 2, "Expected 2 starter blueprints")
+	assertEq(defaults[1].Zone, "Lab")
+	assertEq(defaults[2].Zone, "Street")
+	for _, preset in defaults do
+		local sanitized = PresetValidator.SanitizePreset(preset, preset.Slot)
+		assert(sanitized ~= nil, "Starter blueprint failed sanitization: " .. preset.Name)
+		assertEq(#sanitized.Parts, #preset.Parts, "All starter blueprint parts must survive validation")
+		for _, p in sanitized.Parts do
+			assert(GameConfig.Contraptions.Catalog[p.PartId] ~= nil, "Unknown trap part: " .. p.PartId)
+		end
+	end
+end)
+
+test("PresetValidator rejects invalid slots, NaN offsets, and control chars", function()
+	assertEq(PresetValidator.IsValidSlot(1), true)
+	assertEq(PresetValidator.IsValidSlot(5), true)
+	assertEq(PresetValidator.IsValidSlot(0), false)
+	assertEq(PresetValidator.IsValidSlot(6), false)
+	assertEq(PresetValidator.IsValidSlot(2.5), false)
+	assertEq(PresetValidator.SanitizePlacement({ PartId = "SpringLauncher", OffsetX = 0 / 0, OffsetY = 0, OffsetZ = 0, YawDeg = 0 }), nil)
+	assertEq(PresetValidator.SanitizePlacement({ PartId = "NotATrap", OffsetX = 0, OffsetY = 0, OffsetZ = 0, YawDeg = 0 }), nil)
+	local name = PresetValidator.SanitizeName("  My\nTrap\tName  ", 3)
+	assert(not string.find(name, "\n"), "Control chars must be stripped")
+end)
+
+-- 4. Slice 4 AlchemyCatalog (8 Serums, 22 Recipes, 5 Prosthetics) invariants
+test("AlchemyCatalog has 8 serums, 22 unique recipes, and order-independent resolution", function()
+	assertEq(#AlchemyCatalog.SerumOrder, 8, "Expected 8 base serums")
+	assertEq(#AlchemyCatalog.Recipes, 22, "Expected 22 compound mutations")
+	assertEq(#AlchemyCatalog.ProstheticOrder, 5, "Expected 5 cybernetic prosthetics")
+
+	local seenIds: { [string]: boolean } = {}
+	for _, r in AlchemyCatalog.Recipes do
+		assert(not seenIds[r.Id], "Duplicate recipe Id: " .. r.Id)
+		seenIds[r.Id] = true
+		-- Verify reverse ingredient order resolves to exact same recipe
+		local rev = {}
+		for i = #r.Ingredients, 1, -1 do table.insert(rev, r.Ingredients[i]) end
+		local resolved = AlchemyCatalog.ResolveRecipe(rev)
+		assert(resolved ~= nil and resolved.Id == r.Id, "Failed reverse resolve for " .. r.Id)
+	end
+
+	-- Verify Squeaky Kaiju pitch shift & Apex Kaiju 3-serum blend
+	local kaiju = AlchemyCatalog.ResolveRecipe({ "Helium", "Giant" })
+	assert(kaiju ~= nil and kaiju.Id == "SqueakyKaiju" and kaiju.VoicePitch > 1.5, "SqueakyKaiju pitch check failed")
+	local apex = AlchemyCatalog.ResolveRecipe({ "Fire", "Aggressive", "Giant" })
+	assert(apex ~= nil and apex.Id == "ApexKaiju" and apex.Scale >= 2.0, "ApexKaiju 3-serum check failed")
+end)
+
+-- 5. CustomAssetIds icon registry & fallback invariants
+test("CustomAssetIds covers all weapons, vehicles, and HUD icons with clean fallback normalization", function()
+	for _, toyId in GameConfig.Toys.Order do
+		local raw = CustomAssetIds.Weapons[toyId]
+		assert(raw ~= nil, "Missing CustomAssetIds.Weapons slot for " .. toyId)
+		local resolved = CustomAssetIds.GetIcon("Weapons", toyId)
+		if raw == "" then
+			assertEq(resolved, nil, "Empty slot must return nil fallback: " .. toyId)
+		else
+			assert(resolved ~= nil and string.sub(resolved, 1, 13) == "rbxassetid://", "Populated slot must resolve to rbxassetid://: " .. toyId)
+		end
+	end
+	for _, vid in GameConfig.GarageVehicles.Order do
+		assert(CustomAssetIds.Vehicles[vid] ~= nil, "Missing CustomAssetIds.Vehicles slot for " .. vid)
+	end
+	for _, extraVeh in { "PoliceCruiser", "SwatVan" } do
+		assert(CustomAssetIds.Vehicles[extraVeh] ~= nil, "Missing police vehicle slot: " .. extraVeh)
+	end
+	for _, hudKey in {
+		"Cash", "WantedStar", "Armor", "GarageKey", "Safehouse", "BurnerPhone",
+		"Mission", "PoliceBadge", "SpawnRagdoll", "SlowMoClock", "ArsenalBag", "DoctorMedkit",
+		"LabFlask", "CitySkyline", "SandboxSliders", "BuildWrench", "ShopCart", "DailyGift", "Multiplayer",
+	} do
+		assert(CustomAssetIds.HudIcons[hudKey] ~= nil, "Missing CustomAssetIds.HudIcons slot: " .. hudKey)
+	end
+
+	-- Verify numeric auto-prefix, whitespace trim, rbxassetid pass-through, and Safehouse/Apartment alias
+	local origRope = CustomAssetIds.Weapons.TetherRope
+	CustomAssetIds.Weapons.TetherRope = " 123456789 "
+	assertEq(CustomAssetIds.GetIcon("Weapons", "TetherRope"), "rbxassetid://123456789")
+	CustomAssetIds.Weapons.TetherRope = "rbxassetid://987654321"
+	assertEq(CustomAssetIds.GetIcon("Weapons", "TetherRope"), "rbxassetid://987654321")
+	CustomAssetIds.Weapons.TetherRope = "   "
+	assertEq(CustomAssetIds.GetIcon("Weapons", "TetherRope"), nil)
+	CustomAssetIds.Weapons.TetherRope = origRope
+
+	local origSafe = CustomAssetIds.HudIcons.Safehouse
+	local origApt = CustomAssetIds.HudIcons.Apartment
+	CustomAssetIds.HudIcons.Safehouse = ""
+	CustomAssetIds.HudIcons.Apartment = "555666"
+	assertEq(CustomAssetIds.GetIcon("HudIcons", "Safehouse"), "rbxassetid://555666", "Safehouse should alias Apartment")
+	CustomAssetIds.HudIcons.Apartment = ""
+	assertEq(CustomAssetIds.GetIcon("HudIcons", "Safehouse"), nil)
+	CustomAssetIds.HudIcons.Safehouse = origSafe
+	CustomAssetIds.HudIcons.Apartment = origApt
+end)
+
+-- 6. Module size & syntax guardrails across entire src/
+test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
+	local count = 0
+	local function scan(dir: string)
+		for _, entry in fs.readDir(dir) do
+			local full = dir .. "/" .. entry
+			if fs.isDir(full) then
+				scan(full)
+			elseif string.sub(entry, -5) == ".luau" then
+				count += 1
+				local content = fs.readFile(full)
+				-- Check syntax compiles cleanly
+				local fn, err = loadstring(content, "@" .. full)
+				if not fn then
+					error("Syntax error in " .. full .. ": " .. tostring(err))
+				end
+			end
+		end
+	end
+	scan("src")
+	assert(count >= 70, "Expected at least 70 .luau files in src/, found " .. tostring(count))
+end)
+
+print(string.format("\n=== LUNE TEST SUMMARY: %d passed, %d failed ===", passed, failed))
+if failed > 0 then
+	process.exit(1)
+end

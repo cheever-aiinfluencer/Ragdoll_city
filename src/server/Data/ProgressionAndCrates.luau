@@ -1,0 +1,236 @@
+--!strict
+-- Server-authoritative toy shop unlocks, escalating progression, 3D equip, and Supply Crates.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
+assert(Shared, "[ProgressionAndCrates] Missing ReplicatedStorage.Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig", 10) :: ModuleScript)
+local Remotes = require(Shared:WaitForChild("Remotes", 10) :: ModuleScript)
+local Types = require(Shared:WaitForChild("Types", 10) :: ModuleScript)
+local DataFolder = script.Parent :: Instance
+local SupplyCrateBuilder = require(DataFolder:WaitForChild("SupplyCrateBuilder", 10) :: ModuleScript)
+local WeaponModelFactory = require(((DataFolder.Parent :: Instance):WaitForChild("Toys", 10) :: Instance):WaitForChild("WeaponModelFactory", 10) :: ModuleScript)
+
+type ToyCatalogEntry = { Name: string, Category: string, Kind: string, Cost: number, Cooldown: number, Range: number }
+type TrialState = { ToyId: string, ExpiresAt: number }
+export type NextUnlockInfo = { Id: string, Name: string, Cost: number, Cash: number, ProgressRatio: number }
+export type PlayerToyState = { UnlockedToys: { string }, EquippedToy: string?, TrialToy: string?, TrialRemainingSec: number?, NextUnlock: NextUnlockInfo? }
+export type ProgressionDeps = { ProfileService: any, StuntClipboard: any?, OnProfileChanged: ((Player) -> ())? }
+
+local ProgressionAndCrates = {}
+
+local CATALOG: { [string]: ToyCatalogEntry } = GameConfig.Toys.Catalog :: any
+local TOY_ORDER: { string } = GameConfig.Toys.Order
+local CRATE_INTERVAL_SEC, CRATE_TRIAL_SEC = GameConfig.Toys.CrateIntervalSec, GameConfig.Toys.CrateTrialSec
+local CRATE_BONUS_CASH, CRATE_CLAIM_RANGE, STARTER_CRATE_DELAY, HIGH_TIER_COST = 120, 18, 8, 150
+
+local STARTER_TOYS: { string } = {}
+for _, id in TOY_ORDER do
+	if CATALOG[id] and CATALOG[id].Cost <= 0 then table.insert(STARTER_TOYS, id) end
+end
+
+local deps: ProgressionDeps = { ProfileService = nil }
+local initialized = false
+local equippedByPlayer: { [Player]: string? } = {}
+local trialsByPlayer: { [Player]: TrialState } = {}
+local lastActionAt: { [Player]: number } = {}
+local charConns: { [Player]: { RBXScriptConnection } } = {}
+
+local function sendToast(player: Player, msg: string, accent: "Info" | "Reward" | "Alert")
+	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, msg, accent)
+end
+local function checkRate(player: Player, cooldown: number): boolean
+	local now = os.clock()
+	if now - (lastActionAt[player] or 0) < cooldown then return false end
+	lastActionAt[player] = now; return true
+end
+local function ensureProfile(player: Player): Types.PlayerProfileV1?
+	return if deps.ProfileService then (deps.ProfileService.GetProfile(player) or deps.ProfileService.LoadProfile(player)) else nil
+end
+local function isOwned(player: Player, toyId: string): boolean
+	return (CATALOG[toyId] ~= nil and CATALOG[toyId].Cost <= 0) or (deps.ProfileService ~= nil and deps.ProfileService.IsToyUnlocked(player, toyId) == true)
+end
+local function getStuntState(player: Player): any
+	return if deps.StuntClipboard and deps.StuntClipboard.GetPlayerState then deps.StuntClipboard.GetPlayerState(player) else nil
+end
+local function syncStuntCashToProfile(player: Player)
+	local profile, sState = if deps.ProfileService then deps.ProfileService.GetProfile(player) else nil, getStuntState(player)
+	if profile and sState and typeof(sState.Cash) == "number" and sState.Cash > profile.Cash then deps.ProfileService.SetCash(player, sState.Cash) end
+end
+local function getSyncedCash(player: Player): number
+	local profile, sState = ensureProfile(player), getStuntState(player)
+	local pCash = if profile then profile.Cash else 0
+	return math.max(pCash, if sState and typeof(sState.Cash) == "number" then sState.Cash else pCash)
+end
+local function setSyncedCash(player: Player, amount: number)
+	local clean = math.max(0, math.floor(amount))
+	if deps.ProfileService then deps.ProfileService.SetCash(player, clean) end
+	local sState = getStuntState(player)
+	if sState then sState.Cash = clean; if deps.StuntClipboard and deps.StuntClipboard.SyncPlayer then deps.StuntClipboard.SyncPlayer(player) end end
+end
+local function notifyChanged(player: Player) if deps.OnProfileChanged then deps.OnProfileChanged(player) end end
+local function equipVisual(player: Player, toyId: string?)
+	if toyId and toyId ~= "" then WeaponModelFactory.EquipModel(player, toyId) else WeaponModelFactory.ClearModel(player) end
+end
+local function getActiveTrial(player: Player): TrialState?
+	local trial = trialsByPlayer[player]
+	if not trial or os.clock() >= trial.ExpiresAt then trialsByPlayer[player] = nil; return nil end
+	return trial
+end
+local function computeNextUnlock(player: Player, cash: number): NextUnlockInfo?
+	for _, id in TOY_ORDER do
+		local e = CATALOG[id]
+		if e and e.Cost > 0 and not isOwned(player, id) then
+			return { Id = id, Name = e.Name, Cost = e.Cost, Cash = cash, ProgressRatio = math.clamp(cash / e.Cost, 0, 1) }
+		end
+	end
+	return nil
+end
+local function pickTrialToy(player: Player): string?
+	local highTier, anyLocked: { string } = {}, {}
+	for _, id in TOY_ORDER do
+		local e = CATALOG[id]
+		if e and not isOwned(player, id) then table.insert(anyLocked, id); if e.Cost >= HIGH_TIER_COST then table.insert(highTier, id) end end
+	end
+	local pool = if #highTier > 0 then highTier else anyLocked
+	return if #pool > 0 then pool[math.random(1, #pool)] else nil
+end
+
+local function claimCrate(player: Player, crateId: string)
+	if not SupplyCrateBuilder.Consume(player, crateId, CRATE_CLAIM_RANGE) then return end
+	ensureProfile(player)
+	local trialToy = pickTrialToy(player)
+	if trialToy then
+		local entry = CATALOG[trialToy]
+		trialsByPlayer[player] = { ToyId = trialToy, ExpiresAt = os.clock() + CRATE_TRIAL_SEC }
+		equippedByPlayer[player] = trialToy; equipVisual(player, trialToy)
+		sendToast(player, string.format("Supply Crate: %s (%ds Trial)!", entry.Name, CRATE_TRIAL_SEC), "Reward")
+	else
+		setSyncedCash(player, getSyncedCash(player) + CRATE_BONUS_CASH)
+		sendToast(player, string.format("Supply Crate Bonus: +$%d Cash!", CRATE_BONUS_CASH), "Reward")
+	end
+	notifyChanged(player)
+end
+
+local function onRequestBuyToy(player: Player, toyId: unknown)
+	if not checkRate(player, 0.25) or typeof(toyId) ~= "string" then return end
+	local entry = CATALOG[toyId]
+	if not entry or not ensureProfile(player) then return end
+	if isOwned(player, toyId) then
+		equippedByPlayer[player] = toyId; equipVisual(player, toyId)
+		sendToast(player, entry.Name .. " is already unlocked!", "Info"); notifyChanged(player); return
+	end
+	local cash = getSyncedCash(player)
+	if cash < entry.Cost then sendToast(player, string.format("Need $%d for %s!", entry.Cost, entry.Name), "Alert"); return end
+	setSyncedCash(player, cash - entry.Cost)
+	deps.ProfileService.UnlockToy(player, toyId)
+	local trial = trialsByPlayer[player]
+	if trial and trial.ToyId == toyId then trialsByPlayer[player] = nil end
+	equippedByPlayer[player] = toyId; equipVisual(player, toyId)
+	sendToast(player, "Unlocked & Equipped " .. entry.Name .. "!", "Reward")
+	notifyChanged(player)
+end
+
+local function onRequestEquipToy(player: Player, toyId: unknown)
+	if not checkRate(player, 0.12) then return end
+	if toyId == nil or toyId == "" then equippedByPlayer[player] = nil; equipVisual(player, nil); notifyChanged(player); return end
+	if typeof(toyId) ~= "string" or not CATALOG[toyId] then return end
+	if not ProgressionAndCrates.CanUseToy(player, toyId) then sendToast(player, "Unlock this weapon first!", "Alert"); return end
+	equippedByPlayer[player] = toyId; equipVisual(player, toyId)
+	notifyChanged(player)
+end
+
+function ProgressionAndCrates.AwardCash(player: Player, amount: number, worldPos: Vector3?, label: string?)
+	local clean = math.floor(amount)
+	if not player.Parent or clean <= 0 then return end
+	setSyncedCash(player, getSyncedCash(player) + clean)
+	if worldPos then Remotes.get(Remotes.Names.CashBurstEvent):FireAllClients(worldPos, clean, label) end
+	notifyChanged(player)
+end
+
+function ProgressionAndCrates.SpawnSupplyCrate(): Model?
+	if SupplyCrateBuilder.GetActiveCount() >= GameConfig.Limits.MaxSupplyCrates then return nil end
+	return SupplyCrateBuilder.Spawn(claimCrate)
+end
+
+function ProgressionAndCrates.CanUseToy(player: Player, toyId: string): boolean
+	if isOwned(player, toyId) then return true end
+	local trial = getActiveTrial(player)
+	return trial ~= nil and trial.ToyId == toyId
+end
+
+function ProgressionAndCrates.GetPlayerToyState(player: Player): PlayerToyState
+	local seen: { [string]: boolean }, unlocked: { string } = {}, {}
+	local rawList: { string } = if deps.ProfileService then deps.ProfileService.GetUnlockedToyList(player) else {}
+	for _, id in STARTER_TOYS do seen[id] = true; table.insert(unlocked, id) end
+	for _, id in rawList do if not seen[id] then seen[id] = true; table.insert(unlocked, id) end end
+	local trial = getActiveTrial(player)
+	return {
+		UnlockedToys = unlocked, EquippedToy = equippedByPlayer[player],
+		TrialToy = if trial then trial.ToyId else nil,
+		TrialRemainingSec = if trial then math.max(1, math.ceil(trial.ExpiresAt - os.clock())) else nil,
+		NextUnlock = computeNextUnlock(player, getSyncedCash(player)),
+	}
+end
+
+function ProgressionAndCrates.OnPlayerAdded(player: Player)
+	local profile = ensureProfile(player)
+	if deps.ProfileService then
+		for _, id in STARTER_TOYS do
+			if not deps.ProfileService.IsToyUnlocked(player, id) then deps.ProfileService.UnlockToy(player, id) end
+		end
+	end
+	if not equippedByPlayer[player] then equippedByPlayer[player] = "TetherRope" end
+	local sState = getStuntState(player)
+	if profile and sState and typeof(sState.Cash) == "number" and profile.Cash > sState.Cash then
+		sState.Cash = profile.Cash
+		if deps.StuntClipboard and deps.StuntClipboard.SyncPlayer then deps.StuntClipboard.SyncPlayer(player) end
+	end
+	if charConns[player] then for _, c in charConns[player] do c:Disconnect() end end
+	charConns[player] = {
+		player.CharacterAdded:Connect(function() task.defer(function() equipVisual(player, equippedByPlayer[player]) end) end),
+		player.CharacterRemoving:Connect(function() WeaponModelFactory.ClearModel(player) end),
+	}
+	if player.Character then equipVisual(player, equippedByPlayer[player]) end
+	notifyChanged(player)
+end
+
+function ProgressionAndCrates.OnPlayerRemoving(player: Player)
+	syncStuntCashToProfile(player); WeaponModelFactory.ClearModel(player)
+	if charConns[player] then for _, c in charConns[player] do c:Disconnect() end; charConns[player] = nil end
+	equippedByPlayer[player] = nil; trialsByPlayer[player] = nil; lastActionAt[player] = nil
+end
+
+function ProgressionAndCrates.Init(serviceDeps: ProgressionDeps)
+	if initialized then return end
+	initialized = true; deps = serviceDeps
+	SupplyCrateBuilder.InitFolder()
+	Remotes.get(Remotes.Names.RequestBuyToy).OnServerEvent:Connect(onRequestBuyToy)
+	Remotes.get(Remotes.Names.RequestEquipToy).OnServerEvent:Connect(onRequestEquipToy)
+	Remotes.get(Remotes.Names.RequestClaimCrate).OnServerEvent:Connect(function(p: Player, id: unknown)
+		if checkRate(p, 0.25) and typeof(id) == "string" then claimCrate(p, id) end
+	end)
+	task.delay(STARTER_CRATE_DELAY, function() ProgressionAndCrates.SpawnSupplyCrate() end)
+	task.spawn(function() while true do task.wait(CRATE_INTERVAL_SEC); ProgressionAndCrates.SpawnSupplyCrate() end end)
+	task.spawn(function()
+		local syncTick = 0
+		while true do
+			task.wait(1); syncTick += 1
+			local now = os.clock()
+			for player, trial in trialsByPlayer do
+				if now >= trial.ExpiresAt then
+					trialsByPlayer[player] = nil
+					if equippedByPlayer[player] == trial.ToyId and not ProgressionAndCrates.CanUseToy(player, trial.ToyId) then
+						equippedByPlayer[player] = "TetherRope"; equipVisual(player, "TetherRope")
+					end
+					if player.Parent then sendToast(player, "Supply Crate trial ended!", "Info"); notifyChanged(player) end
+				end
+			end
+			if syncTick % 5 == 0 then for _, p in Players:GetPlayers() do syncStuntCashToProfile(p) end end
+		end
+	end)
+end
+
+return ProgressionAndCrates

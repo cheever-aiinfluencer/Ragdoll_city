@@ -1,0 +1,7 @@
+std = "roblox"
+
+[lints]
+# Allow intentional unused parameters prefixed with _
+unused_variable = "warn"
+shadowing = "allow"
+multiple_statements = "allow"

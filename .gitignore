@@ -1,0 +1,12 @@
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+*.tmp
+.DS_Store
+Thumbs.db
+.agents/
+.luau-types/
+_onedrive_old_backup/
+custom-assets/references/
+custom-assets/3d-concepts/

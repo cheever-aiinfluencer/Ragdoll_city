@@ -1,0 +1,203 @@
+--!strict
+-- Server-authoritative per-limb HP, fractures, limp/crawl penalties, and impact VFX broadcasts.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
+local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
+local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
+
+type RagdollRigLike = {
+	EnterRagdoll: (model: Model, duration: number?, impulse: Vector3?, hitPart: BasePart?) -> (),
+	ExitRagdoll: (model: Model) -> (),
+	IsRagdolled: (model: Model) -> boolean,
+}
+export type LimbDamageDeps = {
+	RagdollRig: RagdollRigLike,
+	OnLimbFracture: ((model: Model, limb: Types.LimbId, attacker: Player?) -> ())?,
+	OnDummyKnockedOut: ((model: Model, attacker: Player?) -> ())?,
+	OnStuntEvent: ((eventName: string, player: Player?, data: { [string]: any }?) -> ())?,
+}
+export type LimbStateSnapshot = {
+	HP: { [Types.LimbId]: number }, Fractured: { [Types.LimbId]: boolean },
+	IsLimping: boolean, IsCrawling: boolean, IsKnockedOut: boolean, FracturedCount: number,
+}
+type InternalState = {
+	model: Model, humanoid: Humanoid, baseWalkSpeed: number,
+	hp: { [Types.LimbId]: number }, fractured: { [Types.LimbId]: boolean },
+	isLimping: boolean, isCrawling: boolean, isKnockedOut: boolean, fracturedCount: number,
+	destroyingConn: RBXScriptConnection?,
+}
+
+local ALL_LIMBS: { Types.LimbId } = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
+local PART_TO_LIMB: { [string]: Types.LimbId } = {
+	Head = "Head",
+	Torso = "Torso", UpperTorso = "Torso", LowerTorso = "Torso", HumanoidRootPart = "Torso",
+	LeftArm = "LeftArm", ["Left Arm"] = "LeftArm", LeftUpperArm = "LeftArm", LeftLowerArm = "LeftArm", LeftHand = "LeftArm",
+	RightArm = "RightArm", ["Right Arm"] = "RightArm", RightUpperArm = "RightArm", RightLowerArm = "RightArm", RightHand = "RightArm",
+	LeftLeg = "LeftLeg", ["Left Leg"] = "LeftLeg", LeftUpperLeg = "LeftLeg", LeftLowerLeg = "LeftLeg", LeftFoot = "LeftLeg",
+	RightLeg = "RightLeg", ["Right Leg"] = "RightLeg", RightUpperLeg = "RightLeg", RightLowerLeg = "RightLeg", RightFoot = "RightLeg",
+}
+
+local LimbDamage = {}
+local deps: LimbDamageDeps? = nil
+local states: { [Model]: InternalState } = {}
+local vfxRemote: RemoteEvent? = nil
+
+local function resolveLimb(partOrLimb: BasePart | string): (Types.LimbId, BasePart?)
+	if typeof(partOrLimb) == "Instance" then
+		local part = partOrLimb :: BasePart
+		return PART_TO_LIMB[part.Name] or "Torso", part
+	end
+	return PART_TO_LIMB[partOrLimb :: string] or "Torso", nil
+end
+
+local function syncMobility(state: InternalState)
+	local lLeg, rLeg = state.fractured.LeftLeg, state.fractured.RightLeg
+	state.isCrawling = lLeg and rLeg
+	state.isLimping = (lLeg or rLeg) and not state.isCrawling
+	state.humanoid.WalkSpeed = if state.isCrawling then math.max(3, state.baseWalkSpeed * 0.35)
+		elseif state.isLimping then math.max(6, state.baseWalkSpeed * 0.65)
+		else state.baseWalkSpeed
+
+	state.model:SetAttribute("IsLimping", state.isLimping)
+	state.model:SetAttribute("IsCrawling", state.isCrawling)
+	state.model:SetAttribute("IsKnockedOut", state.isKnockedOut)
+	state.model:SetAttribute("FracturedCount", state.fracturedCount)
+end
+
+function LimbDamage.Init(initDeps: LimbDamageDeps)
+	assert(initDeps and initDeps.RagdollRig, "[LimbDamage] Init requires deps.RagdollRig")
+	deps = initDeps
+	vfxRemote = Remotes.get(Remotes.Names.VfxImpactEvent)
+end
+
+function LimbDamage.RegisterDummy(model: Model)
+	if states[model] or not model.Parent then return end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+
+	local baseHp = GameConfig.Ragdoll.BaseLimbHP
+	local hpMap: { [Types.LimbId]: number }, fracMap: { [Types.LimbId]: boolean } = {}, {}
+	for _, limb in ALL_LIMBS do
+		hpMap[limb], fracMap[limb] = baseHp, false
+		model:SetAttribute("LimbHP_" .. limb, baseHp)
+		model:SetAttribute("LimbFractured_" .. limb, false)
+	end
+
+	local state: InternalState = {
+		model = model, humanoid = humanoid,
+		baseWalkSpeed = if humanoid.WalkSpeed > 0 then humanoid.WalkSpeed else 16,
+		hp = hpMap, fractured = fracMap,
+		isLimping = false, isCrawling = false, isKnockedOut = false, fracturedCount = 0,
+		destroyingConn = model.Destroying:Connect(function() LimbDamage.Cleanup(model) end),
+	}
+	states[model] = state
+	syncMobility(state)
+end
+
+function LimbDamage.ApplyLimbDamage(
+	model: Model, partOrLimb: BasePart | string, amount: number, impulse: Vector3?, attacker: Player?
+)
+	if not model or not model.Parent then return end
+	if not states[model] then LimbDamage.RegisterDummy(model) end
+	local state = states[model]
+	if not state then return end
+
+	local dmg = math.max(0, amount)
+	local limbId, hitPart = resolveLimb(partOrLimb)
+	local newHp = math.max(0, state.hp[limbId] - dmg)
+	state.hp[limbId] = newHp
+	model:SetAttribute("LimbHP_" .. limbId, newHp)
+
+	local impMag = if impulse and impulse == impulse then impulse.Magnitude else 0
+	local justFractured = false
+	if not state.fractured[limbId]
+		and (newHp <= GameConfig.Ragdoll.FractureThresholdHP or impMag >= GameConfig.Ragdoll.ImpactForceToFracture)
+	then
+		state.fractured[limbId] = true
+		state.fracturedCount += 1
+		model:SetAttribute("LimbFractured_" .. limbId, true)
+		justFractured = true
+	end
+
+	if dmg > 0 and state.humanoid.Health > 1 then
+		state.humanoid.Health = math.max(1, state.humanoid.Health - dmg * 0.45)
+	end
+	local justKO = false
+	if not state.isKnockedOut and (state.hp.Head <= 0 or state.hp.Torso <= 0 or state.fracturedCount >= 4 or state.humanoid.Health <= 1) then
+		state.isKnockedOut, justKO = true, true
+		state.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	syncMobility(state)
+
+	local d = deps
+	if d and (justFractured or justKO or state.isKnockedOut or impMag >= GameConfig.Ragdoll.ImpactForceToRagdoll or dmg >= 25) then
+		local dur = if state.isKnockedOut then 0
+			elseif justFractured then GameConfig.Ragdoll.RecoveryDelaySec + 1.1
+			else GameConfig.Ragdoll.RecoveryDelaySec
+		d.RagdollRig.EnterRagdoll(model, dur, impulse, hitPart)
+	end
+
+	if vfxRemote and (dmg >= 4 or justFractured or impMag >= GameConfig.Ragdoll.ImpactForceToRagdoll) then
+		model:SetAttribute("LastHitAt", os.clock())
+		local anchor = hitPart or model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
+		local pos = if anchor and anchor:IsA("BasePart") then anchor.Position else model:GetPivot().Position
+		local payload: Types.VfxImpactPayload = {
+			Position = pos,
+			Normal = if impulse and impMag > 0.01 then -impulse.Unit else Vector3.yAxis,
+			Intensity = math.clamp(math.max(dmg / 60, impMag / 90), 0.2, 1),
+			BoneBroken = justFractured,
+			Limb = limbId,
+			TargetModel = model,
+		}
+		vfxRemote:FireAllClients(payload)
+	end
+
+	if d then
+		if justFractured then
+			if d.OnLimbFracture then d.OnLimbFracture(model, limbId, attacker) end
+			if d.OnStuntEvent then d.OnStuntEvent("BoneCrack", attacker, { Model = model, Limb = limbId }) end
+		end
+		if justKO then
+			if d.OnDummyKnockedOut then d.OnDummyKnockedOut(model, attacker) end
+			if d.OnStuntEvent then d.OnStuntEvent("DummyKO", attacker, { Model = model, Limb = limbId }) end
+		end
+	end
+end
+
+function LimbDamage.HealDummy(model: Model)
+	local state = states[model]
+	if not state or not model.Parent then return end
+	local baseHp = GameConfig.Ragdoll.BaseLimbHP
+	for _, limb in ALL_LIMBS do
+		state.hp[limb], state.fractured[limb] = baseHp, false
+		model:SetAttribute("LimbHP_" .. limb, baseHp)
+		model:SetAttribute("LimbFractured_" .. limb, false)
+	end
+	state.isKnockedOut, state.fracturedCount = false, 0
+	state.humanoid.Health = state.humanoid.MaxHealth
+	state.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
+	syncMobility(state)
+	if deps and deps.RagdollRig.IsRagdolled(model) then deps.RagdollRig.ExitRagdoll(model) end
+end
+
+function LimbDamage.GetLimbState(model: Model): LimbStateSnapshot?
+	local state = states[model]
+	if not state then return nil end
+	return {
+		HP = table.clone(state.hp), Fractured = table.clone(state.fractured),
+		IsLimping = state.isLimping, IsCrawling = state.isCrawling,
+		IsKnockedOut = state.isKnockedOut, FracturedCount = state.fracturedCount,
+	}
+end
+
+function LimbDamage.Cleanup(model: Model)
+	local state = states[model]
+	if not state then return end
+	states[model] = nil
+	if state.destroyingConn then state.destroyingConn:Disconnect(); state.destroyingConn = nil end
+end
+
+return LimbDamage
