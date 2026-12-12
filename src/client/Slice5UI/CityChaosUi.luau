@@ -128,17 +128,12 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "CityToggleAnchor", false
 	UiTheme.attachResponsiveScale(dockAnchor, connections)
 
-	local cityBtn = UiTheme.makeButton(dockAnchor, "CITY [C]", C.PanelBg, UDim2.fromOffset(108, 34), 12, 10)
-	cityBtn.Name, cityBtn.Position = "CityToggleBtn", UDim2.fromOffset(248, 0)
-	local existingStroke = cityBtn:FindFirstChildOfClass("UIStroke")
-	if existingStroke then
-		existingStroke.Color, existingStroke.Thickness, existingStroke.Transparency = C.AccentOrange, 1.6, 0.15
-	end
-	UiTheme.attachButtonIcon(cityBtn, CustomAssetIds.GetIcon("HudIcons", "CitySkyline"), 18)
+	local cityBtn = UiTheme.makeIconTile(dockAnchor, "CityToggleBtn", CustomAssetIds.GetIcon("HudIcons", "CitySkyline"), C.AccentOrange, 48, "C", "CITY", "CITY")
+	cityBtn.Position = UDim2.fromOffset(248, 0)
 	toggleBtn = cityBtn
 
-	local dot = UiTheme.makePanel(cityBtn, UDim2.fromOffset(8, 8), UDim2.new(1, -13, 0, 5), C.AccentRed, 0, 4)
-	dot.Name, dot.Visible = "LiveEventDot", false
+	local dot = UiTheme.makePanel(cityBtn, UDim2.fromOffset(9, 9), UDim2.new(1, -11, 0, 3), C.AccentRed, 0, 5)
+	dot.Name, dot.Visible, dot.ZIndex = "LiveEventDot", false, cityBtn.ZIndex + 4
 	liveDot = dot
 	table.insert(connections, cityBtn.Activated:Connect(function() CityChaosUi.SetOpen(not isOpen) end))
 

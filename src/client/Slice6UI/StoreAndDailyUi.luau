@@ -104,11 +104,6 @@ local function applyDailySnapshot(snapshot: any)
 	refreshToggleVisuals()
 end
 
-local function styleTopPill(btn: TextButton, strokeColor: Color3)
-	local stroke = btn:FindFirstChildOfClass("UIStroke")
-	if stroke then stroke.Color, stroke.Thickness, stroke.Transparency = strokeColor, 1.6, 0.15 end
-end
-
 function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	if initialized then return end
 	initialized = true
@@ -123,19 +118,17 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	screenGui = gui
 
-	-- Anchored identically to CityChaosUi (12, 10) with matching responsive UIScale; clear of CITY [C] (248..356).
+	-- Anchored identically to CityChaosUi (12, 10) with matching responsive UIScale; clear of CITY icon tile (248..296).
 	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "StoreDailyToggleAnchor", false
 	UiTheme.attachResponsiveScale(dockAnchor, connections)
 
-	local sBtn = UiTheme.makeButton(dockAnchor, "SHOP [M]", C.PanelBg, UDim2.fromOffset(106, 34), 12, 10)
-	sBtn.Name, sBtn.Position = "StoreToggleBtn", UDim2.fromOffset(362, 0)
-	styleTopPill(sBtn, C.AccentGold)
-	UiTheme.attachButtonIcon(sBtn, CustomAssetIds.GetIcon("HudIcons", "ShopCart"), 18)
+	local sBtn = UiTheme.makeIconTile(dockAnchor, "StoreToggleBtn", CustomAssetIds.GetIcon("HudIcons", "ShopCart"), C.AccentGold, 48, "M", "SHOP", "SHOP")
+	sBtn.Position = UDim2.fromOffset(304, 0)
 	storeBtn = sBtn
 
-	local readyDot = UiTheme.makePanel(sBtn, UDim2.fromOffset(8, 8), UDim2.new(1, -13, 0, 5), C.CashGreen, 0, 4)
-	readyDot.Name, readyDot.Visible = "DailyReadyDot", false
+	local readyDot = UiTheme.makePanel(sBtn, UDim2.fromOffset(9, 9), UDim2.new(1, -11, 0, 3), C.CashGreen, 0, 5)
+	readyDot.Name, readyDot.Visible, readyDot.ZIndex = "DailyReadyDot", false, sBtn.ZIndex + 4
 	dailyReadyDot = readyDot
 
 	table.insert(connections, sBtn.Activated:Connect(function()

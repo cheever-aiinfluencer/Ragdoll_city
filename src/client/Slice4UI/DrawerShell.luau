@@ -59,13 +59,10 @@ function DrawerShell.Build(
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Left-edge unified dock button (LayoutOrder = 3)
+	-- Left-edge unified dock icon tile (LayoutOrder = 3)
 	local leftDock = UiTheme.getLeftDock(playerGui)
-	local dock = UiKit.Button(leftDock, "LabDockBtn", "LAB [L]", UDim2.fromOffset(112, 28), UDim2.new(), Color3.fromRGB(34, 22, 58), 12, T.TextBright)
+	local dock, dockStroke = UiTheme.makeIconTile(leftDock, "LabDockBtn", CustomAssetIds.GetIcon("HudIcons", "LabFlask"), T.NeonPurple, 48, "L", "LAB", "LAB")
 	dock.LayoutOrder = 3
-	UiKit.Corner(dock, 8)
-	local dockStroke = UiKit.Stroke(dock, T.NeonPurple, 1.8)
-	UiTheme.attachButtonIcon(dock, CustomAssetIds.GetIcon("HudIcons", "LabFlask"), 16)
 	table.insert(conns, dock.MouseButton1Click:Connect(onDockClick))
 	gui.Destroying:Connect(function()
 		if dock.Parent then dock:Destroy() end

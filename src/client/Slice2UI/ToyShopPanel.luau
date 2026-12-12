@@ -129,14 +129,10 @@ end
 function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): ToyboxUiRefs
 	local playerGui = gui.Parent :: PlayerGui
 	local leftDock = UiTheme.getLeftDock(playerGui)
-	local toysBtn = UiTheme.makeButton(leftDock, "ARSENAL [B]", C.AccentBlue, UDim2.fromOffset(112, 30), 12, 8)
-	toysBtn.Name, toysBtn.LayoutOrder = "ArsenalDockBtn", 1
-	clampText(toysBtn, 10, 12)
-	UiTheme.attachButtonIcon(toysBtn, CustomAssetIds.GetIcon("HudIcons", "ArsenalBag"), 17)
-	local carBtn = UiTheme.makeButton(leftDock, "+ CAR", C.AccentOrange, UDim2.fromOffset(112, 28), 12, 8)
-	carBtn.Name, carBtn.LayoutOrder = "SpawnCarDockBtn", 2
-	clampText(carBtn, 10, 12)
-	UiTheme.attachButtonIcon(carBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 16)
+	local toysBtn = UiTheme.makeIconTile(leftDock, "ArsenalDockBtn", CustomAssetIds.GetIcon("HudIcons", "ArsenalBag"), C.AccentBlue, 48, "B", "ARSENAL", "ARSENAL")
+	toysBtn.LayoutOrder = 1
+	local carBtn = UiTheme.makeIconTile(leftDock, "SpawnCarDockBtn", CustomAssetIds.GetIcon("HudIcons", "GarageKey"), C.AccentOrange, 48, "+", "SPAWN CAR", "+ CAR")
+	carBtn.LayoutOrder = 2
 
 	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(740, 466), UDim2.fromScale(0.5, 0.46), C.PanelBg, 0.06, 14)
 	modal.Name, modal.AnchorPoint, modal.Visible, modal.SelectionGroup, modal.ZIndex = "ArsenalModal", Vector2.new(0.5, 0.5), false, true, 20
@@ -182,7 +178,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 		if spec then cards[toyId] = buildCard(scroll, toyId, idx, spec) end
 	end
 
-	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(262, 62), UDim2.new(0.5, 0, 1, -74), C.PanelBg, 0.14, 12)
+	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(262, 62), UDim2.new(0.5, 0, 1, -86), C.PanelBg, 0.14, 12)
 	quickBar.Name, quickBar.AnchorPoint = "QuickSlotBar", Vector2.new(0.5, 1)
 	UiTheme.addStroke(quickBar, C.PanelStroke, 1.3, 0.25)
 	UiTheme.attachResponsiveScale(quickBar, conns)

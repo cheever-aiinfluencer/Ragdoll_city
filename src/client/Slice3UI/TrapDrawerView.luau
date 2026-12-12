@@ -78,10 +78,8 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 	gui.Parent = playerGui
 
 	local leftDock = UiTheme.getLeftDock(playerGui)
-	local dock = makeBtn(leftDock, "BUILD [V]", UDim2.fromOffset(112, 28), C_BG, 12, 8)
-	dock.Name, dock.LayoutOrder = "BuildDockBtn", 4
-	local dockStroke = styleBox(dock, 8, C_CYAN, 1.8)
-	UiTheme.attachButtonIcon(dock, CustomAssetIds.GetIcon("HudIcons", "BuildWrench"), 16)
+	local dock, dockStroke = UiTheme.makeIconTile(leftDock, "BuildDockBtn", CustomAssetIds.GetIcon("HudIcons", "BuildWrench"), C_CYAN, 48, "V", "BUILD", "BUILD")
+	dock.LayoutOrder = 4
 	onTap(dock, cb.OnToggle)
 
 	local panel = Instance.new("Frame")

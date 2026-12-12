@@ -163,10 +163,8 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 
 	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "SandboxToggleAnchor", false; UiTheme.attachResponsiveScale(dockAnchor, connections)
-	local btn = UiTheme.makeButton(dockAnchor, "SANDBOX [G]", C.PanelBg, UDim2.fromOffset(116, 34), 12, 10)
-	btn.Name, btn.Position = "SandboxToggleBtn", UDim2.fromOffset(474, 0); constrainText(btn, 9, 12, 4); toggleBtn = btn
-	UiTheme.attachButtonIcon(btn, CustomAssetIds.GetIcon("HudIcons", "SandboxSliders"), 18)
-	local bs = btn:FindFirstChildOfClass("UIStroke"); if bs then bs.Color, bs.Thickness, bs.Transparency = C.SlowMoCyan, 1.6, 0.15 end
+	local btn = UiTheme.makeIconTile(dockAnchor, "SandboxToggleBtn", CustomAssetIds.GetIcon("HudIcons", "SandboxSliders"), C.SlowMoCyan, 48, "G", "SANDBOX", "SANDBOX")
+	btn.Position = UDim2.fromOffset(360, 0); toggleBtn = btn
 	table.insert(connections, btn.Activated:Connect(function() SandboxSettingsUi.SetOpen(not isOpen) end))
 
 	local drawer = UiTheme.makePanel(gui, UDim2.fromOffset(456, 416), UDim2.fromScale(0.5, 0.52), C.PanelBg, 0.06, 14)

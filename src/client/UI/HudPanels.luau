@@ -96,10 +96,10 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	local cashLabel = UiTheme.makeLabel(cashPill, "$0", 20, true, UiTheme.Colors.CashGreen)
 	local cashIconId = CustomAssetIds.GetIcon("HudIcons", "Cash")
 	if cashIconId then
-		local cIcon = UiTheme.makeIcon(cashPill, cashIconId, UDim2.fromOffset(22, 22), UDim2.new(0, -4, 0.5, 0))
+		local cIcon = UiTheme.makeIcon(cashPill, cashIconId, UDim2.fromOffset(26, 26), UDim2.new(0, -6, 0.5, 0))
 		cIcon.Name, cIcon.AnchorPoint = "CashIcon", Vector2.new(0, 0.5)
-		cashLabel.Position = UDim2.fromOffset(22, 0)
-		cashLabel.Size = UDim2.new(1, -22, 1, 0)
+		cashLabel.Position = UDim2.fromOffset(24, 0)
+		cashLabel.Size = UDim2.new(1, -24, 1, 0)
 		addTextConstraint(cashLabel, 13, 20)
 	else
 		cashLabel.Size = UDim2.fromScale(1, 1)
@@ -114,7 +114,7 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	dummyCountLabel.TextWrapped = false
 	dummyCountLabel.TextXAlignment = Enum.TextXAlignment.Center
 
-	local starRow = UiTheme.makePanel(panel, UDim2.fromOffset(146, 24), UDim2.fromOffset(0, 40), UiTheme.Colors.PanelBg, 0.2, 8)
+	local starRow = UiTheme.makePanel(panel, UDim2.fromOffset(152, 28), UDim2.fromOffset(0, 40), UiTheme.Colors.PanelBg, 0.2, 8)
 	UiTheme.addStroke(starRow, Color3.fromRGB(255, 255, 255), 1, 0.84)
 	UiTheme.addPadding(starRow, 8, 0)
 	local list = Instance.new("UIListLayout")
@@ -128,7 +128,7 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	local starIconId = CustomAssetIds.GetIcon("HudIcons", "WantedStar")
 	for i = 1, 5 do
 		if starIconId then
-			local sImg = UiTheme.makeIcon(starRow, starIconId, UDim2.fromOffset(20, 20))
+			local sImg = UiTheme.makeIcon(starRow, starIconId, UDim2.fromOffset(23, 23))
 			sImg.Name = "WantedStar" .. tostring(i)
 			sImg.ImageColor3 = UiTheme.Colors.StarDim
 			sImg.ImageTransparency = 0.55
@@ -224,14 +224,14 @@ function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection },
 end
 
 function HudPanels.buildBottomDock(gui: ScreenGui, conns: { RBXScriptConnection }, onSpawn: (Types.NpcArchetype) -> ())
-	local dock = UiTheme.makePanel(gui, UDim2.fromOffset(370, 62), UDim2.new(0.5, 0, 1, -10), nil, 1)
+	local dock = UiTheme.makePanel(gui, UDim2.fromOffset(370, 74), UDim2.new(0.5, 0, 1, -8), nil, 1)
 	dock.Name, dock.AnchorPoint = "BottomDock", Vector2.new(0.5, 1)
 	UiTheme.attachResponsiveScale(dock, conns)
 
-	local spawnBar = UiTheme.makePanel(dock, UDim2.fromOffset(244, 36), UDim2.fromScale(0.5, 0), UiTheme.Colors.PanelBg, 0.14, 10)
+	local spawnBar = UiTheme.makePanel(dock, UDim2.fromOffset(108, 48), UDim2.fromScale(0.5, 0), UiTheme.Colors.PanelBg, 0.18, 12)
 	spawnBar.AnchorPoint = Vector2.new(0.5, 0)
 	UiTheme.addStroke(spawnBar, UiTheme.Colors.PanelStroke, 1.2, 0.3)
-	UiTheme.addPadding(spawnBar, 6, 4)
+	UiTheme.addPadding(spawnBar, 6, 3)
 
 	local row = Instance.new("UIListLayout")
 	row.FillDirection = Enum.FillDirection.Horizontal
@@ -239,21 +239,19 @@ function HudPanels.buildBottomDock(gui: ScreenGui, conns: { RBXScriptConnection 
 	row.Padding, row.Parent = UDim.new(0, 8), spawnBar
 
 	local nextCitizenHothead = false
-	local ragdollBtn = UiTheme.makeButton(spawnBar, "+ Ragdoll", UiTheme.Colors.CashGreen, UDim2.fromOffset(114, 28), 12)
-	UiTheme.attachButtonIcon(ragdollBtn, CustomAssetIds.GetIcon("HudIcons", "SpawnRagdoll"), 18)
+	local ragdollBtn = UiTheme.makeIconTile(spawnBar, "SpawnRagdollBtn", CustomAssetIds.GetIcon("HudIcons", "SpawnRagdoll"), UiTheme.Colors.CashGreen, 42, "+", "+ RAGDOLL", "+NPC")
 	table.insert(conns, ragdollBtn.Activated:Connect(function()
 		nextCitizenHothead = not nextCitizenHothead
 		local arch: Types.NpcArchetype = if nextCitizenHothead then "Hothead" else "Coward"
 		onSpawn(arch)
 	end))
 
-	local copBtn = UiTheme.makeButton(spawnBar, "+ Cop", UiTheme.Colors.AccentBlue, UDim2.fromOffset(104, 28), 12)
-	UiTheme.attachButtonIcon(copBtn, CustomAssetIds.GetIcon("HudIcons", "PoliceBadge"), 18)
+	local copBtn = UiTheme.makeIconTile(spawnBar, "SpawnCopBtn", CustomAssetIds.GetIcon("HudIcons", "PoliceBadge"), UiTheme.Colors.AccentBlue, 42, "+", "+ COP", "+COP")
 	table.insert(conns, copBtn.Activated:Connect(function()
 		onSpawn("Cop")
 	end))
 
-	local legendPill = UiTheme.makePill(dock, UDim2.fromOffset(0, 20), UDim2.new(0.5, 0, 0, 41), 12, 2)
+	local legendPill = UiTheme.makePill(dock, UDim2.fromOffset(0, 20), UDim2.new(0.5, 0, 0, 52), 12, 2)
 	legendPill.Name, legendPill.AnchorPoint = "ControlsLegendPill", Vector2.new(0.5, 0)
 	legendPill.AutomaticSize, legendPill.Visible = Enum.AutomaticSize.X, not UserInputService.TouchEnabled
 
