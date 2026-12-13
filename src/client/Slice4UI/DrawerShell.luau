@@ -1,11 +1,7 @@
 --!strict
 -- ScreenGui chrome, LAB [L] dock button, responsive UIScale & tab header shell for Slice 4.
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CustomAssetIds = require(Shared:WaitForChild("CustomAssetIds"))
 local UiKit = require(script.Parent:WaitForChild("UiKit"))
-local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
 
 export type TabKey = "Mixer" | "Codex" | "BodyScan"
 
@@ -45,7 +41,7 @@ end
 
 function DrawerShell.Build(
 	playerGui: Instance,
-	onDockClick: () -> (),
+	_onDockClick: () -> (),
 	onCloseClick: () -> (),
 	onSelectTab: (tab: TabKey) -> ()
 ): ShellHandle
@@ -59,18 +55,10 @@ function DrawerShell.Build(
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Left-edge unified dock icon tile (LayoutOrder = 3)
-	local leftDock = UiTheme.getLeftDock(playerGui)
-	local dock, dockStroke = UiTheme.makeIconTile(leftDock, "LabDockBtn", CustomAssetIds.GetIcon("HudIcons", "LabFlask"), T.NeonPurple, 48, "L", "LAB", "LAB")
-	dock.LayoutOrder = 3
-	table.insert(conns, dock.MouseButton1Click:Connect(onDockClick))
-	gui.Destroying:Connect(function()
-		if dock.Parent then dock:Destroy() end
-	end)
-
+	-- Lab drawer is opened from the consolidated WORLD hub or [L] hotkey (no extra HUD button).
 	-- Tabbed 3-panel Lab Drawer (380x360 with responsive UIScale clamp)
-	local drawer = UiKit.Frame(gui, "AlchemyDrawer", UDim2.fromOffset(380, 360), UDim2.new(0, 126, 0.48, 0), T.BgPanel, 0.04)
-	drawer.AnchorPoint = Vector2.new(0, 0.5)
+	local drawer = UiKit.Frame(gui, "AlchemyDrawer", UDim2.fromOffset(380, 360), UDim2.fromScale(0.5, 0.5), T.BgPanel, 0.04)
+	drawer.AnchorPoint = Vector2.new(0.5, 0.5)
 	drawer.Visible = false
 	UiKit.Corner(drawer, 12)
 	UiKit.Stroke(drawer, T.NeonPurple, 1.8, 0.15)
@@ -124,8 +112,6 @@ function DrawerShell.Build(
 
 	local function applyState(isOpen: boolean, activeTab: TabKey)
 		drawer.Visible = isOpen
-		dock.BackgroundColor3 = if isOpen then Color3.fromRGB(68, 36, 130) else Color3.fromRGB(34, 22, 58)
-		dockStroke.Color = if isOpen then T.NeonCyan else T.NeonPurple
 		for _, def in TAB_DEFS do
 			local selected = (def.Id == activeTab)
 			tabPages[def.Id].Visible = selected

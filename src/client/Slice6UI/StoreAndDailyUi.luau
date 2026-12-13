@@ -118,13 +118,13 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	gui.Parent = player:WaitForChild("PlayerGui")
 	screenGui = gui
 
-	-- Anchored identically to CityChaosUi (12, 10) with matching responsive UIScale; clear of CITY icon tile (248..296).
+	-- Top-bar icon slot 2 (x=224, right next to ARSENAL at 168..216)
 	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "StoreDailyToggleAnchor", false
 	UiTheme.attachResponsiveScale(dockAnchor, connections)
 
 	local sBtn = UiTheme.makeIconTile(dockAnchor, "StoreToggleBtn", CustomAssetIds.GetIcon("HudIcons", "ShopCart"), C.AccentGold, 48, "M", "SHOP", "SHOP")
-	sBtn.Position = UDim2.fromOffset(304, 0)
+	sBtn.Position = UDim2.fromOffset(224, 8)
 	storeBtn = sBtn
 
 	local readyDot = UiTheme.makePanel(sBtn, UDim2.fromOffset(9, 9), UDim2.new(1, -11, 0, 3), C.CashGreen, 0, 5)

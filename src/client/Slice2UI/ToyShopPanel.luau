@@ -20,7 +20,7 @@ export type QuickSlotRefs = {
 	Index: number, Button: TextButton, Stroke: UIStroke, Accent: Frame, KeyLabel: TextLabel, NameLabel: TextLabel, IconImage: ImageLabel,
 }
 export type ToyboxUiRefs = {
-	ToysToggleBtn: TextButton, SpawnCarBtn: TextButton, Modal: Frame, QuickBar: Frame, CloseBtn: TextButton,
+	ToysToggleBtn: TextButton, SpawnCarBtn: TextButton, GarageBtn: TextButton, Modal: Frame, QuickBar: Frame, CloseBtn: TextButton,
 	CashLabel: TextLabel, UnlockedLabel: TextLabel, Tabs: { [string]: TextButton }, Cards: { [string]: ToyCardRefs },
 	QuickSlots: { QuickSlotRefs }, ActiveToyName: TextLabel, ActiveToyKind: TextLabel,
 	TrialBadge: TextLabel, UseToyBtn: TextButton, FirstFocus: GuiObject,
@@ -127,12 +127,12 @@ local function buildCard(gridHost: ScrollingFrame, toyId: string, idx: number, s
 end
 
 function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): ToyboxUiRefs
-	local playerGui = gui.Parent :: PlayerGui
-	local leftDock = UiTheme.getLeftDock(playerGui)
-	local toysBtn = UiTheme.makeIconTile(leftDock, "ArsenalDockBtn", CustomAssetIds.GetIcon("HudIcons", "ArsenalBag"), C.AccentBlue, 48, "B", "ARSENAL", "ARSENAL")
-	toysBtn.LayoutOrder = 1
-	local carBtn = UiTheme.makeIconTile(leftDock, "SpawnCarDockBtn", CustomAssetIds.GetIcon("HudIcons", "GarageKey"), C.AccentOrange, 48, "+", "SPAWN CAR", "+ CAR")
-	carBtn.LayoutOrder = 2
+	-- Top-bar icon slot 1 (x=168, right next to the 158px StatusCard)
+	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
+	dockAnchor.Name, dockAnchor.ClipsDescendants = "ArsenalToggleAnchor", false
+	UiTheme.attachResponsiveScale(dockAnchor, conns)
+	local toysBtn = UiTheme.makeIconTile(dockAnchor, "ArsenalDockBtn", CustomAssetIds.GetIcon("HudIcons", "ArsenalBag"), C.AccentBlue, 48, "B", "ARSENAL", "ARSENAL")
+	toysBtn.Position = UDim2.fromOffset(168, 8)
 
 	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(740, 466), UDim2.fromScale(0.5, 0.46), C.PanelBg, 0.06, 14)
 	modal.Name, modal.AnchorPoint, modal.Visible, modal.SelectionGroup, modal.ZIndex = "ArsenalModal", Vector2.new(0.5, 0.5), false, true, 20
@@ -142,10 +142,15 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	UiTheme.attachResponsiveScale(modal, conns)
 
 	makeBox(modal, UDim2.fromOffset(4, 24), UDim2.fromOffset(16, 14), C.AccentGold, 0, 2)
-	makeText(modal, "WEAPONS & ARSENAL", UDim2.fromOffset(240, 28), UDim2.fromOffset(28, 12), 13, 18, true, C.TextMain)
-	local unlockedPill = UiTheme.makePill(modal, UDim2.fromOffset(146, 28), UDim2.new(1, -314, 0, 12), 10, 2)
+	makeText(modal, "ARSENAL & INVENTORY", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
+	local garageBtn = UiTheme.makeButton(modal, "GARAGE [N]", C.AccentGold, UDim2.fromOffset(102, 28), 11, 8)
+	garageBtn.Name, garageBtn.Position, garageBtn.TextColor3 = "ArsenalGarageBtn", UDim2.fromOffset(244, 12), C.PanelBg
+	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 15)
+	local carBtn = UiTheme.makeButton(modal, "+ CAR", C.AccentOrange, UDim2.fromOffset(72, 28), 11, 8)
+	carBtn.Name, carBtn.Position = "SpawnCarModalBtn", UDim2.fromOffset(352, 12)
+	local unlockedPill = UiTheme.makePill(modal, UDim2.fromOffset(124, 28), UDim2.new(1, -284, 0, 12), 8, 2)
 	local unlockedLbl = makeText(unlockedPill, "4 / 21 UNLOCKED", UDim2.fromScale(1, 1), UDim2.new(), 9, 11, true, C.TextMuted, true)
-	local cashPill = UiTheme.makePill(modal, UDim2.fromOffset(108, 28), UDim2.new(1, -160, 0, 12), 10, 2)
+	local cashPill = UiTheme.makePill(modal, UDim2.fromOffset(102, 28), UDim2.new(1, -154, 0, 12), 8, 2)
 	local cashLbl = makeText(cashPill, "$0", UDim2.fromScale(1, 1), UDim2.new(), 10, 14, true, C.CashGreen, true)
 	local closeBtn = UiTheme.makeButton(modal, "X", C.AccentRed, UDim2.fromOffset(32, 30), 14, 8)
 	closeBtn.Position = UDim2.new(1, -44, 0, 11)
@@ -178,7 +183,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 		if spec then cards[toyId] = buildCard(scroll, toyId, idx, spec) end
 	end
 
-	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(262, 62), UDim2.new(0.5, 0, 1, -86), C.PanelBg, 0.14, 12)
+	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(262, 62), UDim2.new(0.5, 0, 1, -16), C.PanelBg, 0.14, 12)
 	quickBar.Name, quickBar.AnchorPoint = "QuickSlotBar", Vector2.new(0.5, 1)
 	UiTheme.addStroke(quickBar, C.PanelStroke, 1.3, 0.25)
 	UiTheme.attachResponsiveScale(quickBar, conns)
@@ -216,7 +221,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	end
 
 	return {
-		ToysToggleBtn = toysBtn, SpawnCarBtn = carBtn, Modal = modal, QuickBar = quickBar, CloseBtn = closeBtn,
+		ToysToggleBtn = toysBtn, SpawnCarBtn = carBtn, GarageBtn = garageBtn, Modal = modal, QuickBar = quickBar, CloseBtn = closeBtn,
 		CashLabel = cashLbl, UnlockedLabel = unlockedLbl, Tabs = tabs, Cards = cards, QuickSlots = quickSlots,
 		ActiveToyName = activeName, ActiveToyKind = activeKind, TrialBadge = trialBadge, UseToyBtn = useBtn, FirstFocus = tabs["All"],
 	}

@@ -177,17 +177,24 @@ function HudController.Init(hudDeps: HudDeps?)
 	if topRight then
 		local tr = topRight
 		table.insert(connections, tr.UnlockGoal.Button.Activated:Connect(openArsenalShop))
-		table.insert(connections, tr.ResetStreetBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Street") end))
-		table.insert(connections, tr.ResetLabBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Lab") end))
-		table.insert(connections, tr.CleanBtn.Activated:Connect(function()
-			cleanModeEnabled = not cleanModeEnabled
-			tr.CleanBtn.Text = if cleanModeEnabled then "Clean: ON" else "Clean: OFF"
-			tr.CleanBtn.BackgroundColor3 = if cleanModeEnabled then UiTheme.Colors.CashGreen else UiTheme.Colors.AccentBlue
-			if deps.SlowMoAndVfx then
-				if deps.SlowMoAndVfx.SetCleanMode then deps.SlowMoAndVfx.SetCleanMode(cleanModeEnabled)
-				elseif deps.SlowMoAndVfx.SetVfxMode then deps.SlowMoAndVfx.SetVfxMode(if cleanModeEnabled then "CleanXRay" else "MildBlood") end
-			end
-		end))
+		if tr.ResetStreetBtn then
+			table.insert(connections, tr.ResetStreetBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Street") end))
+		end
+		if tr.ResetLabBtn then
+			table.insert(connections, tr.ResetLabBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Lab") end))
+		end
+		if tr.CleanBtn then
+			local cleanBtn = tr.CleanBtn
+			table.insert(connections, cleanBtn.Activated:Connect(function()
+				cleanModeEnabled = not cleanModeEnabled
+				cleanBtn.Text = if cleanModeEnabled then "Clean: ON" else "Clean: OFF"
+				cleanBtn.BackgroundColor3 = if cleanModeEnabled then UiTheme.Colors.CashGreen else UiTheme.Colors.AccentBlue
+				if deps.SlowMoAndVfx then
+					if deps.SlowMoAndVfx.SetCleanMode then deps.SlowMoAndVfx.SetCleanMode(cleanModeEnabled)
+					elseif deps.SlowMoAndVfx.SetVfxMode then deps.SlowMoAndVfx.SetVfxMode(if cleanModeEnabled then "CleanXRay" else "MildBlood") end
+				end
+			end))
+		end
 	end
 
 	table.insert(connections, Remotes.get(Remotes.Names.HudStateSync).OnClientEvent:Connect(HudController.ApplySnapshot))

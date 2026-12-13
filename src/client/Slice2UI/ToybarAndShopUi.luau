@@ -219,6 +219,17 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 		if os.clock() - lastCarSpawnAt < 0.5 then return end
 		lastCarSpawnAt = os.clock(); Remotes.get(Remotes.Names.RequestSpawnVehicle):FireServer("MuscleCar")
 	end)
+	on(refs.GarageBtn.Activated, function()
+		local clientRoot = if script.Parent then script.Parent.Parent else nil
+		local slice6 = if clientRoot then clientRoot:FindFirstChild("Slice6UI") else nil
+		local mod = if slice6 then slice6:FindFirstChild("MissionAndPerksUi") else nil
+		if mod and mod:IsA("ModuleScript") then
+			local ok, mUi = pcall(require, mod)
+			if ok and typeof(mUi) == "table" and typeof(mUi.OpenGarage) == "function" then
+				mUi.OpenGarage()
+			end
+		end
+	end)
 	for cat, tabBtn in refs.Tabs do on(tabBtn.Activated, function() activeCategory = cat; refreshUi() end) end
 	for _, card in refs.Cards do
 		on(card.ActionBtn.Activated, function()

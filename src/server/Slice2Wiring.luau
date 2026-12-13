@@ -17,27 +17,29 @@ export type Slice1Handles = {
 }
 
 local CRIME_HEAT: { [string]: number } = {
-	MeleePunch = 12,
-	MeleeShove = 8,
-	MeleeHit = 16,
-	PropSmash = 6,
-	Fracture = 16,
-	BoneCrack = 16,
-	DummyKO = 26,
-	Explosion = 28,
-	BigThrow = 10,
-	GrabThrow = 10,
-	BrawlStart = 12,
-	StartBrawl = 12,
-	CopAlert = 54,
-	OilFireCombo = 18,
-	IceShatter = 14,
-	RocketLaunch = 22,
-	GravityFling = 12,
-	RoadRage = 14,
+	MeleePunch = 8,
+	MeleeShove = 6,
+	MeleeHit = 12,
+	PropSmash = 5,
+	Fracture = 6,
+	BoneCrack = 6,
+	DummyKO = 18,
+	Explosion = 24,
+	BigThrow = 8,
+	GrabThrow = 8,
+	BrawlStart = 10,
+	StartBrawl = 10,
+	CopAlert = 20,
+	OilFireCombo = 16,
+	IceShatter = 12,
+	RocketLaunch = 18,
+	GravityFling = 10,
+	RoadRage = 12,
 }
 local lastCrimeHeatAt: { [Player]: number } = {}
-local CRIME_HEAT_THROTTLE_SEC = 0.45
+local lastKoHeatAt: { [Player]: number } = {}
+local CRIME_HEAT_THROTTLE_SEC = 1.15
+local KO_HEAT_THROTTLE_SEC = 1.6
 local extraWantedHook: ((Player, number) -> ())? = nil
 
 function Slice2Wiring.Init(serverRoot: Instance, s1: Slice1Handles)
@@ -61,7 +63,10 @@ function Slice2Wiring.Init(serverRoot: Instance, s1: Slice1Handles)
 
 	-- 1. ProfileService & Progression + Supply Crates
 	ProfileService.Init()
-	Players.PlayerRemoving:Connect(function(p: Player) lastCrimeHeatAt[p] = nil end)
+	Players.PlayerRemoving:Connect(function(p: Player)
+		lastCrimeHeatAt[p] = nil
+		lastKoHeatAt[p] = nil
+	end)
 	ProgressionAndCrates.Init({
 		ProfileService = ProfileService,
 		StuntClipboard = s1.StuntClipboard,
@@ -111,19 +116,34 @@ function Slice2Wiring.Init(serverRoot: Instance, s1: Slice1Handles)
 		if eventName == "WorldReset" then
 			WantedEscalationService.ClearWanted(player)
 		else
+			local curStars = WantedEscalationService.GetStars(player)
 			local heat = CRIME_HEAT[eventName]
+			local firstCopHit = false
 			if eventName == "GunShot" and data then
 				local hits = if typeof(data.Hits) == "number" then data.Hits else 0
 				if data.HitCop == true then
-					heat = 58
+					if curStars == 0 then
+						heat = 48
+						firstCopHit = true
+					else
+						heat = 14
+					end
 				elseif hits > 0 then
-					heat = 24
+					heat = 14
 				end
+			elseif eventName == "CopAlert" and curStars == 0 then
+				heat = 42
+				firstCopHit = true
 			end
 			if heat and heat > 0 then
 				local now = os.clock()
-				local bypassThrottle = (eventName == "GunShot" and data ~= nil and data.HitCop == true) or eventName == "DummyKO" or eventName == "CopAlert"
-				if bypassThrottle or (now - (lastCrimeHeatAt[player] or 0) >= CRIME_HEAT_THROTTLE_SEC) then
+				if eventName == "DummyKO" then
+					if now - (lastKoHeatAt[player] or 0) >= KO_HEAT_THROTTLE_SEC then
+						lastKoHeatAt[player] = now
+						lastCrimeHeatAt[player] = now
+						WantedEscalationService.AddHeat(player, heat, eventName)
+					end
+				elseif firstCopHit or (now - (lastCrimeHeatAt[player] or 0) >= CRIME_HEAT_THROTTLE_SEC) then
 					lastCrimeHeatAt[player] = now
 					WantedEscalationService.AddHeat(player, heat, eventName)
 				end

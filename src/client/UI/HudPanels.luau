@@ -2,7 +2,6 @@
 -- Modular HUD panel builders used internally by HudController.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CustomAssetIds = require(Shared:WaitForChild("CustomAssetIds"))
@@ -27,9 +26,9 @@ export type TopLeftRefs = {
 export type TopRightRefs = {
 	UnlockGoal: UnlockGoalRefs,
 	StuntRows: { StuntRowRefs },
-	ResetStreetBtn: TextButton,
-	ResetLabBtn: TextButton,
-	CleanBtn: TextButton,
+	ResetStreetBtn: TextButton?,
+	ResetLabBtn: TextButton?,
+	CleanBtn: TextButton?,
 	XRayBtn: TextButton?,
 }
 
@@ -44,40 +43,40 @@ end
 local function buildUnlockGoalPill(holder: Frame): UnlockGoalRefs
 	local pill = Instance.new("TextButton")
 	pill.Name = "UnlockGoalPill"
-	pill.Size = UDim2.fromOffset(252, 38)
-	pill.Position = UDim2.fromOffset(0, 0)
-	pill.BackgroundColor3 = UiTheme.Colors.PanelBg
-	pill.BackgroundTransparency = 0.1
+	pill.Size = UDim2.new(1, 0, 0, 30)
+	pill.Position = UDim2.fromOffset(0, 148)
+	pill.BackgroundColor3 = UiTheme.Colors.PanelLight
+	pill.BackgroundTransparency = 0.25
 	pill.BorderSizePixel = 0
 	pill.AutoButtonColor = true
 	pill.Text = ""
 	pill.Parent = holder
-	UiTheme.addCorner(pill, 10)
-	UiTheme.addPadding(pill, 10, 5)
+	UiTheme.addCorner(pill, 7)
+	UiTheme.addPadding(pill, 8, 3)
 
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = UiTheme.Colors.AccentGold
-	stroke.Thickness = 1.5
-	stroke.Transparency = 0.35
+	stroke.Thickness = 1.2
+	stroke.Transparency = 0.45
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = pill
 
-	local title = UiTheme.makeLabel(pill, "🏆 Unlock: Loading...", 11, true, UiTheme.Colors.AccentGold)
-	title.Size = UDim2.new(1, -86, 0, 17)
+	local title = UiTheme.makeLabel(pill, "🏆 Unlock: Loading...", 10, true, UiTheme.Colors.AccentGold)
+	title.Size = UDim2.new(1, -80, 0, 14)
 	title.TextTruncate = Enum.TextTruncate.AtEnd
-	addTextConstraint(title, 9, 11)
+	addTextConstraint(title, 8, 10)
 
 	local costLbl = UiTheme.makeLabel(pill, "$0 / $0", 10, true, UiTheme.Colors.TextMuted)
 	costLbl.AnchorPoint = Vector2.new(1, 0)
 	costLbl.Position = UDim2.fromScale(1, 0)
-	costLbl.Size = UDim2.fromOffset(82, 17)
+	costLbl.Size = UDim2.fromOffset(76, 14)
 	costLbl.TextXAlignment = Enum.TextXAlignment.Right
 	costLbl.TextTruncate = Enum.TextTruncate.AtEnd
-	addTextConstraint(costLbl, 8, 11)
+	addTextConstraint(costLbl, 8, 10)
 
-	local barBg = UiTheme.makePanel(pill, UDim2.new(1, 0, 0, 7), UDim2.fromOffset(0, 20), UiTheme.Colors.PanelLight, 0.1, 4)
+	local barBg = UiTheme.makePanel(pill, UDim2.new(1, 0, 0, 6), UDim2.fromOffset(0, 17), UiTheme.Colors.PanelBg, 0.05, 3)
 	barBg.ClipsDescendants = true
-	local barFill = UiTheme.makePanel(barBg, UDim2.fromScale(0, 1), nil, Color3.new(1, 1, 1), 0, 4)
+	local barFill = UiTheme.makePanel(barBg, UDim2.fromScale(0, 1), nil, Color3.new(1, 1, 1), 0, 3)
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new(UiTheme.Colors.CashGreen, UiTheme.Colors.AccentGold)
 	grad.Parent = barFill
@@ -86,40 +85,38 @@ local function buildUnlockGoalPill(holder: Frame): UnlockGoalRefs
 end
 
 function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }): TopLeftRefs
-	local panel = UiTheme.makePanel(gui, UDim2.fromOffset(244, 96), UDim2.fromOffset(12, 10), nil, 1)
+	local panel = UiTheme.makePanel(gui, UDim2.fromOffset(158, 92), UDim2.fromOffset(12, 10), nil, 1)
 	panel.Name = "TopLeftStatus"
 	UiTheme.attachResponsiveScale(panel, conns)
 
-	local cashPill = UiTheme.makePanel(panel, UDim2.fromOffset(132, 34), nil, UiTheme.Colors.PanelBg, 0.12, 10)
-	UiTheme.addStroke(cashPill, UiTheme.Colors.CashGreen, 1.5, 0.25)
-	UiTheme.addPadding(cashPill, 12, 0)
-	local cashLabel = UiTheme.makeLabel(cashPill, "$0", 20, true, UiTheme.Colors.CashGreen)
+	-- ONE unified Status Card combining Cash + 5 Wanted Stars
+	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(158, 64), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.1, 12)
+	statusCard.Name = "StatusCard"
+	UiTheme.addStroke(statusCard, UiTheme.Colors.CashGreen, 1.5, 0.25)
+	UiTheme.addPadding(statusCard, 10, 5)
+
+	local cashRow = UiTheme.makePanel(statusCard, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 0), nil, 1)
+	local cashLabel = UiTheme.makeLabel(cashRow, "$0", 20, true, UiTheme.Colors.CashGreen)
 	local cashIconId = CustomAssetIds.GetIcon("HudIcons", "Cash")
 	if cashIconId then
-		local cIcon = UiTheme.makeIcon(cashPill, cashIconId, UDim2.fromOffset(26, 26), UDim2.new(0, -6, 0.5, 0))
+		local cIcon = UiTheme.makeIcon(cashRow, cashIconId, UDim2.fromOffset(24, 24), UDim2.new(0, -2, 0.5, 0))
 		cIcon.Name, cIcon.AnchorPoint = "CashIcon", Vector2.new(0, 0.5)
-		cashLabel.Position = UDim2.fromOffset(24, 0)
-		cashLabel.Size = UDim2.new(1, -24, 1, 0)
+		cashLabel.Position = UDim2.fromOffset(26, 0)
+		cashLabel.Size = UDim2.new(1, -26, 1, 0)
 		addTextConstraint(cashLabel, 13, 20)
 	else
 		cashLabel.Size = UDim2.fromScale(1, 1)
 	end
 
-	local dummyPill = UiTheme.makePill(panel, UDim2.fromOffset(0, 26), UDim2.fromOffset(138, 4), 12, 4)
-	dummyPill.Name = "DummyCountPill"
-	dummyPill.AutomaticSize = Enum.AutomaticSize.X
-	local dummyCountLabel = UiTheme.makeLabel(dummyPill, "Dummies: 0", 12, true, Color3.fromRGB(234, 240, 250))
-	dummyCountLabel.Size = UDim2.fromOffset(0, 18)
-	dummyCountLabel.AutomaticSize = Enum.AutomaticSize.X
-	dummyCountLabel.TextWrapped = false
-	dummyCountLabel.TextXAlignment = Enum.TextXAlignment.Center
+	-- Keep hidden DummyCountLabel for API compatibility without extra floating box
+	local dummyCountLabel = UiTheme.makeLabel(panel, "Dummies: 0", 11, true, UiTheme.Colors.TextMuted)
+	dummyCountLabel.Name, dummyCountLabel.Visible = "DummyCountHidden", false
 
-	local starRow = UiTheme.makePanel(panel, UDim2.fromOffset(152, 28), UDim2.fromOffset(0, 40), UiTheme.Colors.PanelBg, 0.2, 8)
-	UiTheme.addStroke(starRow, Color3.fromRGB(255, 255, 255), 1, 0.84)
-	UiTheme.addPadding(starRow, 8, 0)
+	local starRow = UiTheme.makePanel(statusCard, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 30), nil, 1)
+	starRow.Name = "WantedRow"
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
-	list.Padding = UDim.new(0, 4)
+	list.Padding = UDim.new(0, 5)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.Parent = starRow
 
@@ -128,7 +125,7 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	local starIconId = CustomAssetIds.GetIcon("HudIcons", "WantedStar")
 	for i = 1, 5 do
 		if starIconId then
-			local sImg = UiTheme.makeIcon(starRow, starIconId, UDim2.fromOffset(23, 23))
+			local sImg = UiTheme.makeIcon(starRow, starIconId, UDim2.fromOffset(22, 22))
 			sImg.Name = "WantedStar" .. tostring(i)
 			sImg.ImageColor3 = UiTheme.Colors.StarDim
 			sImg.ImageTransparency = 0.55
@@ -141,15 +138,15 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 		end
 	end
 
-	local slowMoBadge = UiTheme.makePanel(panel, UDim2.fromOffset(132, 22), UDim2.fromOffset(0, 70), UiTheme.Colors.SlowMoCyan, 0, 6)
+	local slowMoBadge = UiTheme.makePanel(panel, UDim2.fromOffset(158, 22), UDim2.fromOffset(0, 68), UiTheme.Colors.SlowMoCyan, 0, 6)
 	slowMoBadge.Visible = false
 	local bLbl = UiTheme.makeLabel(slowMoBadge, "SLOW-MO ACTIVE", 11, true, UiTheme.Colors.PanelBg)
 	local slowMoIconId = CustomAssetIds.GetIcon("HudIcons", "SlowMoClock")
 	if slowMoIconId then
-		local smIcon = UiTheme.makeIcon(slowMoBadge, slowMoIconId, UDim2.fromOffset(16, 16), UDim2.new(0, 4, 0.5, 0))
+		local smIcon = UiTheme.makeIcon(slowMoBadge, slowMoIconId, UDim2.fromOffset(16, 16), UDim2.new(0, 6, 0.5, 0))
 		smIcon.Name, smIcon.AnchorPoint = "SlowMoIcon", Vector2.new(0, 0.5)
-		bLbl.Position = UDim2.fromOffset(22, 0)
-		bLbl.Size = UDim2.new(1, -24, 1, 0)
+		bLbl.Position = UDim2.fromOffset(24, 0)
+		bLbl.Size = UDim2.new(1, -26, 1, 0)
 		addTextConstraint(bLbl, 8, 11)
 	else
 		bLbl.Size = UDim2.fromScale(1, 1)
@@ -165,19 +162,18 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	}
 end
 
-function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection }, cleanEnabled: boolean, _xrayEnabled: boolean?): TopRightRefs
-	local holder = UiTheme.makePanel(gui, UDim2.fromOffset(252, 246), UDim2.new(1, -12, 0, 10), nil, 1)
+function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection }, _cleanEnabled: boolean, _xrayEnabled: boolean?): TopRightRefs
+	local holder = UiTheme.makePanel(gui, UDim2.fromOffset(252, 198), UDim2.new(1, -12, 0, 10), nil, 1)
 	holder.Name = "TopRightClipboard"
 	holder.AnchorPoint = Vector2.new(1, 0)
 	UiTheme.attachResponsiveScale(holder, conns)
 
-	local unlockGoal = buildUnlockGoalPill(holder)
-
-	local card = UiTheme.makePanel(holder, UDim2.fromOffset(252, 162), UDim2.fromOffset(0, 42), UiTheme.Colors.PanelBg, 0.1, 12)
+	-- ONE unified Tasks card combining 3 Stunt Tasks + Next Unlock Goal footer
+	local card = UiTheme.makePanel(holder, UDim2.fromOffset(252, 194), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.1, 12)
 	UiTheme.addStroke(card, UiTheme.Colors.AccentGold, 1.5, 0.35)
 	UiTheme.addPadding(card, 10, 8)
 
-	local header = UiTheme.makeLabel(card, "STUNT CLIPBOARD", 13, true, UiTheme.Colors.AccentGold)
+	local header = UiTheme.makeLabel(card, "TASKS", 13, true, UiTheme.Colors.AccentGold)
 	header.Size = UDim2.new(1, 0, 0, 18)
 
 	local stuntRows: { StuntRowRefs } = {}
@@ -203,61 +199,20 @@ function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection },
 		stuntRows[i] = { Title = title, Progress = prog, Reward = reward, BarFill = barFill }
 	end
 
-	local utilRow = UiTheme.makePanel(holder, UDim2.fromOffset(252, 32), UDim2.fromOffset(0, 210), nil, 1)
-	local utilList = Instance.new("UIListLayout")
-	utilList.FillDirection, utilList.Padding, utilList.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), utilRow
+	local unlockGoal = buildUnlockGoalPill(card)
 
 	return {
 		UnlockGoal = unlockGoal,
 		StuntRows = stuntRows,
-		ResetStreetBtn = UiTheme.makeButton(utilRow, "Reset Street", UiTheme.Colors.PanelLight, UDim2.fromOffset(80, 30), 11),
-		ResetLabBtn = UiTheme.makeButton(utilRow, "Reset Lab", UiTheme.Colors.PanelLight, UDim2.fromOffset(72, 30), 11),
-		CleanBtn = UiTheme.makeButton(
-			utilRow,
-			if cleanEnabled then "Clean: ON" else "Clean: OFF",
-			if cleanEnabled then UiTheme.Colors.CashGreen else UiTheme.Colors.AccentBlue,
-			UDim2.fromOffset(88, 30),
-			11
-		),
+		ResetStreetBtn = nil,
+		ResetLabBtn = nil,
+		CleanBtn = nil,
 		XRayBtn = nil,
 	}
 end
 
-function HudPanels.buildBottomDock(gui: ScreenGui, conns: { RBXScriptConnection }, onSpawn: (Types.NpcArchetype) -> ())
-	local dock = UiTheme.makePanel(gui, UDim2.fromOffset(370, 74), UDim2.new(0.5, 0, 1, -8), nil, 1)
-	dock.Name, dock.AnchorPoint = "BottomDock", Vector2.new(0.5, 1)
-	UiTheme.attachResponsiveScale(dock, conns)
-
-	local spawnBar = UiTheme.makePanel(dock, UDim2.fromOffset(108, 48), UDim2.fromScale(0.5, 0), UiTheme.Colors.PanelBg, 0.18, 12)
-	spawnBar.AnchorPoint = Vector2.new(0.5, 0)
-	UiTheme.addStroke(spawnBar, UiTheme.Colors.PanelStroke, 1.2, 0.3)
-	UiTheme.addPadding(spawnBar, 6, 3)
-
-	local row = Instance.new("UIListLayout")
-	row.FillDirection = Enum.FillDirection.Horizontal
-	row.HorizontalAlignment, row.VerticalAlignment = Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
-	row.Padding, row.Parent = UDim.new(0, 8), spawnBar
-
-	local nextCitizenHothead = false
-	local ragdollBtn = UiTheme.makeIconTile(spawnBar, "SpawnRagdollBtn", CustomAssetIds.GetIcon("HudIcons", "SpawnRagdoll"), UiTheme.Colors.CashGreen, 42, "+", "+ RAGDOLL", "+NPC")
-	table.insert(conns, ragdollBtn.Activated:Connect(function()
-		nextCitizenHothead = not nextCitizenHothead
-		local arch: Types.NpcArchetype = if nextCitizenHothead then "Hothead" else "Coward"
-		onSpawn(arch)
-	end))
-
-	local copBtn = UiTheme.makeIconTile(spawnBar, "SpawnCopBtn", CustomAssetIds.GetIcon("HudIcons", "PoliceBadge"), UiTheme.Colors.AccentBlue, 42, "+", "+ COP", "+COP")
-	table.insert(conns, copBtn.Activated:Connect(function()
-		onSpawn("Cop")
-	end))
-
-	local legendPill = UiTheme.makePill(dock, UDim2.fromOffset(0, 20), UDim2.new(0.5, 0, 0, 52), 12, 2)
-	legendPill.Name, legendPill.AnchorPoint = "ControlsLegendPill", Vector2.new(0.5, 0)
-	legendPill.AutomaticSize, legendPill.Visible = Enum.AutomaticSize.X, not UserInputService.TouchEnabled
-
-	local legend = UiTheme.makeLabel(legendPill, "LMB/F Punch | Q Shove | RMB/G Grab | E Taunt | T Slow-Mo", 11, false, Color3.fromRGB(220, 228, 242))
-	legend.Size, legend.AutomaticSize = UDim2.fromOffset(0, 16), Enum.AutomaticSize.X
-	legend.TextWrapped, legend.TextXAlignment = false, Enum.TextXAlignment.Center
+function HudPanels.buildBottomDock(_gui: ScreenGui, _conns: { RBXScriptConnection }, _onSpawn: (Types.NpcArchetype) -> ())
+	-- Consolidated: +Ragdoll / +Cop moved into the WORLD hub to keep bottom-center strictly to the 4-icon Weapon Hotbar.
 end
 
 function HudPanels.buildToast(gui: ScreenGui, conns: { RBXScriptConnection }): (Frame, TextLabel)

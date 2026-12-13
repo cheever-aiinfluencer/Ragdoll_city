@@ -4,10 +4,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local CustomAssetIds = require(Shared:WaitForChild("CustomAssetIds"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Types = require(Shared:WaitForChild("Types"))
-local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
 
 type TrapSpec = { Name: string, Size: Vector3, Color: Color3 }
 
@@ -77,14 +75,10 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 	gui.Parent = playerGui
 
-	local leftDock = UiTheme.getLeftDock(playerGui)
-	local dock, dockStroke = UiTheme.makeIconTile(leftDock, "BuildDockBtn", CustomAssetIds.GetIcon("HudIcons", "BuildWrench"), C_CYAN, 48, "V", "BUILD", "BUILD")
-	dock.LayoutOrder = 4
-	onTap(dock, cb.OnToggle)
-
+	-- Build drawer is opened from the consolidated WORLD hub or [V] hotkey (no extra HUD button).
 	local panel = Instance.new("Frame")
 	panel.Name, panel.AnchorPoint = "ContraptionDrawer", Vector2.new(0, 0.5)
-	panel.Position, panel.Size = UDim2.new(0, 126, 0.48, 0), UDim2.fromOffset(338, 290)
+	panel.Position, panel.Size = UDim2.new(0, 18, 0.5, 0), UDim2.fromOffset(338, 290)
 	panel.BackgroundColor3, panel.BackgroundTransparency, panel.Active, panel.Visible = C_BG, 0.08, true, false
 	panel.Parent = gui
 	styleBox(panel, 10, C_CYAN, 1.5)
@@ -176,8 +170,6 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 		ScreenGui = gui,
 		SetOpen = function(open: boolean)
 			panel.Visible = open
-			dock.BackgroundColor3 = if open then Color3.fromRGB(28, 72, 62) else C_BG
-			if dockStroke then dockStroke.Color = if open then C_GREEN else C_CYAN end
 		end,
 		SetSelected = function(partId: Types.TrapPartId)
 			for id, st in partStrokes do
@@ -211,7 +203,6 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 		Destroy = function()
 			for _, c in conns do c:Disconnect() end
 			table.clear(conns)
-			if dock.Parent then dock:Destroy() end
 			gui:Destroy()
 		end,
 	}

@@ -40,19 +40,21 @@ local localCooldowns = { ClearStars = 0, Garage = 0, Safehouse = 0 }
 local armorPanel: Frame? = nil
 local armorFill: Frame? = nil
 local armorLabel: TextLabel? = nil
+local missionCard: Frame? = nil
 local missionHeader: TextLabel? = nil
 local missionObj: TextLabel? = nil
 local missionReward: TextLabel? = nil
 local missionProgFill: Frame? = nil
 local missionProgText: TextLabel? = nil
-local garageBtn: TextButton? = nil
-local safehouseBtn: TextButton? = nil
-local clearStarsBtn: TextButton? = nil
 local garageModal: Frame? = nil
 local vehicleRows: { VehicleRowRefs } = {}
 
 local function fireAction(action: string, arg: string?)
 	Remotes.get(Remotes.Names.RequestMissionAction):FireServer(action, arg)
+end
+
+function MissionAndPerksUi.TriggerAction(action: string, arg: string?)
+	fireAction(action, arg)
 end
 
 local function updateArmorBar(char: Model?)
@@ -85,31 +87,6 @@ local function bindCharacterArmor(char: Model)
 	table.insert(charArmorConns, char:GetAttributeChangedSignal("MaxBodyArmor"):Connect(function()
 		updateArmorBar(char)
 	end))
-end
-
-local function stylePerkPill(btn: TextButton?, baseLabel: string, unlocked: boolean, cdSec: number, activeColor: Color3)
-	if not btn then return end
-	if not unlocked then
-		btn.Text = "🔒 " .. baseLabel
-		btn.BackgroundColor3 = LOCKED_BG
-		btn.TextColor3 = C.TextMuted
-	elseif cdSec > 0 then
-		btn.Text = string.format("%s %ds", baseLabel, cdSec)
-		btn.BackgroundColor3 = C.PanelLight
-		btn.TextColor3 = C.AccentGold
-	else
-		btn.Text = baseLabel
-		btn.BackgroundColor3 = activeColor
-		btn.TextColor3 = Color3.fromRGB(16, 20, 26)
-	end
-end
-
-local function refreshPerkButtons()
-	local snap = latestSnap
-	local perks = if snap then snap.UnlockedPerks else {}
-	stylePerkPill(garageBtn, "[N] GARAGE", perks.GarageSpawner == true, localCooldowns.Garage, C.AccentGold)
-	stylePerkPill(safehouseBtn, "[O] HOME", perks.SafehouseKey == true, localCooldowns.Safehouse, C.CashGreen)
-	stylePerkPill(clearStarsBtn, "[K] CLEAR ★", perks.ClearStars == true, localCooldowns.ClearStars, C.SlowMoCyan)
 end
 
 local function refreshGarageModal()
@@ -151,12 +128,19 @@ local function setGarageOpen(open: boolean)
 	end
 end
 
+function MissionAndPerksUi.OpenGarage()
+	setGarageOpen(true)
+end
+
 local function applySnapshot(snap: Types.MissionSnapshot)
 	latestSnap = snap
 	localCooldowns.ClearStars = math.max(0, math.floor(snap.ClearStarsCooldown or 0))
 	localCooldowns.Garage = math.max(0, math.floor(snap.GarageCooldown or 0))
 	localCooldowns.Safehouse = math.max(0, math.floor(snap.SafehouseCooldown or 0))
 
+	if missionCard then
+		missionCard.Visible = not snap.AllCompleted
+	end
 	if missionHeader then
 		if snap.AllCompleted then
 			missionHeader.Text = string.format("★ %s (%d/%d)", string.upper(snap.Title), snap.TotalMissions, snap.TotalMissions)
@@ -177,7 +161,6 @@ local function applySnapshot(snap: Types.MissionSnapshot)
 		missionProgText.Text = if snap.AllCompleted then "DONE" else string.format("%d/%d", snap.Progress, goal)
 	end
 
-	refreshPerkButtons()
 	if garageModal and garageModal.Visible then
 		refreshGarageModal()
 	end
@@ -330,10 +313,11 @@ function MissionAndPerksUi.Init()
 		aIcon.AnchorPoint = Vector2.new(0, 0.5)
 	end
 
-	-- 2. GTA Mission Card
+	-- 2. GTA Mission Card (auto-hides once all 6 missions are complete)
 	local mCard = UiTheme.makePanel(stack, UDim2.fromOffset(252, 78), nil, C.PanelBg, 0.1, 10)
 	mCard.Name = "GtaMissionCard"
 	mCard.LayoutOrder = 2
+	missionCard = mCard
 	UiTheme.addStroke(mCard, C.AccentGold, 1.5, 0.28)
 	UiTheme.addPadding(mCard, 10, 7)
 
@@ -377,39 +361,7 @@ function MissionAndPerksUi.Init()
 	rew.TextTruncate = Enum.TextTruncate.AtEnd
 	missionReward = rew
 
-	-- 3. Unlocked Perks Quick-Action Strip ([N] GARAGE, [O] HOME, [K] CLEAR ★)
-	local perkRow = UiTheme.makePanel(stack, UDim2.fromOffset(252, 28), nil, nil, 1)
-	perkRow.Name = "PerksActionStrip"
-	perkRow.LayoutOrder = 3
-	local rowLayout = Instance.new("UIListLayout")
-	rowLayout.FillDirection = Enum.FillDirection.Horizontal
-	rowLayout.Padding = UDim.new(0, 5)
-	rowLayout.Parent = perkRow
-
-	local gBtn = UiTheme.makeButton(perkRow, "🔒 [N] GARAGE", LOCKED_BG, UDim2.fromOffset(86, 26), 10, 7)
-	gBtn.TextColor3 = C.TextMuted
-	UiTheme.attachButtonIcon(gBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 14)
-	garageBtn = gBtn
-	table.insert(connections, gBtn.Activated:Connect(function()
-		setGarageOpen(not (garageModal ~= nil and garageModal.Visible))
-	end))
-
-	local hBtn = UiTheme.makeButton(perkRow, "🔒 [O] HOME", LOCKED_BG, UDim2.fromOffset(76, 26), 10, 7)
-	hBtn.TextColor3 = C.TextMuted
-	UiTheme.attachButtonIcon(hBtn, CustomAssetIds.GetIcon("HudIcons", "Safehouse"), 14)
-	safehouseBtn = hBtn
-	table.insert(connections, hBtn.Activated:Connect(function()
-		fireAction("TeleportSafehouse")
-	end))
-
-	local kBtn = UiTheme.makeButton(perkRow, "🔒 [K] CLEAR ★", LOCKED_BG, UDim2.fromOffset(80, 26), 10, 7)
-	kBtn.TextColor3 = C.TextMuted
-	UiTheme.attachButtonIcon(kBtn, CustomAssetIds.GetIcon("HudIcons", "BurnerPhone"), 14)
-	clearStarsBtn = kBtn
-	table.insert(connections, kBtn.Activated:Connect(function()
-		fireAction("ClearStars")
-	end))
-
+	-- Perks ([N] Garage, [O] Home, [K] Clear Stars) consolidated into ARSENAL, WORLD & SANDBOX; hotkeys remain active.
 	buildGarageModal(gui)
 
 	-- Bind character Armor attributes
@@ -445,11 +397,8 @@ function MissionAndPerksUi.Init()
 			if localCooldowns.ClearStars > 0 then localCooldowns.ClearStars -= 1; changed = true end
 			if localCooldowns.Garage > 0 then localCooldowns.Garage -= 1; changed = true end
 			if localCooldowns.Safehouse > 0 then localCooldowns.Safehouse -= 1; changed = true end
-			if changed then
-				refreshPerkButtons()
-				if garageModal and garageModal.Visible then
-					refreshGarageModal()
-				end
+			if changed and garageModal and garageModal.Visible then
+				refreshGarageModal()
 			end
 		end
 	end)

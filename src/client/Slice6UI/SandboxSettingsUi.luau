@@ -164,7 +164,7 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "SandboxToggleAnchor", false; UiTheme.attachResponsiveScale(dockAnchor, connections)
 	local btn = UiTheme.makeIconTile(dockAnchor, "SandboxToggleBtn", CustomAssetIds.GetIcon("HudIcons", "SandboxSliders"), C.SlowMoCyan, 48, "G", "SANDBOX", "SANDBOX")
-	btn.Position = UDim2.fromOffset(360, 0); toggleBtn = btn
+	btn.Position = UDim2.fromOffset(280, 8); toggleBtn = btn
 	table.insert(connections, btn.Activated:Connect(function() SandboxSettingsUi.SetOpen(not isOpen) end))
 
 	local drawer = UiTheme.makePanel(gui, UDim2.fromOffset(456, 416), UDim2.fromScale(0.5, 0.52), C.PanelBg, 0.06, 14)
@@ -190,6 +190,19 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 	local sList = Instance.new("UIListLayout"); sList.Padding, sList.SortOrder, sList.Parent = UDim.new(0, 6), Enum.SortOrder.LayoutOrder, sPage
 	local sPad = Instance.new("UIPadding"); sPad.PaddingBottom, sPad.Parent = UDim.new(0, 6), sPage
 	sandboxPage = sPage
+
+	-- Consolidated World Quick-Actions bar (moved out of main HUD for a clean screen)
+	local utilRow = UiTheme.makePanel(sPage, UDim2.new(1, -6, 0, 32), nil, C.PanelLight, 0.42, 8)
+	utilRow.LayoutOrder = 0; UiTheme.addPadding(utilRow, 6, 4)
+	local utilLayout = Instance.new("UIListLayout")
+	utilLayout.FillDirection, utilLayout.Padding, utilLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), utilRow
+	local resetStreetBtn = UiTheme.makeButton(utilRow, "Reset Street", C.PanelBg, UDim2.new(1 / 3, -4, 1, 0), 10, 6); constrainText(resetStreetBtn, 8, 10, 2)
+	local resetLabBtn = UiTheme.makeButton(utilRow, "Reset Lab", C.PanelBg, UDim2.new(1 / 3, -4, 1, 0), 10, 6); constrainText(resetLabBtn, 8, 10, 2)
+	local clearStarsBtn = UiTheme.makeButton(utilRow, "Clear ★ [K]", C.SlowMoCyan, UDim2.new(1 / 3, -4, 1, 0), 10, 6)
+	clearStarsBtn.TextColor3 = C.PanelBg; constrainText(clearStarsBtn, 8, 10, 2)
+	table.insert(connections, resetStreetBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Street") end))
+	table.insert(connections, resetLabBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Lab") end))
+	table.insert(connections, clearStarsBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestMissionAction):FireServer("ClearStars") end))
 
 	addToggleRow(sPage, "Auto-Aim", 1, function() return autoAimOn end, function()
 		autoAimOn = not autoAimOn; if depsRef.OnAutoAimChanged then depsRef.OnAutoAimChanged(autoAimOn) end; refreshAll()

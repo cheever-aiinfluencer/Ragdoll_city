@@ -107,11 +107,11 @@ function RadarUiBuilder.build(gui: ScreenGui, conns: { RBXScriptConnection }): R
 	nc.Parent = north
 	north.Parent = radar
 
-	-- Wanted Threat Banner cleanly right below the 5 Wanted Stars (scales Y with viewport so it never hits LeftActionDock)
+	-- Wanted Threat Banner cleanly right below the unified 158x64 StatusCard
 	local banner = Instance.new("Frame")
 	banner.Name = "WantedThreatBanner"
-	banner.Position = UDim2.fromOffset(12, 80)
-	banner.Size = UDim2.fromOffset(212, 24)
+	banner.Position = UDim2.fromOffset(12, 78)
+	banner.Size = UDim2.fromOffset(158, 24)
 	banner.BackgroundColor3 = COLORS.BannerBg
 	banner.BackgroundTransparency = 0.08
 	banner.BorderSizePixel = 0
@@ -121,7 +121,7 @@ function RadarUiBuilder.build(gui: ScreenGui, conns: { RBXScriptConnection }): R
 	local bannerScale = banner:FindFirstChildOfClass("UIScale")
 	local function updateBannerY()
 		local s = if bannerScale then bannerScale.Scale else 1
-		banner.Position = UDim2.fromOffset(12, math.round(10 + 70 * s))
+		banner.Position = UDim2.fromOffset(12, math.round(10 + 68 * s))
 	end
 	updateBannerY()
 	if bannerScale then
