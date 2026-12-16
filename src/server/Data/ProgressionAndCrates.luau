@@ -129,7 +129,8 @@ local function onRequestBuyToy(player: Player, toyId: unknown)
 	local trial = trialsByPlayer[player]
 	if trial and trial.ToyId == toyId then trialsByPlayer[player] = nil end
 	equippedByPlayer[player] = toyId; equipVisual(player, toyId)
-	sendToast(player, "Unlocked & Equipped " .. entry.Name .. "!", "Reward")
+	local advanced = require(script.Parent.StarterOnboardingService).NotifyEvent(player, "UnlockWeapon", entry.Cost)
+	if not advanced then sendToast(player, "Unlocked & Equipped " .. entry.Name .. "!", "Reward") end
 	notifyChanged(player)
 end
 

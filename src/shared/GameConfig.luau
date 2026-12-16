@@ -3,6 +3,8 @@
 
 local GameConfig = {}
 
+GameConfig.BurgerRegisterCash = 120
+
 GameConfig.Limits = table.freeze({
 	MaxActiveDummies = 24,
 	MaxStreetDummies = 18,

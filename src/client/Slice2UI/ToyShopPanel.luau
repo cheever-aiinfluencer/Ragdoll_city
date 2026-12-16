@@ -2,7 +2,6 @@
 -- Studio-grade Dark-Glass Weapons & Arsenal modal, category tabs, icon cards, and 4-slot quick bar.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CustomAssetIds = require(Shared:WaitForChild("CustomAssetIds"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
@@ -142,7 +141,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	UiTheme.attachResponsiveScale(modal, conns)
 
 	makeBox(modal, UDim2.fromOffset(4, 24), UDim2.fromOffset(16, 14), C.AccentGold, 0, 2)
-	makeText(modal, "ARSENAL & INVENTORY", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
+	makeText(modal, "ARSENAL", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
 	local garageBtn = UiTheme.makeButton(modal, "GARAGE [N]", C.AccentGold, UDim2.fromOffset(102, 28), 11, 8)
 	garageBtn.Name, garageBtn.Position, garageBtn.TextColor3 = "ArsenalGarageBtn", UDim2.fromOffset(244, 12), C.PanelBg
 	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 15)
@@ -186,16 +185,20 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(262, 62), UDim2.new(0.5, 0, 1, -16), C.PanelBg, 0.14, 12)
 	quickBar.Name, quickBar.AnchorPoint = "QuickSlotBar", Vector2.new(0.5, 1)
 	UiTheme.addStroke(quickBar, C.PanelStroke, 1.3, 0.25)
-	UiTheme.attachResponsiveScale(quickBar, conns)
+	UiTheme.attachResponsiveScale(quickBar, conns, 0.84)
 
 	-- Slim floating active-weapon caption cleanly above the 4 icon tiles
 	local activeKind = makeTag(quickBar, "GADGET", UDim2.fromOffset(58, 16), UDim2.fromOffset(4, -20), 8, 9, C.SlowMoCyan, C.PanelBg, 5)
 	local activeName = makeText(quickBar, "Lanyard Rope", UDim2.fromOffset(146, 18), UDim2.fromOffset(66, -21), 9, 11, true, C.TextMain)
+	activeName.BackgroundTransparency = 0.04
+	activeName.BackgroundColor3 = C.PanelBg
+	activeName.TextXAlignment = Enum.TextXAlignment.Center
+	UiTheme.addCorner(activeName, 5)
 	local trialBadge = makeTag(quickBar, "TRIAL 45s", UDim2.fromOffset(62, 16), UDim2.new(1, -66, 0, -20), 8, 9, C.AccentPurple, C.TextMain, 5)
 	trialBadge.Visible = false
 	local useBtn = UiTheme.makeButton(quickBar, "FIRE", C.CashGreen, UDim2.fromOffset(62, 18), 10, 5)
 	useBtn.Position = UDim2.new(1, -66, 0, -21)
-	useBtn.Visible = UserInputService.TouchEnabled
+	useBtn.Visible = false -- dedicated touch controls own the action
 	clampText(useBtn, 8, 10)
 
 	local slotsRow = UiTheme.makePanel(quickBar, UDim2.new(1, -12, 1, -10), UDim2.fromOffset(6, 5), C.PanelBg, 1, 0)

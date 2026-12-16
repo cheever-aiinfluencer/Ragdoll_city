@@ -87,7 +87,7 @@ end
 function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }): TopLeftRefs
 	local panel = UiTheme.makePanel(gui, UDim2.fromOffset(158, 92), UDim2.fromOffset(12, 10), nil, 1)
 	panel.Name = "TopLeftStatus"
-	UiTheme.attachResponsiveScale(panel, conns)
+	UiTheme.attachResponsiveScale(panel, conns, .8)
 
 	-- ONE unified Status Card combining Cash + 5 Wanted Stars
 	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(158, 64), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.1, 12)
@@ -97,16 +97,15 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 
 	local cashRow = UiTheme.makePanel(statusCard, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 0), nil, 1)
 	local cashLabel = UiTheme.makeLabel(cashRow, "$0", 20, true, UiTheme.Colors.CashGreen)
-	local cashIconId = CustomAssetIds.GetIcon("HudIcons", "Cash")
-	if cashIconId then
-		local cIcon = UiTheme.makeIcon(cashRow, cashIconId, UDim2.fromOffset(24, 24), UDim2.new(0, -2, 0.5, 0))
-		cIcon.Name, cIcon.AnchorPoint = "CashIcon", Vector2.new(0, 0.5)
-		cashLabel.Position = UDim2.fromOffset(26, 0)
-		cashLabel.Size = UDim2.new(1, -26, 1, 0)
-		addTextConstraint(cashLabel, 13, 20)
-	else
-		cashLabel.Size = UDim2.fromScale(1, 1)
-	end
+	-- The uploaded Cash asset renders a different object in this place.
+	local money = UiTheme.makePanel(cashRow, UDim2.fromOffset(30,20), UDim2.fromOffset(0,5), Color3.fromRGB(21,138,84),0,4)
+	money.Name, money.Rotation = "CashStack", -10
+	local bill = UiTheme.makePanel(money,UDim2.fromOffset(30,17),UDim2.fromOffset(0,-2),UiTheme.Colors.CashGreen,0,4)
+	UiTheme.addStroke(bill,Color3.fromRGB(162,255,195),1,0)
+	UiTheme.makePanel(bill,UDim2.fromOffset(7,20),UDim2.fromOffset(12,0),UiTheme.Colors.AccentGold,0,1)
+	cashLabel.Position = UDim2.fromOffset(38,0)
+	cashLabel.Size = UDim2.new(1,-38,1,0)
+	addTextConstraint(cashLabel,13,22)
 
 	-- Keep hidden DummyCountLabel for API compatibility without extra floating box
 	local dummyCountLabel = UiTheme.makeLabel(panel, "Dummies: 0", 11, true, UiTheme.Colors.TextMuted)
@@ -146,7 +145,7 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 		local smIcon = UiTheme.makeIcon(slowMoBadge, slowMoIconId, UDim2.fromOffset(16, 16), UDim2.new(0, 6, 0.5, 0))
 		smIcon.Name, smIcon.AnchorPoint = "SlowMoIcon", Vector2.new(0, 0.5)
 		bLbl.Position = UDim2.fromOffset(24, 0)
-		bLbl.Size = UDim2.new(1, -26, 1, 0)
+		bLbl.Size = UDim2.new(1, -36, 1, 0)
 		addTextConstraint(bLbl, 8, 11)
 	else
 		bLbl.Size = UDim2.fromScale(1, 1)
@@ -221,8 +220,9 @@ function HudPanels.buildToast(gui: ScreenGui, conns: { RBXScriptConnection }): (
 	UiTheme.addStroke(banner, Color3.fromRGB(255, 255, 255), 1.2, 0.6)
 	UiTheme.attachResponsiveScale(banner, conns)
 
-	local lbl = UiTheme.makeLabel(banner, "", 13, true, UiTheme.Colors.TextMain)
+	local lbl = UiTheme.makeLabel(banner, "", 14, true, UiTheme.Colors.TextMain)
 	lbl.Size, lbl.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center
+	addTextConstraint(lbl, 9, 14)
 	return banner, lbl
 end
 

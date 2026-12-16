@@ -66,7 +66,7 @@ local function refreshUi()
 	local refs = uiRefs
 	if not refs then return end
 	local C = UiTheme.Colors
-	refs.Modal.Visible, refs.QuickBar.Visible, refs.CashLabel.Text = shopOpen, not shopOpen, formatCash(cash)
+	refs.Modal.Visible, refs.CashLabel.Text = shopOpen, formatCash(cash)
 	refs.ToysToggleBtn.BackgroundColor3 = if shopOpen then C.AccentGold else C.AccentBlue
 	refs.ToysToggleBtn.TextColor3 = if shopOpen then C.PanelBg else C.TextMain
 
@@ -84,7 +84,7 @@ local function refreshUi()
 			else setCardState(card, C.PillBg, string.format("$%d", spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
 		end
 	end
-	refs.UnlockedLabel.Text = string.format("%d / %d UNLOCKED", unlockedCount, #GameConfig.Toys.Order)
+	refs.UnlockedLabel.Text = string.format("%d / %d", unlockedCount, #GameConfig.Toys.Order)
 	for cat, tabBtn in refs.Tabs do
 		local sel = cat == activeCategory
 		tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
@@ -212,6 +212,11 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 		IsOpen = function(): boolean return shopOpen end,
 		FocusTarget = refs.FirstFocus,
 	})
+	on(Remotes.get(Remotes.Names.OnboardingStateSync).OnClientEvent, function(snapshot)
+		local nextCar = snapshot.Active and snapshot.StepId == "CallCar"
+		refs.SpawnCarBtn.Text = if nextCar then "▶ + CAR" else "+ CAR"
+		refs.SpawnCarBtn.BackgroundColor3 = if nextCar then UiTheme.Colors.AccentGold else UiTheme.Colors.AccentOrange
+	end)
 	on(refs.ToysToggleBtn.Activated, ToybarAndShopUi.ToggleShop)
 	on(refs.CloseBtn.Activated, ToybarAndShopUi.CloseShop)
 	on(refs.UseToyBtn.Activated, ToybarAndShopUi.UseEquippedToy)

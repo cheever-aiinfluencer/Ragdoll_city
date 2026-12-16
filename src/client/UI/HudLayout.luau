@@ -1,0 +1,153 @@
+--!strict
+-- Coordinate persistent HUD layers without owning individual menu contents.
+local Input = game:GetService("UserInputService")
+local Modal = require(script.Parent.ModalManager)
+local Theme = require(script.Parent.UiTheme)
+local Layout = {}
+local cells = {
+	ArsenalDockBtn = Vector2.new(0, 0),
+	StoreToggleBtn = Vector2.new(1, 0),
+	CityToggleBtn = Vector2.new(0, 1),
+	SandboxToggleBtn = Vector2.new(1, 1),
+}
+local watched = {
+	TopLeftStatus = true,
+	TopRightClipboard = true,
+	QuickSlotBar = true,
+	CircularRadar = true,
+	OnboardingCardAnchor = true,
+	MissionAndArmorStack = true,
+	TouchArc = true,
+	SpeedometerCard = true,
+	OnboardingMissionCard = true,
+}
+function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
+	local pg = gui.Parent :: PlayerGui
+	local refs: { [string]: GuiObject } = {}
+	local open = false
+	local tasks = Theme.makeButton(gui, "TASKS", Theme.Colors.PanelBg, UDim2.fromOffset(100, 42), 15, 13)
+	tasks.Name, tasks.AnchorPoint, tasks.TextColor3 = "TasksToggle", Vector2.new(1, 0), Theme.Colors.TextMain
+	Theme.addStroke(tasks, Theme.Colors.AccentGold, 2, 0.1)
+	local function refresh()
+		if not gui.Parent then
+			return
+		end
+		local modal = Modal.IsAnyOpen() and not open
+		local driving = refs.SpeedometerCard and refs.SpeedometerCard.Visible or false
+		local size = gui.AbsoluteSize
+		local touch = Input.PreferredInput == Enum.PreferredInput.Touch
+		local short = size.Y < 480
+		local scale = math.clamp(size.Y / 680, 0.72, 1)
+		local function show(name: string, yes: boolean)
+			local obj = refs[name]
+			if obj then
+				obj.Visible = yes
+			end
+		end
+		for name, cell in cells do
+			local btn = refs[name]
+			if not btn or not btn.Parent then
+				continue
+			end
+			local anchor = btn.Parent :: GuiObject
+			local scaler = anchor:FindFirstChildOfClass("UIScale")
+			if scaler then
+				scaler.Scale = scale
+			end
+			anchor.Visible = not modal and not open and not driving
+			anchor.Position = UDim2.fromOffset(15, math.floor(12 + 95 * scale))
+			btn.Position = UDim2.fromOffset(cell.X * 92, cell.Y * 92)
+			local badge = btn:FindFirstChild("HotkeyBadge")
+			if badge and badge:IsA("GuiObject") then
+				badge.Visible = not touch
+			end
+		end
+		show("TopLeftStatus", not modal)
+		show("OnboardingCardAnchor", not modal and not open and not (driving and touch))
+		show("QuickSlotBar", not modal and not open and not driving)
+		show("CircularRadar", not modal and (open or (not touch and (not short or driving or size.Y > 320))))
+		show("TouchArc", not driving and not open and not modal)
+		show("MissionAndArmorStack", open)
+		show("TopRightClipboard", open)
+		tasks.Visible = not modal
+		tasks.Text = if open then "CLOSE  ×" else "TASKS  ›"
+		local active = refs.OnboardingMissionCard and refs.OnboardingMissionCard.Visible
+		tasks.Position = if short
+				and not driving
+				and not open
+			then UDim2.fromOffset(252, 14)
+			else UDim2.new(1, -14, 0, if open or not active or (driving and touch) then 11 else 105)
+		if refs.TopRightClipboard then
+			refs.TopRightClipboard.Position = UDim2.new(1, -14, 0, 63)
+		end
+		if refs.QuickSlotBar then
+			refs.QuickSlotBar.Position = UDim2.new(0.5, if touch then -42 else 0, 1, -10)
+		end
+		local car = refs.SpeedometerCard
+		if car and car.Parent and car.Parent:IsA("ScreenGui") then
+			car.Parent.Enabled = not modal and not open
+		end
+	end
+	local function watch(obj: Instance)
+		if
+			refs[obj.Name] == obj
+			or not obj.Parent
+			or not obj:IsA("GuiObject")
+			or not (cells[obj.Name] or watched[obj.Name])
+		then
+			return
+		end
+		refs[obj.Name] = obj
+		if obj.Name == "SpeedometerCard" or obj.Name == "OnboardingMissionCard" then
+			table.insert(connections, obj:GetPropertyChangedSignal("Visible"):Connect(refresh))
+		end
+		task.defer(refresh)
+	end
+	Modal.Register("Tasks", {
+		IsOpen = function()
+			return open
+		end,
+		Close = function()
+			open = false
+		end,
+		FocusTarget = tasks,
+	})
+	local unsubscribe = Modal.OnChange(function()
+		refresh()
+	end)
+	table.insert(
+		connections,
+		tasks.Activated:Connect(function()
+			if open then
+				Modal.Close("Tasks")
+			else
+				open = true
+				Modal.Open("Tasks")
+			end
+		end)
+	)
+	table.insert(
+		connections,
+		pg.DescendantAdded:Connect(function(obj)
+			if obj:IsA("GuiObject") then
+				task.defer(watch, obj)
+			end
+		end)
+	)
+	for _, obj in pg:GetDescendants() do
+		watch(obj)
+	end
+	table.insert(
+		connections,
+		gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			task.defer(refresh)
+		end)
+	)
+	table.insert(connections, Input:GetPropertyChangedSignal("PreferredInput"):Connect(refresh))
+	gui.Destroying:Once(function()
+		unsubscribe()
+		Modal.Unregister("Tasks")
+	end)
+	refresh()
+end
+return Layout

@@ -21,10 +21,8 @@ local cardFrame: Frame? = nil
 local titleLbl: TextLabel? = nil
 local hintLbl: TextLabel? = nil
 local distLbl: TextLabel? = nil
-local waypointPart: Part? = nil
-local waypointGui: BillboardGui? = nil
-local beaconTitleLbl: TextLabel? = nil
-local beaconDistLbl: TextLabel? = nil
+local pin: TextLabel? = nil
+local Modal = require(script.Parent.Parent.UI.ModalManager)
 local activeTargetPos: Vector3? = nil
 local isMissionVisible = false
 
@@ -35,80 +33,64 @@ local function getPlayerPos(): Vector3?
 	return if hrp and hrp:IsA("BasePart") then hrp.Position else nil
 end
 
-local function createWaypointBeacon(): (Part, BillboardGui, TextLabel, TextLabel)
-	local existing = workspace:FindFirstChild("OnboardingWaypointAnchor")
-	if existing then existing:Destroy() end
-
-	local anchor = Instance.new("Part")
-	anchor.Name = "OnboardingWaypointAnchor"
-	anchor.Size = Vector3.new(1, 1, 1)
-	anchor.Anchored, anchor.Transparency = true, 1
-	anchor.CanCollide, anchor.CanQuery, anchor.CanTouch, anchor.CastShadow = false, false, false, false
-
-	local bb = Instance.new("BillboardGui")
-	bb.Name = "OnboardingWaypointBillboard"
-	bb.AlwaysOnTop = true
-	bb.Size = UDim2.fromOffset(196, 68)
-	bb.StudsOffset = Vector3.new(0, 1.4, 0)
-	bb.MaxDistance = 1200
-	bb.Enabled = false
-	bb.Parent = anchor
-
-	local pill = UiTheme.makePanel(bb, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 0), C.PanelBg, 0.14, 10)
-	UiTheme.addStroke(pill, C.AccentGold, 1.5, 0.15)
-	UiTheme.addPadding(pill, 8, 4)
-
-	local bTitle = UiTheme.makeLabel(pill, "1/7 Rob a Store Register", 11, true, C.AccentGold)
-	bTitle.Size, bTitle.TextXAlignment, bTitle.TextTruncate = UDim2.new(1, 0, 0, 15), Enum.TextXAlignment.Center, Enum.TextTruncate.AtEnd
-
-	local bDist = UiTheme.makeLabel(pill, "0 studs", 11, true, C.SlowMoCyan)
-	bDist.Position, bDist.Size, bDist.TextXAlignment = UDim2.fromOffset(0, 15), UDim2.new(1, 0, 0, 14), Enum.TextXAlignment.Center
-
-	local diamond = UiTheme.makePanel(bb, UDim2.fromOffset(16, 16), UDim2.new(0.5, 0, 0, 52), C.SlowMoCyan, 0.05, 3)
-	diamond.AnchorPoint, diamond.Rotation = Vector2.new(0.5, 0.5), 45
-	UiTheme.addStroke(diamond, C.AccentGold, 2, 0.05)
-
-	return anchor, bb, bTitle, bDist
-end
-
 local function updateVisibility()
 	if cardFrame then cardFrame.Visible = isMissionVisible end
-	if waypointPart and waypointGui then
-		if isMissionVisible and activeTargetPos then
-			waypointPart.Position = activeTargetPos
-			waypointPart.Parent = workspace
-			waypointGui.Enabled = true
-		else
-			waypointGui.Enabled = false
-			waypointPart.Parent = nil
-		end
-	end
+	if pin then pin.Visible = false end
 end
 
+local currentStep = 0
 local function applySnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local s = snapshot :: Types.OnboardingSnapshot
 	isMissionVisible = s.Active == true and not s.Skipped and not s.Completed
+	currentStep = s.CurrentStep or 0
+	if distLbl then distLbl.Text = "" end
 	activeTargetPos = if typeof(s.TargetPos) == "Vector3" then s.TargetPos else nil
 
 	if titleLbl then titleLbl.Text = s.StepTitle or "" end
 	if hintLbl then hintLbl.Text = s.StepHint or "" end
-	if beaconTitleLbl then beaconTitleLbl.Text = s.StepTitle or "" end
+
 	updateVisibility()
 end
 
 local function onRenderStep()
-	if not isMissionVisible or not activeTargetPos then return end
-	local target = activeTargetPos
-	if waypointPart then
-		local bob = math.sin(os.clock() * 3.2) * 0.45
-		waypointPart.Position = Vector3.new(target.X, target.Y + bob, target.Z)
+	if not isMissionVisible then return end
+	local pos = getPlayerPos()
+	local keyboard = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	if hintLbl then
+		if currentStep == 1 and pos then
+			local inside = pos.Z < -31 and pos.Z > -52 and math.abs(pos.X + 50) < 14
+			activeTargetPos = if inside then Vector3.new(-50,4.43,-43.5) else Vector3.new(-50,4.25,-31)
+			hintLbl.Text = if inside then (if keyboard then "Hold E at the register" else "Hold the register prompt") else (if keyboard then "Open the door with E" else "Use the door prompt")
+
+		elseif currentStep == 2 then
+			hintLbl.Text = if keyboard then "Arsenal [B] • Buy an item" else "Arsenal • Buy an item"
+		elseif currentStep == 3 then
+			hintLbl.Text = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
+		elseif currentStep == 6 then
+			hintLbl.Text = if keyboard then "Open Mixer [L]" else "World → Lab → Mixer"
+		end
 	end
-	local playerPos = getPlayerPos()
+	if not activeTargetPos then return end
+	local target = activeTargetPos
+	local playerPos = pos
 	if not playerPos then return end
 	local studs = math.floor((target - playerPos).Magnitude + 0.5)
-	if distLbl then distLbl.Text = string.format("%dm", studs) end
-	if beaconDistLbl then beaconDistLbl.Text = string.format("%d studs", studs) end
+	if distLbl then distLbl.Text = string.format("%d studs", studs) end
+	local camera = workspace.CurrentCamera
+	if not pin or not camera or not screenGui then return end
+	local point, visible = camera:WorldToScreenPoint(target + Vector3.new(0, 3, 0))
+	local w = screenGui.AbsoluteSize.X
+	pin.Visible = visible and studs > 9 and not Modal.IsAnyOpen() and point.X > 68 and point.X < w - 68
+		and point.Y > 0 and point.Y < screenGui.AbsoluteSize.Y - 65
+	if pin.Visible then
+		-- Keep the marker below the wallet/tasks strip and outside the two dock columns.
+		local compact = screenGui.AbsoluteSize.Y < 480
+		local x = if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X
+		local y = if compact then math.max(point.Y, 100) else point.Y
+		pin.Position = UDim2.fromOffset(x,y)
+		pin.Text = if currentStep == 1 then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") else "Objective ▼"
+	end
 end
 
 function OnboardingWaypointUi.Init()
@@ -126,9 +108,9 @@ function OnboardingWaypointUi.Init()
 
 	local anchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.new(1, -12, 0, 10), nil, 1)
 	anchor.Name, anchor.ClipsDescendants = "OnboardingCardAnchor", false
-	UiTheme.attachResponsiveScale(anchor, connections)
+	UiTheme.attachResponsiveScale(anchor, connections, 0.86)
 
-	local card = UiTheme.makePanel(anchor, UDim2.fromOffset(256, 60), UDim2.fromOffset(0, 0), C.PanelBg, 0.1, 10)
+	local card = UiTheme.makePanel(anchor, UDim2.fromOffset(284, 76), UDim2.fromOffset(0, 0), C.PanelBg, 0.1, 10)
 	card.AnchorPoint = Vector2.new(1, 0)
 	card.Name, card.Visible = "OnboardingMissionCard", false
 	UiTheme.addStroke(card, C.SlowMoCyan, 1.5, 0.2)
@@ -138,27 +120,32 @@ function OnboardingWaypointUi.Init()
 	local accentBar = UiTheme.makePanel(card, UDim2.new(0, 3, 1, 0), UDim2.fromOffset(0, 0), C.AccentGold, 0, 2)
 	accentBar.Name = "AccentBar"
 
-	local tLbl = UiTheme.makeLabel(card, "1/7 Rob a Store Register · +$500", 11, true, C.AccentGold)
+	local tLbl = UiTheme.makeLabel(card, "1/7  Burger Blitz", 15, true, C.AccentGold)
 	tLbl.Position, tLbl.Size, tLbl.TextTruncate = UDim2.fromOffset(8, 0), UDim2.new(1, -56, 0, 18), Enum.TextTruncate.AtEnd
 	titleLbl = tLbl
 
-	local hLbl = UiTheme.makeLabel(card, "Hold [E] at Burger Blitz Register", 10, false, C.TextMuted)
-	hLbl.Position, hLbl.Size, hLbl.TextTruncate = UDim2.fromOffset(8, 19), UDim2.new(1, -56, 0, 15), Enum.TextTruncate.AtEnd
+	local hLbl = UiTheme.makeLabel(card, "Hold [E] at Burger Blitz Register", 13, false, C.TextMuted)
+	hLbl.Position, hLbl.Size, hLbl.TextTruncate = UDim2.fromOffset(8, 22), UDim2.new(1, -62, 0, 18), Enum.TextTruncate.AtEnd
 	hintLbl = hLbl
 
-	local dLbl = UiTheme.makeLabel(card, "0m", 11, true, C.SlowMoCyan)
-	dLbl.Position, dLbl.Size = UDim2.fromOffset(8, 36), UDim2.fromOffset(96, 15)
+	local dLbl = UiTheme.makeLabel(card, "", 12, true, C.SlowMoCyan)
+	dLbl.Position, dLbl.Size = UDim2.fromOffset(8, 44), UDim2.fromOffset(96, 15)
 	distLbl = dLbl
 
-	local skipBtn = UiTheme.makeButton(card, "Skip", C.PanelLight, UDim2.fromOffset(44, 24), 10, 6)
+	local skipBtn = UiTheme.makeButton(card, "Skip", C.PanelLight, UDim2.fromOffset(52, 46), 13, 6)
 	skipBtn.AnchorPoint, skipBtn.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
 	skipBtn.TextColor3 = C.TextMuted
 	table.insert(connections, skipBtn.Activated:Connect(function()
 		Remotes.get(Remotes.Names.RequestOnboardingAction):FireServer("Skip")
 	end))
 
-	local part, bb, bTitle, bDist = createWaypointBeacon()
-	waypointPart, waypointGui, beaconTitleLbl, beaconDistLbl = part, bb, bTitle, bDist
+	local marker = UiTheme.makeLabel(gui,"",14,true,C.PanelBg)
+	marker.Name,marker.Visible = "ObjectivePin",false
+	marker.Size,marker.AnchorPoint = UDim2.fromOffset(116,29),Vector2.new(.5,1)
+	marker.BackgroundColor3,marker.BackgroundTransparency,marker.TextXAlignment = C.AccentGold,0,Enum.TextXAlignment.Center
+	UiTheme.addCorner(marker,8)
+	UiTheme.addStroke(marker,C.PanelBg,2,0)
+	pin = marker
 
 	table.insert(connections, Remotes.get(Remotes.Names.OnboardingStateSync).OnClientEvent:Connect(applySnapshot))
 	table.insert(connections, RunService.RenderStepped:Connect(onRenderStep))
@@ -169,8 +156,7 @@ function OnboardingWaypointUi.Destroy()
 	for _, conn in connections do conn:Disconnect() end
 	table.clear(connections)
 	if screenGui then screenGui:Destroy(); screenGui = nil end
-	if waypointPart then waypointPart:Destroy(); waypointPart = nil end
-	cardFrame, titleLbl, hintLbl, distLbl, waypointGui, beaconTitleLbl, beaconDistLbl = nil, nil, nil, nil, nil, nil, nil
+	cardFrame, titleLbl, hintLbl, distLbl, pin = nil, nil, nil, nil, nil
 	activeTargetPos, isMissionVisible, initialized = nil, false, false
 end
 

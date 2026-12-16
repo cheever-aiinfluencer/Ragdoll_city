@@ -127,7 +127,7 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	sBtn.Position = UDim2.fromOffset(224, 8)
 	storeBtn = sBtn
 
-	local readyDot = UiTheme.makePanel(sBtn, UDim2.fromOffset(9, 9), UDim2.new(1, -11, 0, 3), C.CashGreen, 0, 5)
+	local readyDot = UiTheme.makePanel(sBtn, UDim2.fromOffset(9, 9), UDim2.fromOffset(3, 3), C.CashGreen, 0, 5)
 	readyDot.Name, readyDot.Visible, readyDot.ZIndex = "DailyReadyDot", false, sBtn.ZIndex + 4
 	dailyReadyDot = readyDot
 

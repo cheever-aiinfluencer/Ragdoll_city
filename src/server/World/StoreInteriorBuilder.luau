@@ -93,6 +93,8 @@ local function addAlarmBeacon(m: Model, pos: Vector3, storeName: string)
 	pl.Name, pl.Color, pl.Range, pl.Brightness, pl.Enabled, pl.Parent = "AlarmLight", Color3.fromRGB(255, 32, 32), 34, 0, false, beacon
 end
 
+local GameConfig = require(game:GetService("ReplicatedStorage").Shared.GameConfig)
+
 local function addRegisterOrVault(m: Model, pos: Vector3, storeName: string, payout: number, cooldown: number, isVault: boolean, facing: number?)
 	local dir = facing or 1
 	local target: Part
@@ -153,7 +155,7 @@ local function furnishBurgerBlitz(m: Model, s: EnterableSpec, innerD: number, fr
 	local menu = mk(m, "MenuBoard", Vector3.new(13.2, 2.8, 0.28), CFrame.new(s.x, 8.8, counterZ - 0.6), Color3.fromRGB(28, 24, 24), Enum.Material.Metal, true)
 	PartUtil.AddSign(menu, "BLITZ BURGER $5  |  FRIES $3  |  SHAKE $4", Enum.NormalId.Back, Color3.fromRGB(32, 22, 22), Color3.fromRGB(255, 216, 112), 0.12, 8)
 	-- Cash Register kept at (-50, 4.43, -43.5) for seamless StarterOnboardingService compatibility
-	addRegisterOrVault(m, Vector3.new(s.x, FLOOR_TOP + 3.78, -43.5), "Burger Blitz", 120, 45, false)
+	addRegisterOrVault(m, Vector3.new(s.x, FLOOR_TOP + 3.78, -43.5), "Burger Blitz", GameConfig.BurgerRegisterCash, 45, false)
 
 	-- Full Rear Kitchen Area (Z[-60, -46.5]): prep island, stainless grill, deep fryers, exhaust hood, fridge & back staff doorway
 	local steelC, darkSteel = Color3.fromRGB(174, 180, 188), Color3.fromRGB(64, 70, 78)

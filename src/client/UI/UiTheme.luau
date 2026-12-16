@@ -137,88 +137,27 @@ function UiTheme.makeIconTile(
 	name: string,
 	imageId: string?,
 	accentColor: Color3,
-	sizePx: number?,
+	_sizePx: number?,
 	hotkey: string?,
 	tooltipText: string?,
 	fallbackText: string?
 ): (TextButton, UIStroke)
-	local px = sizePx or 48
 	local btn = Instance.new("TextButton")
-	btn.Name = name
-	btn.Size = UDim2.fromOffset(px, px)
-	btn.BackgroundColor3 = UiTheme.Colors.PanelBg
-	btn.BackgroundTransparency = 0.08
-	btn.AutoButtonColor = true
-	btn.BorderSizePixel = 0
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 11
-	btn.TextColor3 = UiTheme.Colors.TextMain
-	btn.Text = if imageId then "" else (fallbackText or tooltipText or "")
-	UiTheme.addCorner(btn, 11)
-	local stroke = UiTheme.addStroke(btn, accentColor, 1.8, 0.14)
+	btn.Name, btn.Text, btn.AutoButtonColor = name, "", false
+	btn.Size, btn.BackgroundTransparency = UDim2.fromOffset(78,78), 1
 	btn.Parent = parent
-
-	if imageId then
-		local iconSz = math.floor(px * 0.78)
-		local icon = UiTheme.makeIcon(btn, imageId, UDim2.fromOffset(iconSz, iconSz), UDim2.fromScale(0.5, 0.5), btn.ZIndex + 1)
-		icon.Name = "CustomIcon"
-		icon.AnchorPoint = Vector2.new(0.5, 0.5)
-	end
-
-	if hotkey and hotkey ~= "" then
-		local badge = Instance.new("TextLabel")
-		badge.Name = "HotkeyBadge"
-		badge.AnchorPoint = Vector2.new(1, 1)
-		badge.Position = UDim2.new(1, -2, 1, -2)
-		badge.Size = UDim2.fromOffset(if #hotkey > 1 then 20 else 15, 14)
-		badge.BackgroundColor3 = UiTheme.Colors.PillBg
-		badge.BackgroundTransparency = 0.15
-		badge.BorderSizePixel = 0
-		badge.Font = Enum.Font.GothamBold
-		badge.Text = hotkey
-		badge.TextSize = 9
-		badge.TextColor3 = UiTheme.Colors.TextMain
-		badge.ZIndex = btn.ZIndex + 3
-		UiTheme.addCorner(badge, 4)
-		badge.Parent = btn
-	end
-
-	if tooltipText and tooltipText ~= "" then
-		local tip = Instance.new("TextLabel")
-		tip.Name = "HoverTooltip"
-		tip.AnchorPoint = Vector2.new(0.5, 0)
-		tip.Position = UDim2.new(0.5, 0, 1, 4)
-		tip.Size = UDim2.fromOffset(0, 18)
-		tip.AutomaticSize = Enum.AutomaticSize.X
-		tip.BackgroundColor3 = UiTheme.Colors.PillBg
-		tip.BackgroundTransparency = 0.08
-		tip.BorderSizePixel = 0
-		tip.Font = Enum.Font.GothamBold
-		tip.Text = tooltipText
-		tip.TextSize = 10
-		tip.TextColor3 = UiTheme.Colors.TextMain
-		tip.Visible = false
-		tip.ZIndex = btn.ZIndex + 10
-		UiTheme.addCorner(tip, 5)
-		UiTheme.addPadding(tip, 6, 0)
-		UiTheme.addStroke(tip, accentColor, 1, 0.35)
-		tip.Parent = btn
-
-		btn.MouseEnter:Connect(function() tip.Visible = true end)
-		btn.MouseLeave:Connect(function() tip.Visible = false end)
-	end
-
+	local stroke = require(script.Parent.DockTile).decorate(btn, imageId, hotkey or "", fallbackText or tooltipText or "", accentColor)
 	return btn, stroke
 end
 
-function UiTheme.attachResponsiveScale(panel: GuiObject, connections: { RBXScriptConnection })
+function UiTheme.attachResponsiveScale(panel: GuiObject, connections: { RBXScriptConnection }, minimum: number?)
 	local uiScale = Instance.new("UIScale")
 	uiScale.Parent = panel
 	local function refresh()
 		local cam = Workspace.CurrentCamera
 		if not cam then return end
 		local vp = cam.ViewportSize
-		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), 0.65, 1.12)
+		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), minimum or 0.65, 1.12)
 	end
 	refresh()
 	local cam = Workspace.CurrentCamera

@@ -15,15 +15,15 @@ export type OnboardingDeps = {
 	ProfileService: { [string]: any }?,
 }
 type StepDef = { Id: string, Title: string, Hint: string, Pos: Vector3, BonusCash: number }
-type PlayerProgress = { StepIndex: number, Completed: boolean, Skipped: boolean, LastRegisterRobAt: number }
+type PlayerProgress = { StepIndex: number, Completed: boolean, Skipped: boolean }
 
-local REGISTER_POS = Vector3.new(-50, 4.43, -41.4)
-local REGISTER_REWARD, REGISTER_COOLDOWN_SEC, REGISTER_MAX_DIST, RATE_LIMIT_SEC = 500, 25, 18, 0.3
+local REGISTER_REWARD = require(Shared.GameConfig).BurgerRegisterCash
+local RATE_LIMIT_SEC = 0.3
 
 local STEPS: { StepDef } = table.freeze({
-	table.freeze({ Id = "RobRegister", Title = "1/7 Rob a Store Register · +$500", Hint = "Open Burger Blitz Door [E] & Hold [E] at Register", Pos = Vector3.new(-50, 4.43, -41.4), BonusCash = 0 }),
-	table.freeze({ Id = "UnlockWeapon", Title = "2/7 Unlock a Weapon", Hint = "Open Toy Shop [B] & buy any toy", Pos = Vector3.new(-24, 4.5, 18), BonusCash = 100 }),
-	table.freeze({ Id = "CallCar", Title = "3/7 Call a Car", Hint = "Press [V] or Spawn Car in Toybar", Pos = WorldAnchors.Vehicles.PlayerVehicleSpawn.Position + Vector3.new(0, 3, 0), BonusCash = 100 }),
+	table.freeze({ Id = "RobRegister", Title = string.format("1/7  Burger Blitz  +$%d", REGISTER_REWARD), Hint = "Open the front door", Pos = Vector3.new(-50, 4.25, -31), BonusCash = 0 }),
+	table.freeze({ Id = "UnlockWeapon", Title = "2/7 Unlock a Weapon", Hint = "Open Arsenal and unlock an item", Pos = Vector3.new(-24, 4.5, 18), BonusCash = 100 }),
+	table.freeze({ Id = "CallCar", Title = "3/7 Call a Car", Hint = "Arsenal or World → + CAR", Pos = WorldAnchors.Vehicles.PlayerVehicleSpawn.Position + Vector3.new(0, 3, 0), BonusCash = 100 }),
 	table.freeze({ Id = "EnterBioLab", Title = "4/7 Enter the Bio-Lab", Hint = "Walk inside the Workshop Bio-Lab", Pos = WorldAnchors.Lab.BayDoorCenter + Vector3.new(0, -3, -4), BonusCash = 100 }),
 	table.freeze({ Id = "TriggerHazard", Title = "5/7 Trigger a Hazard", Hint = "Pull any Bio-Lab control lever", Pos = WorldAnchors.Lab.Levers.ZeroG + Vector3.new(0, 2.5, 0), BonusCash = 125 }),
 	table.freeze({ Id = "MixSyringe", Title = "6/7 Mix a Syringe", Hint = "Press [L] or use Lab Serum Mixer", Pos = WorldAnchors.Alchemy.MixerStationPos + Vector3.new(0, 3.5, 0), BonusCash = 150 }),
@@ -54,7 +54,7 @@ end
 local function ensureProgress(player: Player): PlayerProgress
 	local existing = progressByUserId[player.UserId]
 	if existing then return existing end
-	local created: PlayerProgress = { StepIndex = 1, Completed = false, Skipped = false, LastRegisterRobAt = -999 }
+	local created: PlayerProgress = { StepIndex = 1, Completed = false, Skipped = false }
 	progressByUserId[player.UserId] = created
 	return created
 end
@@ -67,7 +67,7 @@ function StarterOnboardingService.GetSnapshot(player: Player): Types.OnboardingS
 	return {
 		Active = active, Completed = prog.Completed, Skipped = prog.Skipped,
 		CurrentStep = idx, TotalSteps = #STEPS, StepId = def.Id, StepTitle = def.Title, StepHint = def.Hint,
-		RewardCash = if idx == 1 then REGISTER_REWARD else def.BonusCash, TargetPos = if active then def.Pos else nil,
+		RewardCash = if idx == 1 then REGISTER_REWARD else def.BonusCash, TargetPos = if active and idx ~= 2 and idx ~= 3 then def.Pos else nil,
 	}
 end
 
@@ -77,7 +77,7 @@ local function syncPlayer(player: Player)
 	end
 end
 
-function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string)
+function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string, cost: number?)
 	if not player or not player.Parent then return end
 	local prog = ensureProgress(player)
 	if prog.Completed or prog.Skipped then return end
@@ -90,24 +90,15 @@ function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string)
 		toast(player, string.format("Starter Mission Complete! +$%d Bonus!", def.BonusCash), "Reward")
 	else
 		prog.StepIndex += 1
-		local bonusText = if def.BonusCash > 0 then string.format(" (+$%d)", def.BonusCash) else ""
-		toast(player, string.format("Step complete%s! Next: %s", bonusText, STEPS[prog.StepIndex].Title), "Reward")
+		-- The register already sends its own payout receipt.
+		if cost then
+			toast(player, string.format("Unlock −$%d   •   Bonus +$%d", cost, def.BonusCash), "Reward")
+		elseif def.BonusCash > 0 then
+			toast(player, string.format("%s   +$%d bonus", def.Title, def.BonusCash), "Reward")
+		end
 	end
 	syncPlayer(player)
-end
-
-local function tryRobRegister(player: Player)
-	local prog = ensureProgress(player)
-	local now = os.clock()
-	local elapsed = now - prog.LastRegisterRobAt
-	if elapsed < REGISTER_COOLDOWN_SEC then
-		toast(player, string.format("Register restocking... try again in %ds.", math.ceil(REGISTER_COOLDOWN_SEC - elapsed)), "Info")
-		return
-	end
-	prog.LastRegisterRobAt = now
-	awardCash(player, REGISTER_REWARD, "Burger Blitz Register")
-	toast(player, "Burger Blitz Register cracked! +$500 Cash!", "Reward")
-	StarterOnboardingService.NotifyEvent(player, "RobRegister")
+	return true
 end
 
 local function handleOnboardingAction(player: Player, action: unknown, _payload: unknown)
@@ -130,14 +121,6 @@ local function handleOnboardingAction(player: Player, action: unknown, _payload:
 		prog.StepIndex, prog.Completed, prog.Skipped = 1, false, false
 		toast(player, "Starter Mission restarted!", "Info")
 		syncPlayer(player)
-	elseif action == "RobRegister" then
-		local char = player.Character
-		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
-		if hrp and hrp:IsA("BasePart") and (hrp.Position - REGISTER_POS).Magnitude <= REGISTER_MAX_DIST then
-			tryRobRegister(player)
-		else
-			toast(player, "Walk up to the Burger Blitz Register first!", "Info")
-		end
 	end
 end
 

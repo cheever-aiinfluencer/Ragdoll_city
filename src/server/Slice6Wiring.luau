@@ -7,7 +7,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
 assert(Shared, "[Slice6Wiring] Missing ReplicatedStorage.Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig", 10))
-local Remotes = require(Shared:WaitForChild("Remotes", 10))
 local Types = require(Shared:WaitForChild("Types", 10))
 
 local Slice6Wiring = {}
@@ -185,18 +184,6 @@ function Slice6Wiring.Init(serverRoot: Instance, deps: Slice6Handles)
 			awardCash(player, amount, reason, false)
 		end,
 	})
-	if deps.ProfileService and type(deps.ProfileService.UnlockToy) == "function" then
-		local origUnlock = deps.ProfileService.UnlockToy
-		deps.ProfileService.UnlockToy = function(player: Player, toyId: string)
-			local res = origUnlock(player, toyId)
-			StarterOnboardingService.NotifyEvent(player, "UnlockWeapon")
-			return res
-		end
-	end
-	Remotes.get(Remotes.Names.RequestSpawnVehicle).OnServerEvent:Connect(function(player: Player)
-		StarterOnboardingService.NotifyEvent(player, "CallCar")
-	end)
-
 	local function onPassBStuntEvent(player: Player?, eventName: string)
 		if not player then return end
 		if eventName == "LabHazardHit" then

@@ -105,8 +105,8 @@ function DrawerShell.Build(
 	local function updateScale()
 		local cam = workspace.CurrentCamera
 		if cam then
-			local vp = cam.ViewportSize
-			scale.Scale = math.clamp(math.min((vp.X - 134) / 386, (vp.Y - 40) / 368), 0.62, 1.0)
+			local vp = gui.AbsoluteSize
+			scale.Scale = math.clamp(math.min((vp.X - 134) / 386, (vp.Y - 16) / 368), 0.62, 1.0)
 		end
 	end
 

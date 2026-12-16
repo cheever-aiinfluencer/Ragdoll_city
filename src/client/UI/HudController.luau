@@ -21,7 +21,6 @@ export type HudDeps = {
 	InputBinder: any?,
 }
 
-local TOP_RIGHT_Y_OFFSET = 68
 
 local HudController = {}
 local deps: HudDeps = {}
@@ -107,10 +106,15 @@ function HudController.ShowToast(message: string, accent: "Info" | "Reward" | "A
 	local mySeq = toastSeq
 	toastFrame.BackgroundColor3 = if accent == "Reward" then UiTheme.Colors.ToastReward elseif accent == "Alert" then UiTheme.Colors.ToastAlert else UiTheme.Colors.ToastInfo
 	toastLabel.Text, toastFrame.Position, toastFrame.Visible = message, UDim2.new(0.5, 0, 0, -44), true
-	TweenService:Create(toastFrame, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.new(0.5, 0, 0, 58) }):Play()
+	local character = Players.LocalPlayer.Character
+	local hum = character and character:FindFirstChildOfClass("Humanoid")
+	local seated = hum and hum.SeatPart ~= nil
+	local destination = if seated then UDim2.new(.5,0,1,-62) else UDim2.new(.5,0,0,58)
+	if seated then toastFrame.Position = UDim2.new(.5,0,1,4) end
+	TweenService:Create(toastFrame, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = destination }):Play()
 	task.delay(2.8, function()
 		if toastSeq ~= mySeq or not toastFrame then return end
-		local hideTween = TweenService:Create(toastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.new(0.5, 0, 0, -48) })
+		local hideTween = TweenService:Create(toastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = if seated then UDim2.new(.5,0,1,4) else UDim2.new(.5,0,0,-48) })
 		hideTween:Play()
 		hideTween.Completed:Once(function() if toastSeq == mySeq and toastFrame then toastFrame.Visible = false end end)
 	end)
@@ -119,6 +123,13 @@ end
 local function applyWantedStars(stars: number)
 	if not topLeft then return end
 	local count = math.clamp(math.floor(stars or 0), 0, 5)
+	local wallet = topLeft.CashLabel.Parent
+	local status = wallet and wallet.Parent
+	if status and status:IsA("Frame") then
+		status.Size = UDim2.fromOffset(158, if count > 0 then 64 else 42)
+		local row = status:FindFirstChild("WantedRow")
+		if row and row:IsA("Frame") then row.Visible = count > 0 end
+	end
 	for i, star in topLeft.StarLabels do
 		star.TextColor3 = if i <= count then UiTheme.Colors.StarLit else UiTheme.Colors.StarDim
 	end
@@ -164,15 +175,15 @@ function HudController.Init(hudDeps: HudDeps?)
 
 	topLeft = HudPanels.buildTopLeft(gui, connections)
 	topRight = HudPanels.buildTopRight(gui, connections, cleanModeEnabled, xrayEnabled)
-	local topRightHolder = gui:FindFirstChild("TopRightClipboard")
-	if topRightHolder and topRightHolder:IsA("GuiObject") then
-		local pos = topRightHolder.Position
-		topRightHolder.Position = UDim2.new(pos.X.Scale, pos.X.Offset, pos.Y.Scale, pos.Y.Offset + TOP_RIGHT_Y_OFFSET)
-	end
+	require(script.Parent.HudLayout).bind(gui,connections)
 	HudPanels.buildBottomDock(gui, connections, function(archetype: Types.NpcArchetype)
 		Remotes.get(Remotes.Names.RequestSpawnDummy):FireServer(archetype, getSpawnLocation())
 	end)
-	toastFrame, toastLabel = HudPanels.buildToast(gui, connections)
+	local notices = Instance.new("ScreenGui")
+	notices.Name, notices.DisplayOrder, notices.ResetOnSpawn = "CityReceipts", 100, false
+	notices.ScreenInsets, notices.Parent = Enum.ScreenInsets.CoreUISafeInsets, gui.Parent
+	gui.Destroying:Once(function() notices:Destroy() end)
+	toastFrame, toastLabel = HudPanels.buildToast(notices, connections)
 
 	if topRight then
 		local tr = topRight

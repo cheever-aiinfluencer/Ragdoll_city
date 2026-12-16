@@ -68,7 +68,7 @@ end
 
 local function refreshRadioUi()
 	local btn = radioBtn; if not btn then return end
-	local st = STATIONS[stationIdx]; local prefix = if isTouchPreferred() then "FM · " else "[Q] "
+	local st = STATIONS[stationIdx]; local prefix = if isTouchPreferred() then "" else "[Q] "
 	btn.Text = if stationIdx == 1 then (prefix .. "CITY FM · OFF") else (prefix .. st.Name)
 	btn.TextColor3 = if stationIdx == 1 then UiTheme.Colors.TextMuted else UiTheme.Colors.TextMain
 	btn.BackgroundColor3, btn.BackgroundTransparency = if stationIdx == 1 then UiTheme.Colors.PillBg else st.Accent, if stationIdx == 1 then 0.25 else 0.72
@@ -87,7 +87,12 @@ end
 
 local function updateCardPosition()
 	if not card then return end
-	card.Position = if isTouchPreferred() then UDim2.new(1, -16, 1, -150) else UDim2.new(1, -18, 1, -18); refreshRadioUi()
+	local touch = isTouchPreferred()
+	local exit = card:FindFirstChild("Exit")
+	if exit and exit:IsA("TextButton") then exit.Text = if touch then "EXIT" else "[E] EXIT" end
+	card.AnchorPoint = if touch then Vector2.new(.5,0) else Vector2.new(1,1)
+	card.Position = if touch then UDim2.new(.5,0,0,10) else UDim2.new(1,-18,1,-18)
+	refreshRadioUi()
 end
 
 local function stopAllAudio()
@@ -134,10 +139,10 @@ local function buildUi()
 	local sg = Instance.new("ScreenGui")
 	sg.Name, sg.ResetOnSpawn, sg.DisplayOrder, sg.ScreenInsets = "VehicleHudGui", false, 16, Enum.ScreenInsets.CoreUISafeInsets
 	sg.Parent = LocalPlayer:WaitForChild("PlayerGui"); gui = sg
-	local panel = UiTheme.makePanel(sg, UDim2.fromOffset(252, 126), UDim2.new(1, -18, 1, -18), UiTheme.Colors.PanelBg, 0.14, 14)
+	local panel = UiTheme.makePanel(sg, UDim2.fromOffset(252, 146), UDim2.new(1, -18, 1, -18), UiTheme.Colors.PanelBg, 0.14, 14)
 	panel.Name, panel.AnchorPoint, panel.Visible = "SpeedometerCard", Vector2.new(1, 1), false
 	UiTheme.addStroke(panel, UiTheme.Colors.PanelStroke, 1.5, 0.28); UiTheme.addPadding(panel, 12, 10)
-	UiTheme.attachResponsiveScale(panel, conns); card = panel
+	UiTheme.attachResponsiveScale(panel, conns, .88); card = panel
 	local title = UiTheme.makeLabel(panel, "CITY VEHICLE", 11, true, UiTheme.Colors.TextMuted); title.Size = UDim2.new(1, -76, 0, 16); titleLbl = title
 	local dPill = UiTheme.makePanel(panel, UDim2.fromOffset(66, 20), UDim2.new(1, 0, 0, -2), UiTheme.Colors.AccentGold, 0.08, 10)
 	dPill.AnchorPoint, dPill.Visible = Vector2.new(1, 0), false; UiTheme.addStroke(dPill, UiTheme.Colors.StarLit, 1.5, 0.1)
@@ -149,10 +154,11 @@ local function buildUi()
 	local gLbl = UiTheme.makeLabel(gearBox, "1", 20, true, UiTheme.Colors.SlowMoCyan); gLbl.Size, gLbl.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center; gearLbl = gLbl
 	local track = UiTheme.makePanel(panel, UDim2.new(1, 0, 0, 7), UDim2.fromOffset(0, 66), UiTheme.Colors.PillBg, 0.15, 4)
 	rpmFill = UiTheme.makePanel(track, UDim2.fromScale(0, 1), nil, UiTheme.Colors.SlowMoCyan, 0, 4)
-	local rBtn = UiTheme.makeButton(panel, "[Q] CITY FM · OFF", UiTheme.Colors.PillBg, UDim2.new(1, -68, 0, 26), 10, 13)
+	local rBtn = UiTheme.makeButton(panel, "[Q] CITY FM · OFF", UiTheme.Colors.PillBg, UDim2.new(1, -72, 0, 52), 13, 13)
 	rBtn.Position, rBtn.BackgroundTransparency = UDim2.fromOffset(0, 80), 0.25; radioStroke = rBtn:FindFirstChildOfClass("UIStroke")
 	table.insert(conns, rBtn.Activated:Connect(cycleRadio)); radioBtn = rBtn
-	local exBtn = UiTheme.makeButton(panel, "[E] EXIT", UiTheme.Colors.AccentRed, UDim2.fromOffset(62, 26), 10, 13)
+	local exBtn = UiTheme.makeButton(panel, "[E] EXIT", UiTheme.Colors.AccentRed, UDim2.fromOffset(64, 52), 13, 13)
+	exBtn.Name = "Exit"
 	exBtn.Position, exBtn.AnchorPoint = UDim2.new(1, 0, 0, 80), Vector2.new(1, 0)
 	table.insert(conns, exBtn.Activated:Connect(exitVehicle)); updateCardPosition()
 end
