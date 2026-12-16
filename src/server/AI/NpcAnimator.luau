@@ -120,7 +120,11 @@ function NpcAnimator.Update(model: Model, isRagdolled: boolean)
 	local runSpd = 1
 	local mode = "Idle"
 
-	if hSpeed >= 11.2 then
+	if model:GetAttribute("IsCrawling") then
+		mode = "Crawl"
+	elseif model:GetAttribute("IsLimping") and hSpeed >= 0.65 then
+		idleW, walkW, walkSpd, mode = 0.15, 0.85, math.clamp(hSpeed / 9, 0.35, 1), "Limp"
+	elseif hSpeed >= 11.2 then
 		local runT = math.clamp((hSpeed - 11.2) / 3.8, 0, 1)
 		idleW, walkW, runW = 0, 1 - runT, runT
 		runSpd = math.clamp(hSpeed / 15.5, 0.85, 1.35)

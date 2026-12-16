@@ -570,6 +570,7 @@ function TrafficAndRoadRage.Init(initDeps: TrafficDeps?)
 		if not spotClear(cf.Position, 11, nil) then cf = cf * CFrame.new(0, 0, -16) end
 		local car: Model = getFactory().SpawnVehicle(vId :: Types.VehicleId, cf, false)
 		car:SetAttribute("OwnerUserId", plr.UserId); hookImpact(car)
+		car:SetAttribute("CalledAt", workspace:GetServerTimeNow())
 		Remotes.get(Remotes.Names.ToastEvent):FireClient(plr, "Spawned " .. vId .. "!", "Info")
 		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(plr, "CallCar")
 	end)

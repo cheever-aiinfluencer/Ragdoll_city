@@ -5,7 +5,7 @@
 local Debris, ReplicatedStorage, TweenService = game:GetService("Debris"), game:GetService("ReplicatedStorage"), game:GetService("TweenService")
 local Types = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types") :: ModuleScript)
 
-local TRIGGER_INTENSITY, MAX_CAM_DIST, NEARBY_RADIUS = 0.45, 85, 10
+local TRIGGER_INTENSITY, MAX_CAM_DIST = 0.45, 85
 local COOLDOWN_SEC, REVEAL_SEC, PUNCH_IN_SEC, PUNCH_OUT_SEC = 0.75, 0.65, 0.07, 0.28
 local CYAN_BONE, FRACTURE_RED, FRACTURE_PULSE = Color3.fromRGB(50, 235, 255), Color3.fromRGB(255, 72, 28), Color3.fromRGB(255, 172, 78)
 local SKELETON_FOLDER, FRACTURE_FOLDER = "XRaySkeletonFolder", "XRayFractureOverlay"
@@ -19,26 +19,12 @@ local LIMB_PARTS: { [string]: string } = {
 }
 local ALL_LIMB_IDS: { string } = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
+local View = require(script.Parent.PresentationView)
+local suppressed = false
 local XRayImpactCam = {}
 local enabled, directorBoost, punching, initialized = false, false, false, false
 local lastTriggerAt, punchSeq, fallbackBaseFov = 0, 0, 70
 local activePunchTween: Tween? = nil
-
-local function resolveTargetModel(payload: Types.VfxImpactPayload): Model?
-	local explicit = payload.TargetModel
-	if explicit and explicit:IsA("Model") and explicit:IsDescendantOf(workspace) then return explicit end
-	local dummies = workspace:FindFirstChild("Dummies")
-	if not dummies then return nil end
-	local best: Model?, bestDist = nil, NEARBY_RADIUS
-	for _, child in dummies:GetChildren() do
-		if child:IsA("Model") then
-			local p = child.PrimaryPart or child:FindFirstChild("HumanoidRootPart") or child:FindFirstChild("UpperTorso") or child:FindFirstChild("Torso")
-			local dist = if p and p:IsA("BasePart") then (p.Position - payload.Position).Magnitude else math.huge
-			if dist <= bestDist then best, bestDist = child, dist end
-		end
-	end
-	return best
-end
 
 local function makeBone(host: BasePart, parent: Instance, size: Vector3, off: CFrame, col: Color3, shape: Enum.PartType?, pulse: boolean)
 	local b = Instance.new("Part")
@@ -83,7 +69,7 @@ end
 local function refreshFractureOverlay(dummy: Model)
 	local old = dummy:FindFirstChild(FRACTURE_FOLDER)
 	if old then old:Destroy() end
-	if not enabled or not dummy.Parent then return end
+	if suppressed or not enabled or not dummy.Parent then return end
 	local fractured: { [string]: boolean }, anyFrac = {}, false
 	for _, id in ALL_LIMB_IDS do
 		if dummy:GetAttribute("LimbFractured_" .. id) == true then fractured[id], anyFrac = true, true end
@@ -92,6 +78,10 @@ local function refreshFractureOverlay(dummy: Model)
 
 	local folder = Instance.new("Folder")
 	folder.Name, folder.Parent = FRACTURE_FOLDER, dummy
+	local changed = dummy:GetAttributeChangedSignal("FracturedCount"):Connect(function()
+		if folder.Parent then refreshFractureOverlay(dummy) end
+	end)
+	folder.Destroying:Once(function() changed:Disconnect() end)
 	for _, ch in dummy:GetChildren() do
 		if ch:IsA("BasePart") and ch.Name ~= "HumanoidRootPart" and LIMB_PARTS[ch.Name] then
 			local limbId = (ch:GetAttribute("LimbId") :: string?) or LIMB_PARTS[ch.Name]
@@ -108,7 +98,7 @@ local function refreshAllFractureOverlays()
 	for _, child in dummies:GetChildren() do
 		if child:IsA("Model") then
 			refreshFractureOverlay(child)
-			if not enabled then
+			if suppressed or not enabled then
 				local skel = child:FindFirstChild(SKELETON_FOLDER)
 				if skel then skel:Destroy() end
 				restoreDummyTransparency(child)
@@ -120,6 +110,8 @@ end
 local function revealSkeleton(target: Model, struckLimb: Types.LimbId?)
 	local old = target:FindFirstChild(SKELETON_FOLDER)
 	if old then old:Destroy() end
+	local resting = target:FindFirstChild(FRACTURE_FOLDER)
+	if resting then resting:Destroy() end
 	local seq = ((target:GetAttribute("_XRaySeq") :: number?) or 0) + 1
 	target:SetAttribute("_XRaySeq", seq)
 	local folder = Instance.new("Folder")
@@ -149,17 +141,6 @@ local function revealSkeleton(target: Model, struckLimb: Types.LimbId?)
 	end)
 end
 
-local function playBoneCrackSfx(pos: Vector3)
-	local p = Instance.new("Part")
-	p.Name, p.Size, p.CFrame = "XRayCrackSfx", Vector3.new(0.2, 0.2, 0.2), CFrame.new(pos)
-	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency, p.Parent = true, false, false, false, 1, workspace
-	local s = Instance.new("Sound")
-	s.SoundId, s.Volume, s.PlaybackSpeed = "rbxasset://sounds/action_footsteps_plastic.mp3", 0.68, 2.18
-	s.RollOffMode, s.RollOffMinDistance, s.RollOffMaxDistance, s.Parent = Enum.RollOffMode.InverseTapered, 12, 85, p
-	s:Play()
-	Debris:AddItem(p, 0.9)
-end
-
 local function punchCameraFov(cam: Camera, getBaseFov: (() -> number)?)
 	if not punching then fallbackBaseFov = if getBaseFov then getBaseFov() else cam.FieldOfView end
 	punchSeq += 1
@@ -171,7 +152,8 @@ local function punchCameraFov(cam: Camera, getBaseFov: (() -> number)?)
 	activePunchTween = punchIn
 	punchIn:Play()
 	punchIn.Completed:Once(function(state: Enum.PlaybackState)
-		if punchSeq ~= mySeq or state == Enum.PlaybackState.Cancelled then return end
+		if punchSeq ~= mySeq then return end
+		if state == Enum.PlaybackState.Cancelled then punching, activePunchTween = false, nil; return end
 		local currentCam = workspace.CurrentCamera
 		if not currentCam then punching = false; return end
 		local punchOut = TweenService:Create(currentCam, TweenInfo.new(PUNCH_OUT_SEC, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = math.clamp(if getBaseFov then getBaseFov() else fallbackBaseFov, 50, 85) })
@@ -187,22 +169,32 @@ function XRayImpactCam.Init()
 	if enabled then refreshAllFractureOverlays() end
 end
 
-function XRayImpactCam.SetEnabled(isEnabled: boolean) enabled = isEnabled; refreshAllFractureOverlays() end
+function XRayImpactCam.SetSuppressed(value: boolean)
+	if suppressed == value then return end
+	suppressed = value
+	refreshAllFractureOverlays()
+end
+
+function XRayImpactCam.SetEnabled(isEnabled: boolean)
+	if enabled == isEnabled then return end
+	enabled = isEnabled
+	refreshAllFractureOverlays()
+end
 function XRayImpactCam.IsEnabled(): boolean return enabled end
 function XRayImpactCam.SetDirectorBoost(isBoosted: boolean) directorBoost = isBoosted end
 function XRayImpactCam.IsPunching(): boolean return punching end
 
-function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload, getBaseFov: (() -> number)?)
-	if not enabled or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return end
-	local now = os.clock()
-	if (now - lastTriggerAt) < COOLDOWN_SEC then return end
-	local cam = workspace.CurrentCamera
-	if not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then return end
+function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload, getBaseFov: (() -> number)?): boolean
+	if suppressed or not enabled or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return false end
+	local now, cam = os.clock(), workspace.CurrentCamera
+	if now - lastTriggerAt < COOLDOWN_SEC or not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then return false end
+	local _, visible = cam:WorldToViewportPoint(payload.Position)
+	local target = payload.TargetModel
+	if not visible or not target or not target:IsDescendantOf(workspace) or View.blocked() then return false end
 	lastTriggerAt = now
-	local target = resolveTargetModel(payload)
-	if target then revealSkeleton(target, payload.Limb) end
-	playBoneCrackSfx(payload.Position)
-	punchCameraFov(cam, getBaseFov)
+	revealSkeleton(target, payload.Limb)
+	if View.allowMotion() then punchCameraFov(cam, getBaseFov) end
+	return true
 end
 
 XRayImpactCam.TriggerImpact = XRayImpactCam.OnImpact

@@ -90,8 +90,8 @@ local function updateCardPosition()
 	local touch = isTouchPreferred()
 	local exit = card:FindFirstChild("Exit")
 	if exit and exit:IsA("TextButton") then exit.Text = if touch then "EXIT" else "[E] EXIT" end
-	card.AnchorPoint = if touch then Vector2.new(.5,0) else Vector2.new(1,1)
-	card.Position = if touch then UDim2.new(.5,0,0,10) else UDim2.new(1,-18,1,-18)
+	card.AnchorPoint = if touch then Vector2.new(1,0) else Vector2.new(1,1)
+	card.Position = if touch then UDim2.new(1,-14,0,64) else UDim2.new(1,-18,1,-18)
 	refreshRadioUi()
 end
 
@@ -215,6 +215,7 @@ end
 function VehicleHudClient.Init()
 	if initialized then return end
 	initialized = true; buildAudio(); buildUi()
+	if gui then require(script.Parent.CalledCar)(gui, conns) end
 	pcall(function() table.insert(conns, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateCardPosition)) end)
 	table.insert(conns, GuiService.MenuOpened:Connect(function() handbrakeHeld = false end))
 	table.insert(conns, UserInputService.WindowFocusReleased:Connect(function() handbrakeHeld = false end))

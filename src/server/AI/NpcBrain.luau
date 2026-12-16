@@ -201,9 +201,11 @@ local function setState(rec: BrainRecord, state: Types.NpcMood, duration: number
 	NpcAppearanceBuilder.SetFaceMood(rec.Model, state)
 	local hum = rec.Model:FindFirstChildOfClass("Humanoid")
 	if hum then
-		hum.WalkSpeed = if state == "Panicking" then rec.PanicSpeed
+		local speed = if state == "Panicking" then rec.PanicSpeed
 			elseif state == "Chasing" or state == "Fighting" or state == "Reviving" then rec.JogSpeed
 			else rec.StrollSpeed
+		local damage = depsRef.LimbDamage
+		if not damage or not damage.SetMovementSpeed or not damage.SetMovementSpeed(rec.Model, speed) then hum.WalkSpeed = speed end
 	end
 end
 
@@ -591,7 +593,10 @@ function NpcBrain.RegisterNpc(model: Model, archetype: string)
 	model:SetAttribute("StrollSpeed", strollSpeed)
 	model:SetAttribute("Mood", rec.State)
 	local hum = model:FindFirstChildOfClass("Humanoid")
-	if hum then hum.WalkSpeed = strollSpeed end
+	local damage = depsRef.LimbDamage
+	if hum and (not damage or not damage.SetMovementSpeed or not damage.SetMovementSpeed(model, strollSpeed)) then
+		hum.WalkSpeed = strollSpeed
+	end
 	NpcAnimator.Attach(model)
 end
 

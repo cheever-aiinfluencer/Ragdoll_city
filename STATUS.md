@@ -1,5 +1,7 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
+- **Interaction slice (Dec 16)** 144 scripts matched disk, Rojo 34873 and Studio. Reticle visibility, NPC poses, speed penalties, Cyan X-Ray and called-car cue. Rojo build, Selene clean, Lune 10/10. Local only.
+- **Playtest** Walked to Burger Blitz, +$120, unlock to $160, car call to $260, drove on desktop. Simulated 666×374 Tasks, Drive and Exit, $610 after first seat. Staged NPC states and impact event. Real touch steering, multiplayer, persistence and retention unverified. Next test a first ramp and immediate retry.
 - **HUD slice (Dec 16)** 141 Luau files. Rojo build, Selene and Lune 10/10 passed. Studio desktop and simulated phone checks through register, unlock and car call. Staged seat test. No publish.
 - **Rojo:** Running on `localhost:34873` (`start-rojo.bat`). Studio returned to **Edit mode**.
 - **Wave 1 (Aim, Lanyard, Arsenal & 4-Platform Input):** DONE & Studio-verified — 4-corner neon Auto-Aim reticle (old giant `"AUTO"` circle removed), Hold-`[R]` Lanyard (`Attach`/`Drag`/`Throw`/`Tie`, `0` leaks), 21-weapon 5-category Arsenal with 3D handheld models, `ModalManager`, Desktop/Touch/Gamepad bindings.

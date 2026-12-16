@@ -53,14 +53,21 @@ local function resolveLimb(partOrLimb: BasePart | string): (Types.LimbId, BasePa
 	return PART_TO_LIMB[partOrLimb :: string] or "Torso", nil
 end
 
+function LimbDamage.SetMovementSpeed(model: Model, speed: number): boolean
+	local state = states[model]
+	if not state then return false end
+	state.baseWalkSpeed = speed
+	state.humanoid.WalkSpeed = if state.isCrawling then math.min(speed, math.max(3, speed * 0.35))
+		elseif state.isLimping then math.min(speed, math.max(6, speed * 0.65))
+		else speed
+	return true
+end
+
 local function syncMobility(state: InternalState)
 	local lLeg, rLeg = state.fractured.LeftLeg, state.fractured.RightLeg
 	state.isCrawling = lLeg and rLeg
 	state.isLimping = (lLeg or rLeg) and not state.isCrawling
-	state.humanoid.WalkSpeed = if state.isCrawling then math.max(3, state.baseWalkSpeed * 0.35)
-		elseif state.isLimping then math.max(6, state.baseWalkSpeed * 0.65)
-		else state.baseWalkSpeed
-
+	LimbDamage.SetMovementSpeed(state.model, state.baseWalkSpeed)
 	state.model:SetAttribute("IsLimping", state.isLimping)
 	state.model:SetAttribute("IsCrawling", state.isCrawling)
 	state.model:SetAttribute("IsKnockedOut", state.isKnockedOut)

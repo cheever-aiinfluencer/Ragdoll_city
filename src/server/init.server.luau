@@ -152,6 +152,7 @@ NpcBrain.Init({
 	RagdollRig = RagdollRig,
 	LimbDamage = {
 		ApplyLimbDamage = LimbDamage.ApplyLimbDamage,
+		SetMovementSpeed = LimbDamage.SetMovementSpeed,
 		HealDummy = LimbDamage.HealDummy,
 		HasFracture = function(model: Model): boolean
 			local snap = LimbDamage.GetLimbState(model)

@@ -9,6 +9,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
+local View = require(script.Parent.PresentationView)
+local Reactions = require(script.Parent.NpcReactions)
 local XRayImpactCam = require((script.Parent :: Instance):WaitForChild("XRayImpactCam") :: ModuleScript)
 
 export type SlowMoVfxDeps = { BindKey: boolean?, OnSlowMoChanged: ((active: boolean, pitchScale: number) -> ())? }
@@ -82,7 +84,7 @@ local function triggerCameraShake(pos: Vector3, intensity: number)
 	shakeBound = true
 	RunService:BindToRenderStep(SHAKE_BIND, Enum.RenderPriority.Camera.Value + 5, function(dt: number)
 		shakeLeft -= dt; local c = workspace.CurrentCamera
-		if shakeLeft <= 0 or not c or c.CameraType == Enum.CameraType.Scriptable then
+		if shakeLeft <= 0 or not View.allowMotion() or not c or c.CameraType == Enum.CameraType.Scriptable then
 			shakeLeft, shakeAmp, shakeBound = 0, 0, false; RunService:UnbindFromRenderStep(SHAKE_BIND); return
 		end
 		local k = (shakeLeft / math.max(shakeDur, 0.01)) ^ 2
@@ -92,16 +94,6 @@ end
 
 local function flashLimbDamage(payload: Types.VfxImpactPayload, intensity: number)
 	local target: Model? = if payload.TargetModel and payload.TargetModel:IsA("Model") and payload.TargetModel:IsDescendantOf(workspace) then payload.TargetModel else nil
-	if not target then
-		local folder, bestDist = workspace:FindFirstChild("Dummies"), 9
-		if folder then
-			for _, c in folder:GetChildren() do
-				local root = if c:IsA("Model") then (c.PrimaryPart or c:FindFirstChild("HumanoidRootPart")) else nil
-				local d = if root and root:IsA("BasePart") then (root.Position - payload.Position).Magnitude else math.huge
-				if d < bestDist then target, bestDist = c :: Model, d end
-			end
-		end
-	end
 	if not target then return end
 	local parts: { BasePart }, closest: BasePart?, closestDist = {}, nil, math.huge
 	for _, ch in target:GetChildren() do
@@ -140,14 +132,20 @@ local function spawnImpactBurst(payload: Types.VfxImpactPayload)
 	playAnchorSfx(anchor, "rbxasset://sounds/action_jump_land.mp3", 0.48 + intensity * 0.42, 0.94 - intensity * 0.22 + (math.random() - 0.5) * 0.12)
 	if payload.BoneBroken then playAnchorSfx(anchor, "rbxasset://sounds/action_footsteps_plastic.mp3", 0.72, 2.15 + (math.random() - 0.5) * 0.18)
 	elseif intensity >= 0.65 then playAnchorSfx(anchor, "rbxasset://sounds/impact_explosion_03.mp3", 0.36, 1.65) end
-	triggerCameraShake(pos, intensity); local bMain, bDark = resolveBloodColors()
+	Reactions.impact(payload.TargetModel, payload.Normal or Vector3.yAxis, intensity)
+	local revealed = violenceStyle ~= "Off" and XRayImpactCam.OnImpact(payload, getTargetFov)
+	if revealed then shakeLeft = 0
+	elseif violenceStyle ~= "Off" and not XRayImpactCam.IsPunching() and View.allowMotion() then
+		triggerCameraShake(pos, intensity)
+	end
+	local bMain, bDark = resolveBloodColors()
 	if violenceStyle ~= "Off" then
 		local em = Instance.new("ParticleEmitter")
 		em.Lifetime, em.SpreadAngle, em.Speed = NumberRange.new(0.28, 0.56), Vector2.new(95, 95), NumberRange.new(14, 24 + intensity * 10)
 		em.Acceleration = if cleanMode or violenceStyle == "CyanXRay" then Vector3.new(0, -14, 0) else Vector3.new(0, -40, 0)
 		em.Size, em.LightEmission = NumberSequence.new(if cleanMode then 0.58 else 0.55, if cleanMode then 0.08 else 0.12), if cleanMode or violenceStyle == "CyanXRay" or violenceStyle == "StylizedPurple" then 0.85 else 0.12
 		em.Color = if cleanMode or violenceStyle == "CyanXRay" then ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 232, 85)), ColorSequenceKeypoint.new(0.5, bMain), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)) }) else ColorSequence.new(bMain, bDark)
-		em.Rate, em.Parent = 0, anchor; em:Emit(math.floor(18 + intensity * 18))
+		em.Rate, em.Parent = 0, anchor; em:Emit(if revealed then 4 else math.floor(8 + intensity * 10))
 	end
 	enforceCap(activeDebris, GameConfig.Limits.MaxDebrisParts, anchor, math.min(GameConfig.Limits.DebrisLifetimeSec, 1.25))
 	if not cleanMode and violenceStyle ~= "Off" and violenceStyle ~= "CyanXRay" and intensity >= 0.4 then
@@ -159,7 +157,6 @@ local function spawnImpactBurst(payload: Types.VfxImpactPayload)
 			enforceCap(activeSplats, GameConfig.Limits.MaxBloodDecals, splat, GameConfig.Limits.DebrisLifetimeSec)
 		end
 	end
-	XRayImpactCam.OnImpact(payload, getTargetFov)
 end
 
 local function spawnCashBurst(worldPos: Vector3, amount: number, label: string?)
@@ -202,7 +199,7 @@ end
 function SlowMoAndVfx.Init(initDeps: SlowMoVfxDeps?)
 	if initDeps then deps = initDeps end
 	if initialized then return end
-	initialized = true; XRayImpactCam.Init(); toggleSlowMoRemote = Remotes.get(Remotes.Names.ToggleSlowMo)
+	initialized = true; Reactions.init(); XRayImpactCam.Init(); XRayImpactCam.SetEnabled(cleanMode); toggleSlowMoRemote = Remotes.get(Remotes.Names.ToggleSlowMo)
 	Remotes.get(Remotes.Names.SlowMoChanged).OnClientEvent:Connect(function(a: any, sc: any) if typeof(a) == "boolean" then applySlowMoVisuals(a, if typeof(sc) == "number" then sc else GameConfig.SlowMo.TimeScale) end end)
 	Remotes.get(Remotes.Names.VfxImpactEvent).OnClientEvent:Connect(function(p: any) if typeof(p) == "table" and typeof(p.Position) == "Vector3" then spawnImpactBurst(p :: Types.VfxImpactPayload) end end)
 	Remotes.get(Remotes.Names.CashBurstEvent).OnClientEvent:Connect(function(wp: any, amt: any, lbl: any) if typeof(wp) == "Vector3" and typeof(amt) == "number" then spawnCashBurst(wp, amt, if typeof(lbl) == "string" then lbl else nil) end end)
@@ -215,10 +212,14 @@ function SlowMoAndVfx.ToggleSlowMo(): boolean
 end
 function SlowMoAndVfx.IsSlowMo(): boolean return slowMoActive end
 function SlowMoAndVfx.SetCleanMode(enabled: boolean)
+	XRayImpactCam.SetSuppressed(false)
+	XRayImpactCam.SetEnabled(enabled)
 	cleanMode, violenceStyle = enabled, if enabled then "CyanXRay" else "MildRed"
 	if enabled then for _, s in activeSplats do if s.Parent then s:Destroy() end end; table.clear(activeSplats) end
 end
 function SlowMoAndVfx.SetViolenceStyle(style: Types.ViolenceStyle, bloodCol: string?)
+	XRayImpactCam.SetSuppressed(style == "Off")
+	XRayImpactCam.SetEnabled(style == "CyanXRay")
 	violenceStyle, cleanMode = style, (style == "CyanXRay" or style == "Off")
 	if bloodCol and BLOOD_PALETTE[bloodCol] then bloodColorName = bloodCol end
 	if cleanMode then for _, s in activeSplats do if s.Parent then s:Destroy() end end; table.clear(activeSplats) end

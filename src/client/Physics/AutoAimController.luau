@@ -135,18 +135,18 @@ local function buildReticleGui()
 	reticleGui, reticleRoot, centerDot = gui, root, dot
 end
 
-local ModalManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ModalManager") :: ModuleScript)
+local View = require(script.Parent.PresentationView)
 
 local function updateReticleVisual(dt: number)
 	local gui, root, cam = reticleGui, reticleRoot, Workspace.CurrentCamera
 	if not gui or not root then return end
-	if not enabled or not cam or ModalManager.IsAnyOpen() then gui.Enabled = false; return end
+	if not enabled or not cam then gui.Enabled = false; return end
 	gui.Enabled = true
 	local vpSize = cam.ViewportSize
 	if vpSize.X < 64 or vpSize.Y < 64 then return end
 	local centerPos = Vector2.new(vpSize.X * 0.5, vpSize.Y * 0.5)
 	if not hasScreenPos then currentScreenPos, hasScreenPos = centerPos, true end
-	local goalPos, goalSize, color, barTrans, dotTrans = centerPos, IDLE_BOX_SIZE, IDLE_COLOR, 0.58, 0.42
+	local goalPos, goalSize, color, barTrans, dotTrans = centerPos, IDLE_BOX_SIZE, IDLE_COLOR, 1, 0.34
 	local cur = AutoAimController.GetLockedTarget()
 	if cur then
 		local vp, onScreen = cam:WorldToViewportPoint(cur.Part.Position)
@@ -157,7 +157,11 @@ local function updateReticleVisual(dt: number)
 			goalSize, color, barTrans, dotTrans = LOCK_BOX_SIZE + acquirePop + math.sin(pulsePhase) * 1.4, KIND_COLORS[cur.Kind], 0.06, 0.04
 		else lastLockedInst = nil end
 	else lastLockedInst = nil end
-	local alpha = if dt > 0 then (1 - math.exp(-dt * GLIDE_SPEED)) else 1
+	if not lastLockedInst then
+		gui.Enabled = not View.overAvatar(cam, centerPos)
+		currentScreenPos, currentBoxSize = centerPos, IDLE_BOX_SIZE
+	end
+	local alpha = if dt > 0 and not game:GetService("GuiService").ReducedMotionEnabled then (1 - math.exp(-dt * GLIDE_SPEED)) else 1
 	currentScreenPos, currentBoxSize = currentScreenPos:Lerp(goalPos, alpha), currentBoxSize + (goalSize - currentBoxSize) * alpha
 	local sz = math.round(currentBoxSize)
 	root.Position, root.Size = UDim2.fromOffset(math.round(currentScreenPos.X), math.round(currentScreenPos.Y)), UDim2.fromOffset(sz, sz)
@@ -215,7 +219,12 @@ function AutoAimController.Init(_deps: any?)
 	end
 	buildReticleGui()
 	renderConn = RunService.PreRender:Connect(function(dt: number)
-		if not enabled then if reticleGui and reticleGui.Enabled then updateReticleVisual(0) end; return end
+		if not enabled or View.blocked() then
+			if reticleGui then reticleGui.Enabled = false end
+			lockedTarget, lastLockedInst, hasScreenPos = nil, nil, false
+			scanAccum = SCAN_INTERVAL_SEC
+			return
+		end
 		scanAccum += dt
 		if scanAccum >= SCAN_INTERVAL_SEC then scanAccum = 0; lockedTarget = scanBestTarget(activeRange, nil) end
 		updateReticleVisual(dt)
