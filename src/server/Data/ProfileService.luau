@@ -79,18 +79,21 @@ function ProfileService.LoadProfile(player: Player): Types.PlayerProfileV1
 	if profiles[player] then return profiles[player] end
 	local key = getKey(player)
 	local loadedRaw: any = nil
+	local readOK = inMemoryOnly or not dataStore
 	if inMemoryOnly or not dataStore then
 		loadedRaw = memoryStore[key]
 	else
 		local ds = dataStore
 		for attempt = 1, 2 do
 			local ok, res = pcall(function() return ds:GetAsync(key) end)
-			if ok then loadedRaw = res; break end
-			if isStudioApiBlocked(res) then inMemoryOnly = true; loadedRaw = memoryStore[key]; break end
+			if ok then loadedRaw = res; readOK = true; break end
+			if isStudioApiBlocked(res) then inMemoryOnly = true; loadedRaw = memoryStore[key]; readOK = true; break end
 			if attempt < 2 then task.wait(0.5) end
 		end
 	end
+	if profiles[player] then return profiles[player] end
 	local profile = ProfileSchema.Reconcile(loadedRaw)
+	if player.Parent then player:SetAttribute("CityNewVisitor", readOK and loadedRaw == nil) end
 	if player.Parent then profiles[player] = profile; dirtyFlags[player] = false end
 	return profile
 end

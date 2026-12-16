@@ -91,6 +91,15 @@ local function update(model: Model, dt: number)
 	end
 	local r = poses[model]
 	local fallen = model:GetAttribute("IsRagdolled") == true
+	local wave = model:GetAttribute("WelcomeWave")
+	local age = if type(wave)=="number" then workspace:GetServerTimeNow()-wave else 2
+	if age>=0 and age<1.2 and not fallen then
+		local rec=r or attach(model)
+		local t=math.sin(math.pi*age/1.2)
+		offset(rec,"RightShoulder",tilt(20*t,(135+14*math.sin(age*16))*t))
+		offset(rec,"RightElbow",tilt(30*t,0))
+		return
+	end
 	if not r and not fallen and not model:GetAttribute("IsLimping") and not model:GetAttribute("IsCrawling") then
 		return
 	end

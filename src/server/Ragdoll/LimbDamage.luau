@@ -112,6 +112,13 @@ function LimbDamage.ApplyLimbDamage(
 	local state = states[model]
 	if not state then return end
 
+	local welcome = attacker ~= nil and attacker:GetAttribute("CityIntroStep")==1 and model:GetAttribute("Zone")=="Street"
+		and not state.isKnockedOut and amount>0 and not attacker:GetAttribute("StreetPaid")
+	if welcome and attacker then
+		require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(attacker,2,"FirstNpcInteraction")
+		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(attacker,"StreetWelcome")
+		impulse=(impulse or Vector3.new(-9,16,-15))*1.4
+	end
 	local dmg = math.max(0, amount)
 	local limbId, hitPart = resolveLimb(partOrLimb)
 	local newHp = math.max(0, state.hp[limbId] - dmg)
@@ -121,7 +128,7 @@ function LimbDamage.ApplyLimbDamage(
 	local impMag = if impulse and impulse == impulse then impulse.Magnitude else 0
 	local justFractured = false
 	if not state.fractured[limbId]
-		and (newHp <= GameConfig.Ragdoll.FractureThresholdHP or impMag >= GameConfig.Ragdoll.ImpactForceToFracture)
+		and (welcome or newHp <= GameConfig.Ragdoll.FractureThresholdHP or impMag >= GameConfig.Ragdoll.ImpactForceToFracture)
 	then
 		state.fractured[limbId] = true
 		state.fracturedCount += 1
@@ -156,6 +163,7 @@ function LimbDamage.ApplyLimbDamage(
 			Normal = if impulse and impMag > 0.01 then -impulse.Unit else Vector3.yAxis,
 			Intensity = math.clamp(math.max(dmg / 60, impMag / 90), 0.2, 1),
 			BoneBroken = justFractured,
+			WelcomeUserId = if welcome and attacker then attacker.UserId else nil,
 			Limb = limbId,
 			TargetModel = model,
 		}

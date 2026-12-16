@@ -363,6 +363,53 @@ test("City onboarding deduplicates out-of-order events and cancels stale session
 	assertEq(#funnel, 11)
 end)
 
+test("Fresh visitor route, repeat protection and returning profile", function()
+	local env = makeEnv("StarterOnboardingService")
+	local shared = env.script.Parent
+	shared.GameConfig = "GameConfig"
+	local signal = {Connect = function() end}
+	local remote = {FireClient = function() end, OnServerEvent = signal}
+	moduleCache.Remotes = {Names = {}, get = function() return remote end}
+	local players = {PlayerAdded=signal, PlayerRemoving=signal, GetPlayers=function() return {} end}
+	local svc = env.game.GetService
+	env.game.GetService = function(self, key)
+		if key == "Players" then return players end
+		return svc(self,key)
+	end
+	env.task = {spawn=function() end, delay=function() end}
+	local service = loadModuleFromPath("src/server/Data/StarterOnboardingService.luau",env)
+	moduleCache.Remotes = nil
+	local awards = 0
+	service.Init({AwardCash=function(_, amount) awards += amount end})
+	local function visitor(id, fresh)
+		local attr = {CityNewVisitor=fresh}
+		return {UserId=id,Parent=true,GetAttribute=function(_,k) return attr[k] end,
+			SetAttribute=function(_,k,v) attr[k]=v end}
+	end
+	local new = visitor(1,true)
+	local function advance(id,nextId,expected)
+		assertEq(service.GetSnapshot(new).StepId,id)
+		assert(service.NotifyEvent(new,id))
+		service.NotifyEvent(new,id)
+		assertEq(service.GetSnapshot(new).StepId,nextId)
+		assertEq(awards,expected)
+	end
+	advance("StreetWelcome","UnlockWeapon",60)
+	advance("UnlockWeapon","RobRegister",80)
+	advance("RobRegister","CallCar",160)
+	advance("CallCar","LaunchRamp",260)
+	advance("LaunchRamp","TriggerHazard",260)
+	advance("TriggerHazard","MixSyringe",385)
+	advance("MixSyringe","ReleaseBayDoor",535)
+	assert(service.NotifyEvent(new,"ReleaseBayDoor"))
+	assert(service.GetSnapshot(new).Completed)
+	assertEq(awards,785)
+	local returning = visitor(2,false)
+	assertEq(service.GetSnapshot(returning).StepId,"RobRegister")
+	service.NotifyEvent(returning,"StreetWelcome")
+	assertEq(awards,785)
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0

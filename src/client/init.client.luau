@@ -179,3 +179,5 @@ end
 graphics:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refreshRays)
 game:GetService("Lighting").ChildAdded:Connect(refreshRays)
 refreshRays()
+
+task.spawn(require(script.UI.StreetFriends))

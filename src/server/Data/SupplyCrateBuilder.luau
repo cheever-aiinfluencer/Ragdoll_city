@@ -136,25 +136,26 @@ function SupplyCrateBuilder.GetActiveCount(): number
 	return countActive(cratesFolder or SupplyCrateBuilder.InitFolder())
 end
 
-function SupplyCrateBuilder.Spawn(onTriggered: (Player, string) -> ()): Model?
+function SupplyCrateBuilder.Spawn(onTriggered: (Player, string) -> (), owner: Player?, near: Vector3?): Model?
 	local folder = cratesFolder or SupplyCrateBuilder.InitFolder()
 	if countActive(folder) >= MAX_CRATES then return nil end
-	local dropPt = pickDropPoint(folder)
+	local dropPt = near or pickDropPoint(folder)
 	if not dropPt then return nil end
 
 	crateSeq += 1
 	local crateId = "SupplyCrate_" .. tostring(crateSeq)
-	local surfaceY = if math.abs(dropPt.Z) > 17 then WorldAnchors.Y.SidewalkTop else WorldAnchors.Y.RoadTop
+	local surfaceY = if near then near.Y elseif math.abs(dropPt.Z) > 17 then WorldAnchors.Y.SidewalkTop else WorldAnchors.Y.RoadTop
 	local landPos = Vector3.new(dropPt.X, surfaceY + CRATE_HALF_HEIGHT + 0.02, dropPt.Z)
-	local startPos = landPos + Vector3.new(0, 38, 0)
+	local startPos = landPos + Vector3.new(0, if near and workspace:Raycast(landPos, Vector3.yAxis * 38) then 4 else 38, 0)
 
 	local model = Instance.new("Model")
 	model.Name = crateId
+	if owner then model:SetAttribute("StarterOwner",owner.UserId); game:GetService("Debris"):AddItem(model,60) end
 	model:SetAttribute("CrateId", crateId)
 	model:SetAttribute("IsSupplyCrate", true)
 
 	local bodyCf = CFrame.new(startPos)
-	local body = addCratePart(model, "CrateBody", Vector3.new(3.2, 2.4, 2.6), bodyCf, Enum.Material.Metal, Color3.fromRGB(62, 68, 56), true)
+	local body = addCratePart(model, "CrateBody", Vector3.new(3.2, 2.4, 2.6), bodyCf, Enum.Material.Metal, Color3.fromRGB(62, 68, 56), owner == nil)
 	model.PrimaryPart = body
 
 	-- Grounded military/industrial dark charcoal reinforcement lid, skid base & corner brackets
@@ -182,6 +183,7 @@ function SupplyCrateBuilder.Spawn(onTriggered: (Player, string) -> ()): Model?
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "Open Supply Crate", "Supply Crate"
 	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0.35, 14, false
+	if owner then prompt.ActionText="Try for 45s"; prompt.ObjectText=owner.DisplayName.."'s starter crate" end
 	prompt.Triggered:Connect(function(player: Player) onTriggered(player, crateId) end)
 	prompt.Parent = body
 
@@ -203,6 +205,8 @@ end
 function SupplyCrateBuilder.Consume(player: Player, crateId: string, maxRange: number): boolean
 	local crate = activeCrates[crateId]
 	if not crate or not crate.Model.Parent or not crate.Model.PrimaryPart then return false end
+	local owner=crate.Model:GetAttribute("StarterOwner")
+	if owner and owner~=player.UserId then return false end
 	local char = player.Character
 	local root = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not (root and root:IsA("BasePart")) then return false end
@@ -212,5 +216,4 @@ function SupplyCrateBuilder.Consume(player: Player, crateId: string, maxRange: n
 	crate.Model:Destroy()
 	return true
 end
-
 return SupplyCrateBuilder

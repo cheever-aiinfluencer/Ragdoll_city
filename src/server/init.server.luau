@@ -354,3 +354,5 @@ GangPatrolService.Init({
 require(WorldFolder.WorldLightingBuilder).TrimShadows()
 
 require(script.Vehicles.VehicleRecovery).init()
+
+require(script.AI.StreetWelcome).init()

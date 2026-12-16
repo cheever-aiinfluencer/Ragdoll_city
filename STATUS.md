@@ -1,6 +1,9 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-- **Growth plan Wave 1 (Dec 16)** Local only. Lighting, small fixture/gear shadows, 6s reachable ramp cue, server flip, respawn restore, lab route/mixer/bay fixes, modal focus, session funnel + 10/30min timers. No schema or payout changes. Stop before Wave 2.
+- **Growth plan Wave 2 (Dec 16)** Local only. Street greeting, optional friend clothing and names, progressive HUD, fresh 7-step route, $60 street bonus and 45s starter trial. Fresh unlock bonus split $20 now + $80 at register, normal $120 register payout unchanged. Stop before Wave 3.
+- **Wave 2 checks** 150 scripts matched disk, Rojo 34873 and Studio 75418939513887. Build, Selene, Lune 12/12 passed. Four viewports, taunt, $20/$75 progress, register, car, ramp, lab, steps 1–10 logged once. Staged car and lab positions. Phone simulation verified Skip, claim and trial restore. Returned to Edit.
+- **Wave 2 gaps** Real friends, audible TTS, physical devices, controller retest, multiplayer, saved rejoin, production analytics and retention unverified. Studio profile API disabled.
+- **Growth plan Wave 1 (Dec 16)** Local only. Lighting, small fixture/gear shadows, 6s reachable ramp cue, server flip, respawn restore, lab route/mixer/bay fixes, modal focus, session funnel + 10/30min timers. No schema or payout changes.
 - **Studio evidence** Cloud place 75418939513887. Matched crossing camera (-24,7.94,12.57), 7 samples per condition, 3519 trimmed casters, median shadows 451497 to 334437 (-25.9%). Burger near-white RGB >=245 was 0.22% full frame. Render counts only.
 - **Verification** Four viewport captures. Staged NPC, car, lab and rollover positions, real UI, movement and prompts. Completed tutorial and logged steps 1–10 once. F, simulated ButtonX, phone hold, ButtonB + D-pad, respawn tested. Lune 11/11 includes simulated timers. Physical devices, production analytics, multiplayer, FPS and retention unverified.
 - **Interaction slice (Dec 16)** 144 scripts matched disk, Rojo 34873 and Studio. Reticle visibility, NPC poses, speed penalties, Cyan X-Ray and called-car cue. Rojo build, Selene clean, Lune 10/10. Local only.

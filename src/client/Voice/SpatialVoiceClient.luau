@@ -347,7 +347,8 @@ local function onVoiceEvent(p: Types.VoiceLinePayload)
 	local baseScale = p.PitchScale or (if depsRef.GetPitchScale then depsRef.GetPitchScale() else 1)
 	local finalPitch = math.clamp(baseScale * (TTS_PITCH[role] or 1), 0.5, 2.0)
 
-	showSpeechBubble(head, role, p.Text, math.clamp(1.65 + #p.Text * 0.025, 1.8, 2.4))
+	if p.Opening and game:GetService("RunService"):IsStudio() then print("[CityOpening] caption",p.Text,p.UseTTS) end
+	showSpeechBubble(head, role, p.Text, if p.Opening then 1.2 else math.clamp(1.65 + #p.Text * 0.025, 1.8, 2.4))
 	local req: QueuedSpeech = {
 		DummyId = p.DummyId,
 		Head = head,
@@ -358,7 +359,7 @@ local function onVoiceEvent(p: Types.VoiceLinePayload)
 		UseTTS = p.UseTTS == true,
 		PitchScale = finalPitch,
 		Duration = math.clamp(2.2 + #p.Text * 0.04, 2.5, 4.4),
-		Priority = PRIO[cat] or 1,
+		Priority = if p.Opening then 100 else PRIO[cat] or 1,
 		EnqueuedAt = os.clock(),
 	}
 	if activeVoices >= MAX_CONCURRENT or drainScheduled then

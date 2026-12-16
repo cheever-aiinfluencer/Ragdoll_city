@@ -505,6 +505,7 @@ local function tickAll(now: number)
 		if not model.Parent then NpcAnimator.Detach(model); brains[model] = nil; continue end
 		local root, hum = getRoot(model), model:FindFirstChildOfClass("Humanoid")
 		if not root or not hum then continue end
+		if model:GetAttribute("CityGreeter") then continue end
 		local ragdolled = isRagdolled(model)
 		NpcAnimator.Update(model, ragdolled)
 		if syncTransient(rec, hum.Health <= 0 or model:GetAttribute("IsKnockedOut") == true, "Downed") then continue end

@@ -14,7 +14,7 @@ local SupplyCrateBuilder = require(DataFolder:WaitForChild("SupplyCrateBuilder",
 local WeaponModelFactory = require(((DataFolder.Parent :: Instance):WaitForChild("Toys", 10) :: Instance):WaitForChild("WeaponModelFactory", 10) :: ModuleScript)
 
 type ToyCatalogEntry = { Name: string, Category: string, Kind: string, Cost: number, Cooldown: number, Range: number }
-type TrialState = { ToyId: string, ExpiresAt: number }
+type TrialState = { ToyId: string, ExpiresAt: number, Previous: string? }
 export type NextUnlockInfo = { Id: string, Name: string, Cost: number, Cash: number, ProgressRatio: number }
 export type PlayerToyState = { UnlockedToys: { string }, EquippedToy: string?, TrialToy: string?, TrialRemainingSec: number?, NextUnlock: NextUnlockInfo? }
 export type ProgressionDeps = { ProfileService: any, StuntClipboard: any?, OnProfileChanged: ((Player) -> ())? }
@@ -24,7 +24,7 @@ local ProgressionAndCrates = {}
 local CATALOG: { [string]: ToyCatalogEntry } = GameConfig.Toys.Catalog :: any
 local TOY_ORDER: { string } = GameConfig.Toys.Order
 local CRATE_INTERVAL_SEC, CRATE_TRIAL_SEC = GameConfig.Toys.CrateIntervalSec, GameConfig.Toys.CrateTrialSec
-local CRATE_BONUS_CASH, CRATE_CLAIM_RANGE, STARTER_CRATE_DELAY, HIGH_TIER_COST = 120, 18, 8, 150
+local CRATE_BONUS_CASH, CRATE_CLAIM_RANGE, STARTER_CRATE_DELAY, HIGH_TIER_COST = 120, 18, 45, 150
 
 local STARTER_TOYS: { string } = {}
 for _, id in TOY_ORDER do
@@ -76,7 +76,7 @@ local function equipVisual(player: Player, toyId: string?)
 end
 local function getActiveTrial(player: Player): TrialState?
 	local trial = trialsByPlayer[player]
-	if not trial or os.clock() >= trial.ExpiresAt then trialsByPlayer[player] = nil; return nil end
+	if not trial or os.clock() >= trial.ExpiresAt then return nil end
 	return trial
 end
 local function computeNextUnlock(player: Player, cash: number): NextUnlockInfo?
@@ -99,12 +99,14 @@ local function pickTrialToy(player: Player): string?
 end
 
 local function claimCrate(player: Player, crateId: string)
+	local starter=player:GetAttribute("StarterCrateId")==crateId
 	if not SupplyCrateBuilder.Consume(player, crateId, CRATE_CLAIM_RANGE) then return end
 	ensureProfile(player)
-	local trialToy = pickTrialToy(player)
+	local trialToy = if starter and not isOwned(player,"GravityGun") then "GravityGun" else pickTrialToy(player)
+	if starter then player:SetAttribute("StarterCrateId",nil) end
 	if trialToy then
 		local entry = CATALOG[trialToy]
-		trialsByPlayer[player] = { ToyId = trialToy, ExpiresAt = os.clock() + CRATE_TRIAL_SEC }
+		trialsByPlayer[player] = { ToyId = trialToy, ExpiresAt = os.clock() + CRATE_TRIAL_SEC, Previous = equippedByPlayer[player] }
 		equippedByPlayer[player] = trialToy; equipVisual(player, trialToy)
 		sendToast(player, string.format("Supply Crate: %s (%ds Trial)!", entry.Name, CRATE_TRIAL_SEC), "Reward")
 	else
@@ -180,6 +182,12 @@ end
 
 function ProgressionAndCrates.OnPlayerAdded(player: Player)
 	local profile = ensureProfile(player)
+	if player:GetAttribute("CityNewVisitor") and not player:GetAttribute("StarterDropQueued") then
+		player:SetAttribute("StarterDropQueued",true)
+		task.delay(STARTER_CRATE_DELAY, function()
+			require(script.Parent.StarterDrop)(player, SupplyCrateBuilder, claimCrate)
+		end)
+	end
 	if deps.ProfileService then
 		for _, id in STARTER_TOYS do
 			if not deps.ProfileService.IsToyUnlocked(player, id) then deps.ProfileService.UnlockToy(player, id) end
@@ -223,7 +231,7 @@ function ProgressionAndCrates.Init(serviceDeps: ProgressionDeps)
 	Remotes.get(Remotes.Names.RequestClaimCrate).OnServerEvent:Connect(function(p: Player, id: unknown)
 		if checkRate(p, 0.25) and typeof(id) == "string" then claimCrate(p, id) end
 	end)
-	task.delay(STARTER_CRATE_DELAY, function() ProgressionAndCrates.SpawnSupplyCrate() end)
+
 	task.spawn(function() while true do task.wait(CRATE_INTERVAL_SEC); ProgressionAndCrates.SpawnSupplyCrate() end end)
 	task.spawn(function()
 		local syncTick = 0
@@ -234,7 +242,9 @@ function ProgressionAndCrates.Init(serviceDeps: ProgressionDeps)
 				if now >= trial.ExpiresAt then
 					trialsByPlayer[player] = nil
 					if equippedByPlayer[player] == trial.ToyId and not ProgressionAndCrates.CanUseToy(player, trial.ToyId) then
-						equippedByPlayer[player] = "TetherRope"; equipVisual(player, "TetherRope")
+						local prior = trial.Previous
+						equippedByPlayer[player] = if prior and isOwned(player,prior) then prior else "TetherRope"
+						equipVisual(player,equippedByPlayer[player])
 					end
 					if player.Parent then sendToast(player, "Supply Crate trial ended!", "Info"); notifyChanged(player) end
 				end

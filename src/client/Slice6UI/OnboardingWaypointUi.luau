@@ -38,12 +38,12 @@ local function updateVisibility()
 	if pin then pin.Visible = false end
 end
 
-local currentStep = 0
+local stepId = ""
 local function applySnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local s = snapshot :: Types.OnboardingSnapshot
 	isMissionVisible = s.Active == true and not s.Skipped and not s.Completed
-	currentStep = s.CurrentStep or 0
+	stepId = s.StepId or ""
 	if distLbl then distLbl.Text = "" end
 	activeTargetPos = if typeof(s.TargetPos) == "Vector3" then s.TargetPos else nil
 
@@ -58,20 +58,29 @@ local function onRenderStep()
 	local pos = getPlayerPos()
 	local keyboard = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 	if hintLbl then
-		if currentStep == 1 and pos then
+		if stepId == "StreetWelcome" then
+			local pad = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Gamepad
+			hintLbl.Text = if keyboard then "Face an NPC • Press E" elseif pad then "Face an NPC • Press Y" else "Face an NPC • Tap TAUNT"
+		elseif stepId == "RobRegister" and pos then
 			local inside = pos.Z < -31 and pos.Z > -52 and math.abs(pos.X + 50) < 14
 			activeTargetPos = if inside then Vector3.new(-50,4.43,-43.5) else Vector3.new(-50,4.25,-31)
 			hintLbl.Text = if inside then (if keyboard then "Hold E at the register" else "Hold the register prompt") else (if keyboard then "Open the door with E" else "Use the door prompt")
 
-		elseif currentStep == 2 then
+		elseif stepId == "UnlockWeapon" then
 			hintLbl.Text = if keyboard then "Arsenal [B] • Buy an item" else "Arsenal • Buy an item"
-		elseif currentStep == 3 then
+		elseif stepId == "CallCar" then
 			hintLbl.Text = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
-		elseif currentStep == 6 then
+		elseif stepId == "LaunchRamp" then
+			hintLbl.Text = "Yellow ramp or lab entry"
+		elseif stepId == "TriggerHazard" and pos and game.Players.LocalPlayer:GetAttribute("CityIntroStep")==5 then
+			local inside = math.abs(pos.X)<32 and pos.Z < -31 and pos.Z > -85
+			activeTargetPos = if inside then Vector3.new(-16,15.5,-72.5) else Vector3.new(-24.5,4,-32)
+			hintLbl.Text = if inside then "Upstairs • Pull a lever" else "Use LAB ENTRY on the left"
+		elseif stepId == "MixSyringe" then
 			hintLbl.Text = if keyboard then "Mixer [L] • Pick 2–3 serums" else "World → Lab • Pick 2–3 serums"
 		end
 	end
-	if not activeTargetPos then return end
+	if not activeTargetPos then if pin then pin.Visible=false end; return end
 	local target = activeTargetPos
 	local playerPos = pos
 	if not playerPos then return end
@@ -89,7 +98,7 @@ local function onRenderStep()
 		local x = if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X
 		local y = if compact then math.max(point.Y, 100) else point.Y
 		pin.Position = UDim2.fromOffset(x,y)
-		pin.Text = if currentStep == 1 then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif currentStep == 4 then "Lab Entry ▼" else "Objective ▼"
+		pin.Text = if stepId == "RobRegister" then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif stepId == "EnterBioLab" or target.Z == -32 then "Lab Entry ▼" else "Objective ▼"
 	end
 end
 

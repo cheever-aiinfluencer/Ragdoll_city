@@ -30,6 +30,23 @@ local STEPS: { StepDef } = table.freeze({
 	table.freeze({ Id = "ReleaseBayDoor", Title = "7/7 Release the Bay Door", Hint = "Pull the Bay Door Release lever", Pos = WorldAnchors.Lab.Levers.ReleaseBayDoor + Vector3.new(0, 2.5, 0), BonusCash = 250 }),
 })
 
+local opening = {
+	{Id="StreetWelcome", Title="1/7  Taunt a heckler  +$60", Hint="Taunt a street NPC", Pos=WorldAnchors.PlayerSpawn.Position, BonusCash=60},
+	{Id="UnlockWeapon", Title="2/7  Unlock Steel Crowbar", Hint="Open Arsenal", Pos=Vector3.zero, BonusCash=20},
+	{Id="RobRegister", Title="3/7  Burger Blitz  +$120", Hint="Open the front door", Pos=STEPS[1].Pos, BonusCash=80},
+	{Id="CallCar", Title="4/7  Call a car", Hint="World → + CAR", Pos=STEPS[3].Pos, BonusCash=100},
+	{Id="TriggerHazard", Title="5/7  Bio-Lab hazard", Hint="Lab entry → upstairs levers", Pos=STEPS[5].Pos, BonusCash=125}, STEPS[6],STEPS[7],
+}
+local function fresh(player:Player):boolean
+	return player:GetAttribute("CityNewVisitor")==true
+end
+local function step(player:Player,idx:number):StepDef
+	if fresh(player) and idx==4 and player:GetAttribute("IntroCarCalled") then
+		return {Id="LaunchRamp",Title="4/7  Launch the ramp",Hint="Drive onto a yellow ramp",Pos=Vector3.zero,BonusCash=0}
+	end
+	return if fresh(player) then opening[idx] else STEPS[idx]
+end
+
 local StarterOnboardingService = {}
 local depsRef: OnboardingDeps = {}
 local progressByUserId: { [number]: PlayerProgress } = {}
@@ -63,28 +80,47 @@ function StarterOnboardingService.GetSnapshot(player: Player): Types.OnboardingS
 	local prog = ensureProgress(player)
 	local active = (not prog.Completed) and (not prog.Skipped)
 	local idx = math.clamp(prog.StepIndex, 1, #STEPS)
-	local def = STEPS[idx]
+	local def = step(player,idx)
 	return {
 		Active = active, Completed = prog.Completed, Skipped = prog.Skipped,
 		CurrentStep = idx, TotalSteps = #STEPS, StepId = def.Id, StepTitle = def.Title, StepHint = def.Hint,
-		RewardCash = if idx == 1 then REGISTER_REWARD else def.BonusCash, TargetPos = if active and idx ~= 2 and idx ~= 3 then def.Pos else nil,
+		RewardCash = if def.Id == "RobRegister" then REGISTER_REWARD else def.BonusCash,
+		TargetPos = if active and def.Id ~= "StreetWelcome" and def.Id ~= "UnlockWeapon" and def.Id ~= "CallCar" and def.Id ~= "LaunchRamp" then def.Pos else nil,
 	}
 end
 
 local function syncPlayer(player: Player)
-	if player.Parent then
+	if player.Parent and player:GetAttribute("CityNewVisitor")~=nil then
+		local progress = ensureProgress(player)
+		player:SetAttribute("CityIntroStep", if fresh(player) and not progress.Skipped and not progress.Completed then progress.StepIndex else 0)
 		Remotes.get(Remotes.Names.OnboardingStateSync):FireClient(player, StarterOnboardingService.GetSnapshot(player))
 	end
 end
 
 function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string, cost: number?)
-	if not player or not player.Parent then return end
+	if not player or not player.Parent or player:GetAttribute("CityNewVisitor")==nil then return end
 	local prog = ensureProgress(player)
 	if prog.Completed or prog.Skipped then return end
-	local def = STEPS[prog.StepIndex]
+	local def = step(player,prog.StepIndex)
+	if fresh(player) and stepId=="RobRegister" and prog.StepIndex<3 then
+		player:SetAttribute("IntroRegisterDone",true)
+	end
 	if not def or def.Id ~= stepId then return end
-	if def.BonusCash > 0 then awardCash(player, def.BonusCash, "Starter Mission: " .. def.Id) end
+	if stepId == "StreetWelcome" then
+		if player:GetAttribute("StreetPaid") then return end
+		player:SetAttribute("StreetPaid",true)
+	end
+	local bonus = def.BonusCash
+	local profile = depsRef.ProfileService and depsRef.ProfileService.GetProfile(player)
+	if stepId=="StreetWelcome" and profile and profile.Cash>=60 then bonus=0 end
+	if bonus>0 then awardCash(player, bonus, "Starter Mission: " .. def.Id) end
 
+	if fresh(player) and stepId=="CallCar" then
+		player:SetAttribute("IntroCarCalled",true)
+		toast(player,"Car called +$100 • Try the ramp!","Reward")
+		syncPlayer(player)
+		return true
+	end
 	if prog.StepIndex >= #STEPS then
 		prog.Completed = true
 		toast(player, string.format("Starter Mission Complete! +$%d Bonus!", def.BonusCash), "Reward")
@@ -93,11 +129,18 @@ function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string, c
 		-- The register already sends its own payout receipt.
 		if cost then
 			toast(player, string.format("Unlock −$%d   •   Bonus +$%d", cost, def.BonusCash), "Reward")
+		elseif def.Id == "StreetWelcome" then
+			toast(player,if bonus>0 then "Street bonus +$60 • Arsenal unlocked" else "Arsenal unlocked","Reward")
+		elseif def.Id == "RobRegister" and fresh(player) then
+			task.delay(1.7,function() if player.Parent then toast(player, "Upgrade bonus +$80", "Reward") end end)
 		elseif def.BonusCash > 0 then
 			toast(player, string.format("%s   +$%d bonus", def.Title, def.BonusCash), "Reward")
 		end
 	end
 	syncPlayer(player)
+	if stepId=="UnlockWeapon" and player:GetAttribute("IntroRegisterDone") then
+		StarterOnboardingService.NotifyEvent(player,"RobRegister")
+	end
 	return true
 end
 
@@ -110,6 +153,7 @@ local function handleOnboardingAction(player: Player, action: unknown, _payload:
 	end
 	local prog = ensureProgress(player)
 	if action == "Sync" then
+		player:SetAttribute("IntroReady",true)
 		syncPlayer(player)
 	elseif action == "Skip" then
 		if not prog.Skipped and not prog.Completed then
@@ -117,7 +161,7 @@ local function handleOnboardingAction(player: Player, action: unknown, _payload:
 			toast(player, "Starter Mission skipped. Enjoy the sandbox!", "Info")
 			syncPlayer(player)
 		end
-	elseif action == "Restart" then
+	elseif action == "Restart" and not fresh(player) then
 		prog.StepIndex, prog.Completed, prog.Skipped = 1, false, false
 		toast(player, "Starter Mission restarted!", "Info")
 		syncPlayer(player)
@@ -126,6 +170,9 @@ end
 
 function StarterOnboardingService.OnPlayerAdded(player: Player)
 	ensureProgress(player)
+	if player:GetAttribute("CityNewVisitor")==nil then
+		player:GetAttributeChangedSignal("CityNewVisitor"):Once(function() syncPlayer(player) end)
+	end
 	task.defer(function() syncPlayer(player) end)
 end
 
@@ -152,7 +199,13 @@ function StarterOnboardingService.Init(deps: OnboardingDeps?)
 				local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 				if hrp and hrp:IsA("BasePart") and WorldAnchors.isInsideLab(hrp.Position) then
 					require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 9, "EnteredBioLab")
-					if not prog.Completed and not prog.Skipped and prog.StepIndex == 4 then
+					if fresh(player) and prog.StepIndex==4 and player:GetAttribute("IntroCarCalled") then
+						StarterOnboardingService.NotifyEvent(player,"LaunchRamp")
+					end
+					if fresh(player) and not prog.Skipped and prog.StepIndex>=5 and not player:GetAttribute("CityLabPaid") then
+						player:SetAttribute("CityLabPaid",true)
+						awardCash(player,100,"Entered Bio-Lab")
+					elseif not prog.Completed and not prog.Skipped and prog.StepIndex == 4 then
 						StarterOnboardingService.NotifyEvent(player, "EnterBioLab")
 					end
 				end

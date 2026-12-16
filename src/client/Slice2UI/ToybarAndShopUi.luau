@@ -117,7 +117,7 @@ local function refreshUi()
 		refs.ActiveToyKind.BackgroundColor3, refs.UseToyBtn.BackgroundColor3 = C.PanelLight, C.PanelLight
 		refs.UseToyBtn.Text, refs.UseToyBtn.TextColor3 = "PUNCH", C.TextMain
 	end
-	refs.TrialBadge.Visible = trialToy ~= nil and trialRemainingSec > 0
+	refs.TrialBadge.Visible = trialToy ~= nil and equippedToy == trialToy and trialRemainingSec > 0
 	if refs.TrialBadge.Visible then refs.TrialBadge.Text = string.format("TRIAL %ds", math.ceil(trialRemainingSec)) end
 end
 

@@ -45,7 +45,10 @@ function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amoun
 	if not driver or driver.Parent ~= Players then return end
 	ProfileService.AddCash(driver, amount)
 	Remotes.get(Remotes.Names.CashBurstEvent):FireClient(driver, pos, amount, label)
-	if not isTree then require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp") end
+	if not isTree then
+		require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp")
+		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(driver,"LaunchRamp")
+	end
 	if onStuntJumpCb then
 		onStuntJumpCb(driver, label)
 	end

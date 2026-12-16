@@ -23,8 +23,11 @@ local watched = {
 }
 function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 	local pg = gui.Parent :: PlayerGui
+	require(script.Parent.StarterClaim)(gui, connections)
 	local refs: { [string]: GuiObject } = {}
 	local open = false
+	local player = game.Players.LocalPlayer
+	local seen = false
 	local tasks = Theme.makeButton(gui, "TASKS", Theme.Colors.PanelBg, UDim2.fromOffset(100, 42), 15, 13)
 	tasks.Name, tasks.AnchorPoint, tasks.TextColor3 = "TasksToggle", Vector2.new(1, 0), Theme.Colors.TextMain
 	Theme.addStroke(tasks, Theme.Colors.AccentGold, 2, 0.1)
@@ -32,6 +35,11 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		if not gui.Parent then
 			return
 		end
+		local phase = player:GetAttribute("CityIntroStep")
+		if phase == nil or player:GetAttribute("CityNewVisitor") == nil then
+			phase = 1
+		end
+		local all = phase == 0 or phase >= 5
 		local modal = Modal.IsAnyOpen() and not open
 		local driving = refs.SpeedometerCard and refs.SpeedometerCard.Visible or false
 		local size = gui.AbsoluteSize
@@ -54,9 +62,36 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			if scaler then
 				scaler.Scale = scale
 			end
-			anchor.Visible = not modal and not open and not driving
+			local arsenal = name == "ArsenalDockBtn"
+			local reveal = all or (arsenal and phase >= 2) or (name == "CityToggleBtn" and phase >= 3)
+			anchor.Visible = reveal and not modal and not open and not driving
+			if arsenal and phase == 2 and anchor.Visible and not seen then
+				seen = true
+				if not game:GetService("GuiService").ReducedMotionEnabled then
+					local glow = Instance.new("Frame")
+					glow.Name, glow.Size, glow.BackgroundTransparency, glow.ZIndex =
+						"UnlockSheen", UDim2.fromScale(1, 1), 0.35, btn.ZIndex + 10
+					glow.BorderSizePixel, glow.BackgroundColor3, glow.Parent = 0, Color3.new(1, 1, 1), btn
+					Theme.addCorner(glow, 18)
+					local g = Instance.new("UIGradient")
+					g.Transparency = NumberSequence.new({
+						NumberSequenceKeypoint.new(0, 1),
+						NumberSequenceKeypoint.new(0.35, 1),
+						NumberSequenceKeypoint.new(0.5, 0.1),
+						NumberSequenceKeypoint.new(0.65, 1),
+						NumberSequenceKeypoint.new(1, 1),
+					})
+					g.Rotation, g.Offset, g.Parent = 20, Vector2.new(-1, 0), glow
+					game:GetService("TweenService")
+						:Create(g, TweenInfo.new(0.24, Enum.EasingStyle.Linear), { Offset = Vector2.new(1, 0) })
+						:Play()
+					game:GetService("Debris"):AddItem(glow, 0.25)
+				end
+			end
 			anchor.Position = UDim2.fromOffset(15, math.floor(12 + 95 * scale))
-			btn.Position = UDim2.fromOffset(cell.X * 92, cell.Y * 92)
+			btn.Position = if not all and name == "CityToggleBtn"
+				then UDim2.fromOffset(92, 0)
+				else UDim2.fromOffset(cell.X * 92, cell.Y * 92)
 			local badge = btn:FindFirstChild("HotkeyBadge")
 			if badge and badge:IsA("GuiObject") then
 				badge.Visible = not touch
@@ -69,7 +104,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		show("TouchArc", not driving and not open and not modal)
 		show("MissionAndArmorStack", open)
 		show("TopRightClipboard", open)
-		tasks.Visible = not modal
+		tasks.Visible = not modal and (all or phase >= 3 or open)
 		tasks.Text = if open then "CLOSE  ×" else "TASKS  ›"
 		local active = refs.OnboardingMissionCard and refs.OnboardingMissionCard.Visible
 		tasks.Position = if short
@@ -88,6 +123,8 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			car.Parent.Enabled = not modal and not open
 		end
 	end
+	table.insert(connections, player:GetAttributeChangedSignal("CityIntroStep"):Connect(refresh))
+	table.insert(connections, player:GetAttributeChangedSignal("CityNewVisitor"):Connect(refresh))
 	local function watch(obj: Instance)
 		if
 			refs[obj.Name] == obj

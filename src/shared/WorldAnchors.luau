@@ -14,7 +14,7 @@ WorldAnchors.Y = table.freeze({
 })
 
 -- Player spawn (clear South-West Sidewalk overlooking the Main Street T-intersection & Workshop Bio-Lab)
-WorldAnchors.PlayerSpawn = CFrame.new(-24, 4, 22)
+WorldAnchors.PlayerSpawn = CFrame.new(-24, 4, 22) * CFrame.Angles(0, math.rad(15), 0)
 
 WorldAnchors.Street = table.freeze({
 	Center = Vector3.new(0, 0.2, 0),

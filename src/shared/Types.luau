@@ -104,6 +104,7 @@ export type VoiceLinePayload = {
 	Category: VoiceCategory,
 	Text: string,
 	UseTTS: boolean,
+	Opening: boolean?,
 	PitchScale: number?,
 }
 
@@ -112,6 +113,7 @@ export type VfxImpactPayload = {
 	Normal: Vector3,
 	Intensity: number,
 	BoneBroken: boolean,
+	WelcomeUserId: number?,
 	Limb: LimbId?,
 	TargetModel: Model?,
 }

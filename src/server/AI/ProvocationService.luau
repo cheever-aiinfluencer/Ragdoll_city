@@ -715,6 +715,11 @@ end
 
 local function reactToProvocation(player: Player, npc: Model, char: Model, source: string)
 	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 2, "FirstNpcInteraction")
+	if source == "Taunt" and player:GetAttribute("CityIntroStep")==1 and npc:GetAttribute("Zone")=="Street" then
+		local damage = require(script.Parent.Parent.Ragdoll.LimbDamage)
+		damage.ApplyLimbDamage(npc,"LeftLeg",4,Vector3.new(-9,16,-15),player)
+		return
+	end
 	local arch = tostring(npc:GetAttribute("Archetype") or "Coward")
 	local nRoot = getRoot(npc)
 	local pos = if nRoot then nRoot.Position else Vector3.zero

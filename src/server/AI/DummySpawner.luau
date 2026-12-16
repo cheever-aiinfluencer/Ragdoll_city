@@ -84,7 +84,7 @@ local function evictOldest(preferZone: string?)
 	local pick: Model? = nil
 	for _, d in activeDummies do
 		local okZone = (preferZone == nil) or (d:GetAttribute("Zone") == preferZone)
-		if okZone and not d:GetAttribute("IsRagdolled") and not d:GetAttribute("IsGrabbed") then pick = d; break end
+		if okZone and not d:GetAttribute("CityGreeter") and not d:GetAttribute("IsRagdolled") and not d:GetAttribute("IsGrabbed") then pick = d; break end
 	end
 	if not pick and preferZone then
 		for _, d in activeDummies do

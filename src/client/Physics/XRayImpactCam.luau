@@ -185,7 +185,7 @@ function XRayImpactCam.SetDirectorBoost(isBoosted: boolean) directorBoost = isBo
 function XRayImpactCam.IsPunching(): boolean return punching end
 
 function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload, getBaseFov: (() -> number)?): boolean
-	if suppressed or not enabled or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return false end
+	if suppressed or (not enabled and payload.WelcomeUserId ~= game.Players.LocalPlayer.UserId) or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return false end
 	local now, cam = os.clock(), workspace.CurrentCamera
 	if now - lastTriggerAt < COOLDOWN_SEC or not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then return false end
 	local _, visible = cam:WorldToViewportPoint(payload.Position)
