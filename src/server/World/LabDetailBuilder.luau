@@ -134,11 +134,11 @@ local function buildTrussesAndLights(parent: Folder)
 	end
 	-- Cool-white linear lab light bars + balanced PointLight fill (Z=-75.5 clears trusses at -68 and -78)
 	for _, lx in { -15, 0, 15 } do
-		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -41), 11.5, 0.85, 44)
-		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -61), 11.5, 0.85, 44)
+		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -41), 11.5, 0.53, 32)
+		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -61), 11.5, 0.53, 32)
 	end
-	addLinearLight(parent, "DeckLightBarW", Vector3.new(-12, yFloor + 22.85, -75.5), 11.0, 0.80, 36)
-	addLinearLight(parent, "DeckLightBarE", Vector3.new(12, yFloor + 22.85, -75.5), 11.0, 0.80, 36)
+	addLinearLight(parent, "DeckLightBarW", Vector3.new(-12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
+	addLinearLight(parent, "DeckLightBarE", Vector3.new(12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
 	for _, sx in { -30.5, 30.5 } do
 		for _, sz in { -42, -62 } do
 			local sconce = mk(parent, "LabWallSconce", Vector3.new(0.36, 2.8, 0.72), CFrame.new(sx, yFloor + 10.5, sz), Color3.fromRGB(190, 224, 245), Enum.Material.Neon, false)

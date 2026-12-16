@@ -168,3 +168,14 @@ if Slice6UIFolder then
 	local MissionAndPerksUi = require(Slice6UIFolder:WaitForChild("MissionAndPerksUi", 10))
 	MissionAndPerksUi.Init()
 end
+
+-- Automatic quality (0) lets the engine choose.
+local graphics = UserSettings():GetService("UserGameSettings")
+local function refreshRays()
+	local rays = game:GetService("Lighting"):FindFirstChild("CitySunRays")
+	local level = graphics.SavedQualityLevel.Value
+	if rays and rays:IsA("SunRaysEffect") then rays.Enabled = level == 0 or level > 3 end
+end
+graphics:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refreshRays)
+game:GetService("Lighting").ChildAdded:Connect(refreshRays)
+refreshRays()

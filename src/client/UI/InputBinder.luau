@@ -44,6 +44,9 @@ local function getToyClient(): ToyClientLike?
 	return nil
 end
 local function isGameplayBlocked(): boolean
+	local char = Players.LocalPlayer.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if hum and hum.SeatPart then return true end
 	return ModalManager.IsAnyOpen() or UserInputService:GetFocusedTextBox() ~= nil or GuiService.MenuIsOpen or GuiService.SelectedObject ~= nil
 end
 local function isHoldingLanyard(): boolean

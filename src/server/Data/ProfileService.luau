@@ -145,7 +145,12 @@ end
 function ProfileService.AddCash(player: Player, delta: number): number
 	local p = profiles[player]
 	if not p then return 0 end
-	if ProfileSchema.IsFinite(delta) then p.Cash = math.max(0, math.floor(p.Cash + delta)); dirtyFlags[player] = true end
+	if ProfileSchema.IsFinite(delta) then
+		local previous = p.Cash
+		p.Cash = math.max(0, math.floor(p.Cash + delta))
+		dirtyFlags[player] = true
+		if p.Cash > previous then require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 3, "FirstCashEarned") end
+	end
 	return p.Cash
 end
 

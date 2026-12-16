@@ -189,6 +189,7 @@ local function buildSingleRamp(parent: Folder, name: string, pos: Vector3, yawDe
 			veh.Destroying:Once(function() lastLaunch[veh] = nil end)
 		end
 		lastLaunch[veh] = now
+		veh:SetAttribute("RampLaunch", workspace:GetServerTimeNow())
 		local mass = math.max(root.AssemblyMass, 12)
 		root:ApplyImpulse((launchDir * math.clamp(speed * 0.45, 22, 42) + Vector3.new(0, math.clamp(speed * 0.64, 28, 44), 0)) * mass)
 		StuntRampsAndTrees.AwardDriverCash(driver, trigger.Position + Vector3.new(0, 3, 0), 25, "+$25 STUNT JUMP!")

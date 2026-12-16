@@ -26,9 +26,9 @@ local function notify(currentId: string?)
 	end
 end
 
+local hudFocus = false
 local function isGamepadActive(): boolean
-	return UserInputService.GamepadEnabled
-		or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
+	return UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 end
 
 local function applyGamepadFocus(target: GuiObject?)
@@ -42,7 +42,7 @@ local function applyGamepadFocus(target: GuiObject?)
 		if not target.Parent then
 			return
 		end
-		if isGamepadActive() and ModalManager.IsAnyOpen() then
+		if isGamepadActive() and activeId and registry[activeId] and registry[activeId].FocusTarget == target then
 			pcall(function()
 				GuiService.SelectedObject = target
 			end)
@@ -70,6 +70,10 @@ local function ensureBound()
 			if state == Enum.UserInputState.Begin and ModalManager.IsAnyOpen() then
 				ModalManager.Close()
 				return Enum.ContextActionResult.Sink
+			elseif state == Enum.UserInputState.Begin and hudFocus and GuiService.SelectedObject then
+				hudFocus = false
+				GuiService.SelectedObject = nil
+				return Enum.ContextActionResult.Sink
 			end
 			return Enum.ContextActionResult.Pass
 		end,
@@ -79,6 +83,14 @@ local function ensureBound()
 	)
 
 	table.insert(connections, UserInputService.InputBegan:Connect(function(input: InputObject)
+		-- A controller can take over a menu originally opened with mouse or touch.
+		local key = input.KeyCode
+		if not GuiService.SelectedObject and not GuiService.MenuIsOpen and not UserInputService:GetFocusedTextBox()
+			and (key == Enum.KeyCode.DPadUp or key == Enum.KeyCode.DPadDown or key == Enum.KeyCode.DPadLeft or key == Enum.KeyCode.DPadRight) then
+			local entry = if activeId then registry[activeId] elseif key == Enum.KeyCode.DPadUp then registry.Tasks else nil
+			local target = entry and entry.FocusTarget
+			if target and target.Parent and target.Visible and target.Selectable then hudFocus = activeId == nil; GuiService.SelectedObject = target end
+		end
 		if input.KeyCode == Enum.KeyCode.Escape and ModalManager.IsAnyOpen() then
 			ModalManager.Close()
 		end
@@ -142,6 +154,7 @@ function ModalManager.Open(id: string)
 			pcall(entry.Close)
 		end
 	end
+	hudFocus = false
 	activeId = id
 	local entry = registry[id]
 	if entry and entry.FocusTarget then

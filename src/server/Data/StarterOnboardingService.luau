@@ -24,8 +24,8 @@ local STEPS: { StepDef } = table.freeze({
 	table.freeze({ Id = "RobRegister", Title = string.format("1/7  Burger Blitz  +$%d", REGISTER_REWARD), Hint = "Open the front door", Pos = Vector3.new(-50, 4.25, -31), BonusCash = 0 }),
 	table.freeze({ Id = "UnlockWeapon", Title = "2/7 Unlock a Weapon", Hint = "Open Arsenal and unlock an item", Pos = Vector3.new(-24, 4.5, 18), BonusCash = 100 }),
 	table.freeze({ Id = "CallCar", Title = "3/7 Call a Car", Hint = "Arsenal or World → + CAR", Pos = WorldAnchors.Vehicles.PlayerVehicleSpawn.Position + Vector3.new(0, 3, 0), BonusCash = 100 }),
-	table.freeze({ Id = "EnterBioLab", Title = "4/7 Enter the Bio-Lab", Hint = "Walk inside the Workshop Bio-Lab", Pos = WorldAnchors.Lab.BayDoorCenter + Vector3.new(0, -3, -4), BonusCash = 100 }),
-	table.freeze({ Id = "TriggerHazard", Title = "5/7 Trigger a Hazard", Hint = "Pull any Bio-Lab control lever", Pos = WorldAnchors.Lab.Levers.ZeroG + Vector3.new(0, 2.5, 0), BonusCash = 125 }),
+	table.freeze({ Id = "EnterBioLab", Title = "4/7 Enter the Bio-Lab", Hint = "Use LAB ENTRY on the left", Pos = Vector3.new(-24.5, 4, -32), BonusCash = 100 }),
+	table.freeze({ Id = "TriggerHazard", Title = "5/7 Trigger a Hazard", Hint = "Go upstairs to the control levers", Pos = WorldAnchors.Lab.Levers.ZeroG + Vector3.new(0, 2.5, 0), BonusCash = 125 }),
 	table.freeze({ Id = "MixSyringe", Title = "6/7 Mix a Syringe", Hint = "Press [L] or use Lab Serum Mixer", Pos = WorldAnchors.Alchemy.MixerStationPos + Vector3.new(0, 3.5, 0), BonusCash = 150 }),
 	table.freeze({ Id = "ReleaseBayDoor", Title = "7/7 Release the Bay Door", Hint = "Pull the Bay Door Release lever", Pos = WorldAnchors.Lab.Levers.ReleaseBayDoor + Vector3.new(0, 2.5, 0), BonusCash = 250 }),
 })
@@ -147,13 +147,14 @@ function StarterOnboardingService.Init(deps: OnboardingDeps?)
 		while task.wait(1) do
 			for _, player in Players:GetPlayers() do
 				local prog = progressByUserId[player.UserId]
-				if not prog or prog.Completed or prog.Skipped then continue end
-				local step = STEPS[prog.StepIndex]
-				if not step or step.Id ~= "EnterBioLab" then continue end
+				if not prog then continue end
 				local char = player.Character
 				local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 				if hrp and hrp:IsA("BasePart") and WorldAnchors.isInsideLab(hrp.Position) then
-					StarterOnboardingService.NotifyEvent(player, "EnterBioLab")
+					require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 9, "EnteredBioLab")
+					if not prog.Completed and not prog.Skipped and prog.StepIndex == 4 then
+						StarterOnboardingService.NotifyEvent(player, "EnterBioLab")
+					end
 				end
 			end
 		end

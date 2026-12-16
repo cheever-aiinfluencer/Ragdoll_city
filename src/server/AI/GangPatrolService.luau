@@ -63,7 +63,7 @@ local function weldGear(model: Model, anchor: BasePart, name: string, size: Vect
 	p.Name, p.Size, p.Color, p.Material, p.Transparency = name, size, color, mat or Enum.Material.SmoothPlastic, trans or 0
 	if refl then p.Reflectance = refl end
 	p.Anchored, p.CanCollide, p.Massless, p.CanQuery, p.CanTouch = false, false, true, false, false
-	p.CastShadow, p.TopSurface, p.BottomSurface = (trans or 0) < 0.7, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.CastShadow, p.TopSurface, p.BottomSurface = (trans or 0) < 0.7 and math.max(size.X, size.Y, size.Z) >= 3 and size.X * size.Y * size.Z >= 6, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p:SetAttribute("IsDecorative", true); p:SetAttribute("NpcGear", true); p:SetAttribute("GangGear", true)
 	p.CFrame, p.Parent = anchor.CFrame * relCF, model
 	local w = Instance.new("WeldConstraint"); w.Part0, w.Part1, w.Parent = anchor, p, p

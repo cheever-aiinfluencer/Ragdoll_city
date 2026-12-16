@@ -150,6 +150,7 @@ function StuntClipboard.AwardCash(player: Player, amount: number, reason: string
 	local cleanAmount = math.floor(amount * mult)
 	if not state or cleanAmount <= 0 then return end
 	state.Cash += cleanAmount
+	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 3, "FirstCashEarned")
 	if reason and reason ~= "" then sendToast(player, string.format("+$%d %s", cleanAmount, reason), "Reward") end
 	StuntClipboard.SyncPlayer(player)
 end
@@ -185,6 +186,7 @@ function StuntClipboard.RecordEvent(player: Player?, eventName: string, data: { 
 				local mult = if cashMultiplierProvider then math.max(1, cashMultiplierProvider(player)) else 1
 				local rewardCash = math.floor(tpl.RewardCash * mult)
 				state.Cash += rewardCash
+				require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 3, "FirstCashEarned")
 				state.XP += tpl.RewardXP
 				sendToast(player, string.format("+$%d Stunt Complete: %s", rewardCash, tpl.Title), "Reward")
 				fireCashBurst(player, rewardCash, "STUNT COMPLETE!")
@@ -223,6 +225,7 @@ function StuntClipboard.Init(serviceDeps: StuntDeps?)
 					local mult = if cashMultiplierProvider then math.max(1, cashMultiplierProvider(player)) else 1
 					local payout = math.floor(PAYCHECK_BASE_CASH * mult)
 					state.Cash += payout
+					require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 3, "FirstCashEarned")
 					sendToast(player, string.format("💵 City Paycheck: +$%d!", payout), "Reward")
 					fireCashBurst(player, payout, string.format("+$%d PAYCHECK!", payout))
 					needsSync = true

@@ -44,7 +44,7 @@ AlchemyPanels.BuildCodexTab = CodexPanel.BuildCodexTab
 AlchemyPanels.BuildScanTab = BodyScanPanel.BuildScanTab
 
 function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): MixerTabHandle
-	UiKit.Label(parent, "Header", "BASE SERUMS (PICK 1–3 TO BLEND)", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 0), 10, Theme.TextMuted, Enum.Font.GothamBold)
+	UiKit.Label(parent, "Header", "BASE SERUMS (PICK 2–3 TO BLEND)", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 0), 10, Theme.TextMuted, Enum.Font.GothamBold)
 
 	local gridWrap = UiKit.Frame(parent, "SerumGrid", UDim2.new(1, 0, 0, 94), UDim2.fromOffset(0, 18), Theme.BgCard, 1)
 	local grid = Instance.new("UIGridLayout")
@@ -116,7 +116,7 @@ function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): 
 	end
 
 	-- Live recipe preview & bright MIX & INJECT CTA
-	local previewLbl = UiKit.Label(parent, "Preview", "Select 1–3 serums above to mix", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 208), 11, Theme.TextSoft, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+	local previewLbl = UiKit.Label(parent, "Preview", "Select 2–3 serums above to mix", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 208), 11, Theme.TextSoft, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
 	local mixBtn = UiKit.Button(parent, "MixBtn", "MIX & INJECT", UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 234), Color3.fromRGB(0, 212, 185), 15, Color3.fromRGB(8, 16, 22))
 	UiKit.Corner(mixBtn, 9)
 	local mixStroke = UiKit.Stroke(mixBtn, Theme.NeonCyan, 1.8)
@@ -165,15 +165,16 @@ function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): 
 		end
 
 		local count = #selected
-		mixBtn.BackgroundColor3 = if count > 0 then Color3.fromRGB(0, 212, 185) else Color3.fromRGB(40, 46, 64)
-		mixBtn.TextColor3 = if count > 0 then Color3.fromRGB(8, 16, 22) else Theme.TextMuted
-		mixStroke.Color = if count > 0 then Theme.NeonCyan else Theme.StrokeMuted
+		mixBtn.Interactable = count >= 2
+		mixBtn.BackgroundColor3 = if count >= 2 then Color3.fromRGB(0, 212, 185) else Color3.fromRGB(40, 46, 64)
+		mixBtn.TextColor3 = if count >= 2 then Color3.fromRGB(8, 16, 22) else Theme.TextMuted
+		mixStroke.Color = if count >= 2 then Theme.NeonCyan else Theme.StrokeMuted
 
 		if count == 0 then
-			previewLbl.Text = "Pick 1–3 serums, choose target, press MIX & INJECT"
+			previewLbl.Text = "Pick 2–3 serums, choose target, press MIX & INJECT"
 			previewLbl.TextColor3 = Theme.TextMuted
 		elseif count == 1 then
-			previewLbl.Text = "Base Serum: " .. SERUMS[selected[1]].Name
+			previewLbl.Text = SERUMS[selected[1]].Name .. " selected • Pick one more serum"
 			previewLbl.TextColor3 = SERUMS[selected[1]].Color
 		else
 			local recipe = AlchemyCatalog.ResolveRecipe(selected)

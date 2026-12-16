@@ -68,7 +68,7 @@ local function onRenderStep()
 		elseif currentStep == 3 then
 			hintLbl.Text = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
 		elseif currentStep == 6 then
-			hintLbl.Text = if keyboard then "Open Mixer [L]" else "World → Lab → Mixer"
+			hintLbl.Text = if keyboard then "Mixer [L] • Pick 2–3 serums" else "World → Lab • Pick 2–3 serums"
 		end
 	end
 	if not activeTargetPos then return end
@@ -89,7 +89,7 @@ local function onRenderStep()
 		local x = if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X
 		local y = if compact then math.max(point.Y, 100) else point.Y
 		pin.Position = UDim2.fromOffset(x,y)
-		pin.Text = if currentStep == 1 then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") else "Objective ▼"
+		pin.Text = if currentStep == 1 then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif currentStep == 4 then "Lab Entry ▼" else "Objective ▼"
 	end
 end
 

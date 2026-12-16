@@ -122,7 +122,8 @@ function DrawerShell.Build(
 		end
 	end
 
-	updateScale()
+	table.insert(conns, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateScale))
+	task.defer(updateScale)
 
 	return {
 		Gui = gui,

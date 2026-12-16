@@ -215,7 +215,10 @@ end
 function VehicleHudClient.Init()
 	if initialized then return end
 	initialized = true; buildAudio(); buildUi()
-	if gui then require(script.Parent.CalledCar)(gui, conns) end
+	if gui then
+		require(script.Parent.CalledCar)(gui, conns)
+		require(script.Parent.FlipControl)(gui, conns)
+	end
 	pcall(function() table.insert(conns, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateCardPosition)) end)
 	table.insert(conns, GuiService.MenuOpened:Connect(function() handbrakeHeld = false end))
 	table.insert(conns, UserInputService.WindowFocusReleased:Connect(function() handbrakeHeld = false end))

@@ -189,9 +189,8 @@ function Slice6Wiring.Init(serverRoot: Instance, deps: Slice6Handles)
 		if eventName == "LabHazardHit" then
 			StarterOnboardingService.NotifyEvent(player, "TriggerHazard")
 		elseif eventName == "SerumMutated" then
+			AnalyticsTracker.LogOnboardingStep(player, 10, "FirstSerumMixed")
 			StarterOnboardingService.NotifyEvent(player, "MixSyringe")
-		elseif eventName == "BayDoorOpen" then
-			StarterOnboardingService.NotifyEvent(player, "ReleaseBayDoor")
 		end
 	end
 

@@ -172,7 +172,7 @@ end
 
 function ToybarAndShopUi.GetEquippedToy(): string? return equippedToy end
 function ToybarAndShopUi.IsShopOpen(): boolean return shopOpen end
-function ToybarAndShopUi.OpenShop() if not shopOpen then shopOpen = true; refreshUi(); ModalManager.Open(MODAL_ID) end end
+function ToybarAndShopUi.OpenShop() if not shopOpen then shopOpen = true; refreshUi(); ModalManager.Open(MODAL_ID); Remotes.get(Remotes.Names.ArsenalOpened):FireServer() end end
 function ToybarAndShopUi.CloseShop() if shopOpen then ModalManager.Close(MODAL_ID) end end
 function ToybarAndShopUi.ToggleShop() if shopOpen then ToybarAndShopUi.CloseShop() else ToybarAndShopUi.OpenShop() end end
 

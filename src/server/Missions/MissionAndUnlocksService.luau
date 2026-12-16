@@ -363,6 +363,7 @@ local function bindCharacter(player: Player, char: Model)
 	if hum and hum:IsA("Humanoid") then
 		table.insert(conns, hum.Seated:Connect(function(active: boolean, seatPart: BasePart?)
 			if active and seatPart and seatPart:IsA("VehicleSeat") then
+				require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 7, "FirstVehicleDriven")
 				MissionAndUnlocksService.NotifyEvent(player, "DriveVehicle", 1)
 			end
 		end))

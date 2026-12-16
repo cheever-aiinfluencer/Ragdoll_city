@@ -350,3 +350,7 @@ GangPatrolService.Init({
 	RagdollRig = RagdollRig,
 	LimbDamage = LimbDamage,
 })
+
+require(WorldFolder.WorldLightingBuilder).TrimShadows()
+
+require(script.Vehicles.VehicleRecovery).init()

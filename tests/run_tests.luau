@@ -304,6 +304,65 @@ test("CustomAssetIds covers all weapons, vehicles, and HUD icons with clean fall
 	CustomAssetIds.HudIcons.Apartment = origApt
 end)
 
+test("City onboarding deduplicates out-of-order events and cancels stale session timers", function()
+	local funnel, events, timers = {}, {}, {}
+	local player = { Parent = true }
+	local services = {
+		RunService = { IsStudio = function() return false end },
+		AnalyticsService = {
+			LogCustomEvent = function(_, _, name, value)
+				table.insert(events, {name, value})
+			end,
+			LogOnboardingFunnelStepEvent = function(_, _, step, name)
+				table.insert(funnel, {step, name})
+			end,
+		},
+	}
+	local tracker = loadModuleFromPath("src/server/Analytics/AnalyticsTracker.luau", {
+		game = { GetService = function(_, name) return services[name] end },
+		task = {
+			delay = function(seconds, callback)
+				timers[seconds] = callback
+				return callback
+			end,
+			cancel = function() end,
+		},
+	})
+	tracker.OnPlayerAdded(player)
+	tracker.OnPlayerAdded(player)
+	local steps = {"Joined", "FirstNpcInteraction", "FirstCashEarned", "FirstRegisterRobbed",
+		"ArsenalOpened", "FirstWeaponUnlocked", "FirstVehicleDriven", "FirstStuntOrRamp", "EnteredBioLab", "FirstSerumMixed"}
+	for i = 10, 3, -1 do
+		tracker.LogOnboardingStep(player, i, steps[i])
+		tracker.LogOnboardingStep(player, i, steps[i])
+	end
+	tracker.LogOnboardingStep(player, 2, "Wrong")
+	assertEq(#funnel, 1)
+	assertEq(#events, 9)
+	tracker.LogOnboardingStep(player, 2, steps[2])
+	assertEq(#funnel, 10)
+	for i, step in steps do
+		assertEq(funnel[i][1], i)
+		assertEq(funnel[i][2], step)
+	end
+	for _, seconds in {30, 90, 180, 300, 600, 1800} do
+		timers[seconds]()
+		timers[seconds]()
+		assertEq(events[#events][2], seconds)
+	end
+	assertEq(#events, 16)
+	assertEq(events[15][1], "Onboarding_10min")
+	assertEq(events[16][1], "Onboarding_30min")
+	tracker.OnPlayerRemoving(player)
+	tracker.OnPlayerAdded(player)
+	local stale = timers[600]
+	tracker.OnPlayerRemoving(player)
+	local n = #events
+	stale()
+	assertEq(#events, n)
+	assertEq(#funnel, 11)
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0

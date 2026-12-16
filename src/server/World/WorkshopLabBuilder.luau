@@ -135,7 +135,7 @@ local function buildLeversAndBayDoor(root: Folder)
 
 	-- Industrial Containment Bay Door + Pedestal Button
 	local bay, bsz = WorldAnchors.Lab.BayDoorCenter, WorldAnchors.Lab.BayDoorSize
-	local door = PartUtil.MakePart({ Name = "ReleaseBayDoor", Size = Vector3.new(bsz.X, bsz.Y, 1.8), CFrame = CFrame.new(bay), Color = Color3.fromRGB(138, 42, 40), Material = Enum.Material.DiamondPlate, Parent = root })
+	local door = PartUtil.MakePart({ Name = "ReleaseBayDoor", Size = Vector3.new(bsz.X, bsz.Y, 1.8), CFrame = CFrame.new(bay), Color = Color3.fromHex("A63032"), Material = Enum.Material.DiamondPlate, Parent = root })
 	PartUtil.AddSign(door, "CONTAINMENT BAY DOOR", Enum.NormalId.Back, Color3.fromRGB(112, 32, 32), Color3.fromRGB(224, 198, 96), 0.28, 12)
 	local bayLamp = PartUtil.MakePart({ Name = "BayStatusLamp", Size = Vector3.new(4, 0.9, 0.8), CFrame = CFrame.new(bay.X, bay.Y + bsz.Y * 0.5 + 1.2, bay.Z + 1.3), Color = Color3.fromRGB(218, 52, 46), Material = Enum.Material.Neon, Parent = root })
 

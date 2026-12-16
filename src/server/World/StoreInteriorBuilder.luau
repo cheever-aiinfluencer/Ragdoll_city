@@ -48,7 +48,7 @@ local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, titl
 end
 
 local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, facing: number, title: string)
-	local dark, glassC, handleC = Color3.fromRGB(34, 38, 44), Color3.fromRGB(168, 212, 232), Color3.fromRGB(204, 198, 182)
+	local dark, glassC, handleC = Color3.fromHex("FFC45C"), Color3.fromRGB(168, 212, 232), Color3.fromRGB(204, 198, 182)
 	local frameZ, leafZ, midY = frontZ - facing * 0.50, frontZ - facing * 1.16, FLOOR_TOP + DOOR_H * 0.5
 	mk(m, "DoorFrameL", Vector3.new(0.18, DOOR_H, 1.32), CFrame.new(doorX - DOOR_W * 0.5 + 0.09, midY, frameZ), dark, Enum.Material.Metal)
 	mk(m, "DoorFrameR", Vector3.new(0.18, DOOR_H, 1.32), CFrame.new(doorX + DOOR_W * 0.5 - 0.09, midY, frameZ), dark, Enum.Material.Metal)
@@ -106,8 +106,8 @@ local function addRegisterOrVault(m: Model, pos: Vector3, storeName: string, pay
 			end
 		end
 	else
-		target = mk(m, "CashRegister", Vector3.new(1.8, 1.0, 1.4), CFrame.new(pos), Color3.fromRGB(48, 54, 64), Enum.Material.Metal)
-		mk(m, "RegScreen", Vector3.new(1.3, 0.5, 0.2), CFrame.new(pos + Vector3.new(0, 0.75, -0.35 * dir)), Color3.fromRGB(72, 228, 134), Enum.Material.Neon, true)
+		target = mk(m, "CashRegister", Vector3.new(1.8, 1.0, 1.4), CFrame.new(pos), if storeName == "Burger Blitz" then Color3.fromHex("29333B") else Color3.fromRGB(48, 54, 64), Enum.Material.Metal)
+		mk(m, "RegScreen", Vector3.new(1.3, 0.5, 0.2), CFrame.new(pos + Vector3.new(0, 0.75, -0.35 * dir)), if storeName == "Burger Blitz" then Color3.fromHex("62F5BF") else Color3.fromRGB(72, 228, 134), Enum.Material.Neon, true)
 		mk(m, "RegDrawer", Vector3.new(1.45, 0.22, 0.16), CFrame.new(pos + Vector3.new(0, -0.22, 0.72 * dir)), Color3.fromRGB(224, 184, 64), Enum.Material.Metal, true)
 	end
 	target:SetAttribute("RobbableRegister", true); target:SetAttribute("StoreName", storeName)
@@ -133,7 +133,7 @@ local function furnishBurgerBlitz(m: Model, s: EnterableSpec, innerD: number, fr
 	buildTiledFloor(m, s.x, s.z, s.w - 2, innerD, 6, 8, Color3.fromRGB(228, 222, 210), Color3.fromRGB(48, 50, 56), Enum.Material.SmoothPlastic)
 	for _, dz in { -7.5, 6.5 } do
 		for _, dx in { -6, 6 } do
-			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 224, 174), 28, 1.55)
+			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 233, 206), 19, 0.68)
 		end
 	end
 	-- Spacious front dining room with 4 booths flanking the center aisle (clear of front doors & counter)
@@ -151,7 +151,7 @@ local function furnishBurgerBlitz(m: Model, s: EnterableSpec, innerD: number, fr
 	-- Mid-room red diner counter (walkthrough passages on both ends into the full rear kitchen)
 	local counterZ = -43.7
 	mk(m, "DinerCounter", Vector3.new(13.6, 3.0, 2.2), CFrame.new(s.x, FLOOR_TOP + 1.5, counterZ), Color3.fromRGB(172, 42, 38))
-	mk(m, "CounterTop", Vector3.new(14.0, 0.28, 2.6), CFrame.new(s.x, FLOOR_TOP + 3.14, counterZ), Color3.fromRGB(236, 232, 224), Enum.Material.Marble)
+	mk(m, "CounterTop", Vector3.new(14.0, 0.28, 2.6), CFrame.new(s.x, FLOOR_TOP + 3.14, counterZ), Color3.fromRGB(184, 177, 164), Enum.Material.Marble)
 	local menu = mk(m, "MenuBoard", Vector3.new(13.2, 2.8, 0.28), CFrame.new(s.x, 8.8, counterZ - 0.6), Color3.fromRGB(28, 24, 24), Enum.Material.Metal, true)
 	PartUtil.AddSign(menu, "BLITZ BURGER $5  |  FRIES $3  |  SHAKE $4", Enum.NormalId.Back, Color3.fromRGB(32, 22, 22), Color3.fromRGB(255, 216, 112), 0.12, 8)
 	-- Cash Register kept at (-50, 4.43, -43.5) for seamless StarterOnboardingService compatibility

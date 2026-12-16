@@ -27,6 +27,8 @@ Remotes.Names = table.freeze({
 	RequestBuyToy = "RequestBuyToy",
 	RequestUseToy = "RequestUseToy",
 	RequestSpawnVehicle = "RequestSpawnVehicle",
+	RequestVehicleFlip = "RequestVehicleFlip",
+	ArsenalOpened = "ArsenalOpened",
 	RequestClaimCrate = "RequestClaimCrate",
 
 	-- Slice 3: Client -> Server

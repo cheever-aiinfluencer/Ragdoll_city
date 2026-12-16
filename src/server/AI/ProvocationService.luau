@@ -714,6 +714,7 @@ local function heckleNearby(origin: Vector3, exclude: Model)
 end
 
 local function reactToProvocation(player: Player, npc: Model, char: Model, source: string)
+	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 2, "FirstNpcInteraction")
 	local arch = tostring(npc:GetAttribute("Archetype") or "Coward")
 	local nRoot = getRoot(npc)
 	local pos = if nRoot then nRoot.Position else Vector3.zero

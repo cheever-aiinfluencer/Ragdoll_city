@@ -120,6 +120,7 @@ function LabHazardController.ToggleBayDoor(player: Player?)
 	if not d.WorkshopLabBuilder.ToggleBayDoor() then
 		return
 	end
+	require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(player, "ReleaseBayDoor")
 	local labDummies = Effects.GetLabDummies()
 	if d.NpcBrain and d.NpcBrain.AlertNearby then
 		d.NpcBrain.AlertNearby(WorldAnchors.Lab.TestChamberCenter, 42, "BayDoorOpen")

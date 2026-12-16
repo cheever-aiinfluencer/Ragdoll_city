@@ -49,7 +49,7 @@ local function weld(
 	p.Transparency = trans or 0
 	if refl then p.Reflectance = refl end
 	p.Anchored, p.CanCollide, p.Massless, p.CanQuery, p.CanTouch = false, false, true, false, false
-	p.CastShadow = (trans or 0) < 0.8
+	p.CastShadow = (trans or 0) < 0.8 and math.max(size.X, size.Y, size.Z) >= 3 and size.X * size.Y * size.Z >= 6
 	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	p:SetAttribute("IsDecorative", true)
 	p:SetAttribute("NpcGear", true)

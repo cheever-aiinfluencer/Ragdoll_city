@@ -129,6 +129,7 @@ local function onRequestBuyToy(player: Player, toyId: unknown)
 	local trial = trialsByPlayer[player]
 	if trial and trial.ToyId == toyId then trialsByPlayer[player] = nil end
 	equippedByPlayer[player] = toyId; equipVisual(player, toyId)
+	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 6, "FirstWeaponUnlocked")
 	local advanced = require(script.Parent.StarterOnboardingService).NotifyEvent(player, "UnlockWeapon", entry.Cost)
 	if not advanced then sendToast(player, "Unlocked & Equipped " .. entry.Name .. "!", "Reward") end
 	notifyChanged(player)
@@ -147,6 +148,7 @@ function ProgressionAndCrates.AwardCash(player: Player, amount: number, worldPos
 	local clean = math.floor(amount)
 	if not player.Parent or clean <= 0 then return end
 	setSyncedCash(player, getSyncedCash(player) + clean)
+	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 3, "FirstCashEarned")
 	if worldPos then Remotes.get(Remotes.Names.CashBurstEvent):FireAllClients(worldPos, clean, label) end
 	notifyChanged(player)
 end
@@ -190,11 +192,19 @@ function ProgressionAndCrates.OnPlayerAdded(player: Player)
 		if deps.StuntClipboard and deps.StuntClipboard.SyncPlayer then deps.StuntClipboard.SyncPlayer(player) end
 	end
 	if charConns[player] then for _, c in charConns[player] do c:Disconnect() end end
+	local function restoreSelection(character: Model)
+		local hum = character:WaitForChild("Humanoid", 8)
+		if not hum or not hum:IsA("Humanoid") then return end
+		local limb = if hum.RigType == Enum.HumanoidRigType.R15 then "RightHand" else "Right Arm"
+		if not character:WaitForChild(limb, 8) or player.Character ~= character or not charConns[player] or hum.Health <= 0 then return end
+		equipVisual(player, equippedByPlayer[player])
+		notifyChanged(player)
+	end
 	charConns[player] = {
-		player.CharacterAdded:Connect(function() task.defer(function() equipVisual(player, equippedByPlayer[player]) end) end),
+		player.CharacterAdded:Connect(restoreSelection),
 		player.CharacterRemoving:Connect(function() WeaponModelFactory.ClearModel(player) end),
 	}
-	if player.Character then equipVisual(player, equippedByPlayer[player]) end
+	if player.Character then task.defer(restoreSelection, player.Character) end
 	notifyChanged(player)
 end
 

@@ -162,6 +162,7 @@ local function handleRobbery(player: Player, regPart: BasePart, prompt: Proximit
 	end)
 
 	awardRobberyCash(player, payout, pos, storeName)
+	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 4, "FirstRegisterRobbed")
 	Remotes.get(Remotes.Names.RobberyEvent):FireAllClients(player.Name, storeName, payout, pos)
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, string.format("%s robbed! +$%d Cash!", storeName, payout), "Reward")
 	triggerAlarm(regPart)

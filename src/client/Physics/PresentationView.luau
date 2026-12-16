@@ -6,14 +6,13 @@ local Input = game:GetService("UserInputService")
 local Modal = require(script.Parent.Parent.UI.ModalManager)
 
 local View = {}
-function View.blocked(): boolean
+function View.blocked(allowSeat: boolean?): boolean
 	local player = Players.LocalPlayer
 	local character = player and player.Character
 	local hum = character and character:FindFirstChildOfClass("Humanoid")
 	return not hum
 		or hum.Health <= 0
-		or hum.Sit
-		or hum.SeatPart ~= nil
+		or (not allowSeat and (hum.Sit or hum.SeatPart ~= nil))
 		or hum.PlatformStand
 		or Input:GetFocusedTextBox() ~= nil
 		or GuiService.MenuIsOpen

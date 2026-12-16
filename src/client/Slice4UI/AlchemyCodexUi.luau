@@ -170,9 +170,9 @@ function AlchemyCodexUi.Init(deps: { [string]: any }?)
 			refreshAllPanels()
 		end,
 		OnMix = function()
-			if #selectedSerums == 0 then
+			if #selectedSerums < 2 then
 				if mixerHandle then
-					mixerHandle.FlashStatus("PICK 1–3 SERUMS!")
+					mixerHandle.FlashStatus("PICK 2–3 SERUMS!")
 				end
 				return
 			end

@@ -41,10 +41,11 @@ function StuntRampsAndTrees.ResolveVehicle(hit: BasePart): (Model?, BasePart?, P
 	return nil, nil, nil
 end
 
-function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amount: number, label: string)
+function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amount: number, label: string, isTree: boolean?)
 	if not driver or driver.Parent ~= Players then return end
 	ProfileService.AddCash(driver, amount)
 	Remotes.get(Remotes.Names.CashBurstEvent):FireClient(driver, pos, amount, label)
+	if not isTree then require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp") end
 	if onStuntJumpCb then
 		onStuntJumpCb(driver, label)
 	end
@@ -165,7 +166,7 @@ local function buildDestructibleTree(parent: Folder, idx: number, pos: Vector3)
 		trunk:ApplyImpulse((away * math.clamp(speed * 0.95, 26, 62) + Vector3.new(0, math.clamp(speed * 0.4, 12, 26), 0)) * mass)
 		trunk.AssemblyAngularVelocity = Vector3.new(0, 1, 0):Cross(away) * math.clamp(speed * 0.18, 4.5, 11)
 		emitLeafBurst(trunk.Position + Vector3.new(0, 5.5, 0))
-		StuntRampsAndTrees.AwardDriverCash(driver, trunk.Position + Vector3.new(0, 4, 0), 15, "+$15 TIMBER!")
+		StuntRampsAndTrees.AwardDriverCash(driver, trunk.Position + Vector3.new(0, 4, 0), 15, "+$15 TIMBER!", true)
 		task.delay(TREE_REGROW_SEC, function()
 			if rec.Version == snapVer and rec.Model.Parent then restoreTree(rec, true) end
 		end)
