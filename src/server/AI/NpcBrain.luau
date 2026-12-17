@@ -11,6 +11,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local WorldAnchors = require(Shared:WaitForChild("WorldAnchors"))
 local NpcAppearanceBuilder = require((script.Parent :: Instance):WaitForChild("NpcAppearanceBuilder") :: ModuleScript)
 local NpcAnimator = require((script.Parent :: Instance):WaitForChild("NpcAnimator") :: ModuleScript)
+local CityLife = require(script.Parent.CityLife)
 local NpcGunfire = require((script.Parent :: Instance):WaitForChild("NpcGunfire") :: ModuleScript)
 
 export type NpcBrainDeps = {
@@ -499,6 +500,7 @@ local function isGangFriendlyFire(): boolean
 end
 
 local function tickAll(now: number)
+	CityLife.update(now)
 	local hostility = getHostility()
 	local friendlyFire = isGangFriendlyFire()
 	for model, rec in brains do
@@ -514,6 +516,7 @@ local function tickAll(now: number)
 		local dazedUntil = model:GetAttribute("SerumDazedUntil")
 		syncTransient(rec, typeof(dazedUntil) == "number" and dazedUntil > now, "SerumDazed")
 		NpcAppearanceBuilder.SetFaceMood(model, rec.State)
+		if (rec.State=="Idle" or rec.State=="Stroll") and CityLife.step(model,root,hum,now,faceLookAt) then continue end
 		if hostility == "Peaceful" and (rec.State == "Fighting" or rec.State == "Chasing") then
 			rec.Target = nil; setState(rec, "Stroll")
 		elseif (hostility == "Aggressive" or hostility == "Riot") and rec.State ~= "Fighting" and rec.State ~= "Chasing" and rec.State ~= "Panicking" and now >= rec.NextActionTime then
@@ -632,6 +635,8 @@ function NpcBrain.TriggerAggro(npc: Model, target: Instance)
 end
 
 function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: string, instigator: Instance?, victim: Model?)
+	if threatType=="Fight" or threatType=="Assault" or threatType=="Brawl" then CityLife.react("Brawl",origin,nil)
+	elseif threatType=="Explosion" then CityLife.react("Explosion",origin,nil) end
 	local isCrime = threatType == "Fight" or threatType == "Assault" or threatType == "RagdollHit"
 		or threatType == "Fire" or threatType == "Explosion" or threatType == "GunShot"
 	local resolvedInstigator: Instance? = if instigator and instigator:IsA("Player") then instigator.Character else instigator
@@ -657,6 +662,8 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 	local candidates: { WitnessEntry } = {}
 	for model, rec in brains do
 		if model == actor or not model.Parent then continue end
+		local role=model:GetAttribute("CityRole")
+		if role=="Burger" or role=="Donuts" or role=="Pawn" or role=="Medic" then continue end
 		local root = getRoot(model)
 		if not root then continue end
 		local dist = (root.Position - origin).Magnitude
@@ -753,6 +760,7 @@ function NpcBrain.GetNpcState(model: Model): string return if brains[model] then
 function NpcBrain.SetBayDoorOpen(isOpen: boolean) bayDoorOpen = isOpen end
 function NpcBrain.Init(deps: NpcBrainDeps?)
 	depsRef = deps or {}
+	CityLife.init(depsRef,NpcBrain.TriggerAggro)
 	if heartbeatConn then return end
 	heartbeatConn = RunService.Heartbeat:Connect(function(dt: number)
 		accumulator += dt

@@ -50,6 +50,7 @@ function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amoun
 		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(driver,"LaunchRamp")
 	end
 	if onStuntJumpCb then
+		task.spawn(require(script.Parent.Parent.AI.CityLife).react,"Jump",pos,driver)
 		onStuntJumpCb(driver, label)
 	end
 end

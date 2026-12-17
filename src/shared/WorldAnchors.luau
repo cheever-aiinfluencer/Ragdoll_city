@@ -211,4 +211,13 @@ function WorldAnchors.isInsideLab(pos: Vector3): boolean
 		and pos.Y <= c.Y + WorldAnchors.Lab.Size.Y
 end
 
+WorldAnchors.CityLife = table.freeze({
+	Burger = CFrame.new(-48,4,-47)*CFrame.Angles(0,math.pi,0),
+	Donuts = CFrame.new(54,4,-48)*CFrame.Angles(0,math.pi,0),
+	Pawn = CFrame.new(42,4,50),
+	Bank = CFrame.new(-87,4,-40)*CFrame.Angles(0,math.pi,0),
+	Medic = CFrame.new(59,4,407),
+	Promenade = CFrame.new(16,4,363),
+	AirPark = CFrame.new(-62,4,381)*CFrame.Angles(0,math.pi,0),
+})
 return table.freeze(WorldAnchors)

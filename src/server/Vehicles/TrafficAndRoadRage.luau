@@ -24,10 +24,11 @@ type SavedPartPhys = { Collide: boolean, Massless: boolean }
 type TrafficRec = {
 	Model: Model, Chassis: Part, Seat: VehicleSeat?, LV: LinearVelocity?, AV: AngularVelocity?,
 	Driver: Model?, DriverHum: Humanoid?, SavedPhys: { [BasePart]: SavedPartPhys }, PromptConn: RBXScriptConnection?,
-	LaneDir: number, TargetZ: number, BlockedSec: number, LastHitCount: number, LastVel: Vector3,
+	Waypoint: number?, Warned: boolean?, LaneDir: number, TargetZ: number, BlockedSec: number, LastHitCount: number, LastVel: Vector3,
 	SpawnedAt: number, GraceUntil: number, DriveActive: boolean, DesiredLV: Vector2, DesiredAV: Vector3,
 }
 
+local Coastal = require(script.Parent.CoastalTraffic)
 local MAX_DETACHED_DRIVERS = 4
 local VALID_VEHICLES: { [string]: boolean } = {
 	MuscleCar = true,
@@ -43,6 +44,8 @@ local TRAFFIC_LANE_MAX_X = math.max(WorldAnchors.Vehicles.LaneMaxX, 290)
 
 type ParkedCarSpec = { Id: Types.VehicleId, CF: CFrame, Label: string }
 local PARKED_CITY_CARS: { ParkedCarSpec } = {
+	{ Id = "CitySedan", CF = CFrame.new(62, 3, 323) * CFrame.Angles(0, -math.pi/2, 0), Label = "HarborClinic" },
+	{ Id = "Lowrider", CF = CFrame.new(-62, 3, 323) * CFrame.Angles(0, -math.pi/2, 0), Label = "AirPark" },
 	{ Id = "MuscleCar", CF = CFrame.new(64, 3.0, 12.5) * CFrame.Angles(0, math.rad(-90), 0), Label = "MainStreetEast" },
 	{ Id = "CitySedan", CF = CFrame.new(-180, 3.0, -238) * CFrame.Angles(0, math.rad(90), 0), Label = "Uptown247Mart" },
 	{ Id = "SuperCar", CF = CFrame.new(-206, 3.0, 330) * CFrame.Angles(0, math.rad(180), 0), Label = "SkylineSafehouse" },
@@ -244,6 +247,7 @@ end
 
 local function stopTrafficRec(vehicle: Model, rec: TrafficRec?)
 	trafficMap[vehicle] = nil
+	Coastal.brake(vehicle,false)
 	if rec then
 		rec.DriveActive = false
 		if rec.PromptConn then rec.PromptConn:Disconnect(); rec.PromptConn = nil end
@@ -366,14 +370,20 @@ end
 local function spawnTrafficCar()
 	local factory = getFactory()
 	if #factory.GetActiveVehicles() >= GameConfig.Limits.MaxActiveVehicles then return end
-	local n = 0; for _ in trafficMap do n += 1 end
+	local coastal = true
+	local n = 0
+	for _,entry in trafficMap do
+		n += 1
+		if entry.Waypoint then coastal=false end
+	end
 	if n >= GameConfig.Vehicles.TrafficTargetCount then return end
 	laneToggle = (laneToggle + 1) % 2
 	local dir = if laneToggle == 0 then 1 else -1
 	local laneZ = if dir == 1 then WorldAnchors.Vehicles.EastboundZ else WorldAnchors.Vehicles.WestboundZ
 	local pos = Vector3.new(if dir == 1 then TRAFFIC_LANE_MIN_X + 6 else TRAFFIC_LANE_MAX_X - 6, WorldAnchors.Y.RoadTop + 2.4, laneZ)
+	if coastal then pos = Vector3.new(-6, WorldAnchors.Y.RoadTop+2.4, 96) end
 	if not spotClear(pos, 22, nil) then return end
-	local model: Model = factory.SpawnVehicle("CitySedan", CFrame.new(pos) * CFrame.Angles(0, if dir == 1 then math.rad(-90) else math.rad(90), 0), true)
+	local model: Model = factory.SpawnVehicle("CitySedan", if coastal then CFrame.lookAlong(pos, Vector3.zAxis) else CFrame.new(pos) * CFrame.Angles(0, if dir == 1 then math.rad(-90) else math.rad(90), 0), true)
 	local chassis = model.PrimaryPart
 	if not chassis or not chassis:IsA("Part") then return end
 	hookImpact(model)
@@ -392,6 +402,11 @@ local function spawnTrafficCar()
 		SpawnedAt = now, GraceUntil = now + 0.65,
 		DriveActive = true, DesiredLV = Vector2.new(dir * GameConfig.Vehicles.TrafficSpeed, 0), DesiredAV = Vector3.zero,
 	}
+	if coastal then
+		rec.Waypoint=1
+		rec.DesiredLV=Vector2.new(0,GameConfig.Vehicles.TrafficSpeed)
+		model:SetAttribute("CoastalLoop",true)
+	end
 	trafficMap[model] = rec
 
 	if seat then
@@ -489,7 +504,7 @@ local function stepTraffic(dt: number)
 		end
 
 		local pos = rec.Chassis.Position
-		if (rec.LaneDir == 1 and pos.X >= TRAFFIC_LANE_MAX_X) or (rec.LaneDir == -1 and pos.X <= TRAFFIC_LANE_MIN_X) then
+		if not rec.Waypoint and ((rec.LaneDir == 1 and pos.X >= TRAFFIC_LANE_MAX_X) or (rec.LaneDir == -1 and pos.X <= TRAFFIC_LANE_MIN_X)) then
 			local wrapPos = Vector3.new(if rec.LaneDir == 1 then TRAFFIC_LANE_MIN_X + 4 else TRAFFIC_LANE_MAX_X - 4, WorldAnchors.Y.RoadTop + 2.4, rec.TargetZ)
 			if spotClear(wrapPos, 20, model) then
 				rec.Chassis.CFrame = CFrame.new(wrapPos) * CFrame.Angles(0, if rec.LaneDir == 1 then math.rad(-90) else math.rad(90), 0)
@@ -502,24 +517,32 @@ local function stepTraffic(dt: number)
 		local excl: { Instance } = { model }
 		if rec.Driver then table.insert(excl, rec.Driver) end
 		rp.FilterDescendantsInstances = excl
-		local hitRes = workspace:Raycast(pos + Vector3.new(0, 0.5, 0), Vector3.new(rec.LaneDir * 15, 0, 0), rp)
-		local blocked = (hitRes ~= nil and hitRes.Position.Y > WorldAnchors.Y.RoadTop + 0.5) or (vel.X * rec.LaneDir < 4.5)
+		local direction = Vector3.new(rec.LaneDir,0,0)
+		if rec.Waypoint then rec.Waypoint,direction=Coastal.advance(rec.Waypoint,pos) end
+		rp.RespectCanCollide=true
+		local hitRes = workspace:Raycast(pos + Vector3.new(0, 0.5, 0), direction*15, rp)
+		local blocked = hitRes ~= nil and hitRes.Position.Y > WorldAnchors.Y.RoadTop + 0.5
+		Coastal.brake(model,blocked)
 		if blocked then
 			rec.BlockedSec += dt
+			if not rec.Warned and rec.BlockedSec>=GameConfig.Vehicles.RoadRageBlockSec-0.8 then
+				rec.Warned=true
+				Coastal.warnDriver(model,rec.Driver)
+			end
 			if rec.BlockedSec >= GameConfig.Vehicles.RoadRageBlockSec then
 				TrafficAndRoadRage.TriggerRoadRage(model, nearestPlayer(pos, 36))
 				continue
 			end
 		else
-			rec.BlockedSec = math.max(0, rec.BlockedSec - dt * 1.5)
+			rec.BlockedSec,rec.Warned = 0,false
 		end
 
 		local spd = if blocked then 0 else GameConfig.Vehicles.TrafficSpeed
-		rec.DesiredLV = Vector2.new(rec.LaneDir * spd, math.clamp((rec.TargetZ - pos.Z) * 2.2, -8, 8))
+		rec.DesiredLV = if rec.Waypoint then Vector2.new(direction.X,direction.Z)*spd else Vector2.new(rec.LaneDir * spd, math.clamp((rec.TargetZ - pos.Z) * 2.2, -8, 8))
 		local l = rec.Chassis.CFrame.LookVector
 		local f = Vector3.new(l.X, 0, l.Z)
 		local cur = if f.Magnitude > 0.01 then f.Unit else Vector3.new(rec.LaneDir, 0, 0)
-		rec.DesiredAV = Vector3.new(0, math.clamp(cur.Z * rec.LaneDir * 3.5, -2.5, 2.5), 0)
+		rec.DesiredAV = Vector3.new(0, math.clamp(cur:Cross(direction).Y * 3.5, -2.5, 2.5), 0)
 		rec.DriveActive = true
 	end
 	if trafficRunning then spawnAcc += dt; if spawnAcc >= 1.5 then spawnAcc = 0; spawnTrafficCar() end end

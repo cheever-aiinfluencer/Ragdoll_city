@@ -111,6 +111,7 @@ function Mix.Init(modals)
 		return
 	end
 	initialized = true
+	require(script.Parent.StreetSignals)(groups.Vehicle)
 	local function level(s: Sound)
 		ease(s, 0.08, { Volume = alarms[s] * (if modals.IsAnyOpen() then 10 ^ (-8 / 20) else 1) })
 	end

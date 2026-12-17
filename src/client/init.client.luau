@@ -185,6 +185,7 @@ end
 graphics:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refreshRays)
 game:GetService("Lighting").ChildAdded:Connect(refreshRays)
 refreshRays()
+require(script.Audio.CoastalDay)()
 
 task.spawn(require(script.UI.StreetFriends))
 require(script.UI.CityEntry)()

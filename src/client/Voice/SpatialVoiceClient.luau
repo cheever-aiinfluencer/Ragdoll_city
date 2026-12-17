@@ -171,16 +171,17 @@ local function pickVoiceId(role: string, dummyId: string): string
 	return pool[idx]
 end
 
-local function showSpeechBubble(head: BasePart, role: string, text: string, dur: number)
+local cluster = require(script.Parent.SpeechCluster)
+local function showSpeechBubble(head: BasePart, role: string, text: string, dur: number, priority:number)
 	local old = head:FindFirstChild(BUBBLE_NAME); if old then old:Destroy() end
-	local bb: BillboardGui = mk("BillboardGui", { Name = BUBBLE_NAME, Adornee = head, Size = u2(140, 28), StudsOffsetWorldSpace = v3(0, 2.35, 0), MaxDistance = BUBBLE_DIST, AlwaysOnTop = false, LightInfluence = 0 }, head)
+	local bb: BillboardGui = mk("BillboardGui", { Name = BUBBLE_NAME, Adornee = head, Size = u2(188, 44), StudsOffsetWorldSpace = v3(0, 2.35, 0), MaxDistance = BUBBLE_DIST, AlwaysOnTop = false, LightInfluence = 0 }, head)
 	local pill: Frame = mk("Frame", { AnchorPoint = v2(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.62), AutomaticSize = Enum.AutomaticSize.XY, Size = u2(0, 24), ClipsDescendants = true, BackgroundColor3 = rgb(16, 20, 28), BackgroundTransparency = 0.35, BorderSizePixel = 0 }, bb)
-	mk("UISizeConstraint", { MinSize = v2(34, 22), MaxSize = v2(140, 28) }, pill)
+	mk("UISizeConstraint", { MinSize = v2(34, 22), MaxSize = v2(188, 44) }, pill)
 	mk("UICorner", { CornerRadius = UDim.new(0, 14) }, pill)
 	local stroke: UIStroke = mk("UIStroke", { Color = ACCENT[role] or rgb(220, 226, 236), Thickness = 1.35, Transparency = 0.5 }, pill)
 	mk("UIPadding", { PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8), PaddingTop = UDim.new(0, 3), PaddingBottom = UDim.new(0, 3) }, pill)
 	local body: TextLabel = mk("TextLabel", { AutomaticSize = Enum.AutomaticSize.XY, Size = u2(0, 0), BackgroundTransparency = 1, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = rgb(246, 248, 252), TextStrokeColor3 = rgb(8, 10, 14), TextStrokeTransparency = 0.7, TextXAlignment = Enum.TextXAlignment.Center, Text = text }, pill)
-	mk("UISizeConstraint", { MaxSize = v2(124, 22) }, body)
+	mk("UISizeConstraint", { MaxSize = v2(172, 38) }, body)
 	TweenService:Create(pill, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0.5, 0.5) }):Play()
 	task.delay(math.max(0.2, dur - 0.25), function()
 		if not bb.Parent then return end
@@ -189,6 +190,7 @@ local function showSpeechBubble(head: BasePart, role: string, text: string, dur:
 		TweenService:Create(stroke, ti, { Transparency = 1 }):Play()
 		TweenService:Create(body, ti, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 	end)
+	cluster(bb,head,priority)
 	Debris:AddItem(bb, dur + 0.05)
 end
 
@@ -362,10 +364,16 @@ local function onVoiceEvent(p: Types.VoiceLinePayload)
 	local role = resolveVoiceRole(model, arch)
 	local vid = pickVoiceId(role, p.DummyId)
 	local baseScale = p.PitchScale or (if depsRef.GetPitchScale then depsRef.GetPitchScale() else 1)
-	local finalPitch = math.clamp(baseScale * (TTS_PITCH[role] or 1), 0.5, 2.0)
+	local finalPitch = math.clamp(baseScale * (TTS_PITCH[role] or 1), 0.91, 1.08)
+	local job = model and model:GetAttribute("CityRole")
+	local staff = role=="Cop" or role=="Medic" or job=="Burger" or job=="Donuts" or job=="Pawn"
+	local priority = if p.Opening then 100 elseif cat=="Provoke" or cat=="FightStart" or cat=="Pain" then 8
+		elseif staff then 6 else PRIO[cat] or 1
+	local camera=workspace.CurrentCamera
+	if camera and (camera.CFrame.Position-head.Position).Magnitude>GameConfig.Voice.VoiceRollOffMax then return end
 
 	if p.Opening and game:GetService("RunService"):IsStudio() then print("[CityOpening] caption",p.Text,p.UseTTS) end
-	showSpeechBubble(head, role, p.Text, if p.Opening then 1.2 else math.clamp(1.65 + #p.Text * 0.025, 1.8, 2.4))
+	showSpeechBubble(head, role, p.Text, if p.Opening then 1.2 else math.clamp(1.65 + #p.Text * 0.025, 1.8, 2.4),priority)
 	local req: QueuedSpeech = {
 		DummyId = p.DummyId,
 		Head = head,
@@ -376,7 +384,7 @@ local function onVoiceEvent(p: Types.VoiceLinePayload)
 		UseTTS = p.UseTTS == true,
 		PitchScale = finalPitch,
 		Duration = math.clamp(2.2 + #p.Text * 0.04, 2.5, 4.4),
-		Priority = if p.Opening then 100 else PRIO[cat] or 1,
+		Priority = priority,
 		EnqueuedAt = os.clock(),
 	}
 	if activeVoices >= MAX_CONCURRENT or drainScheduled then

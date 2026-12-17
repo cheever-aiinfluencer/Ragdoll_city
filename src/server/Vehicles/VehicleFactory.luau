@@ -245,6 +245,8 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	end
 	local seat = Instance.new("VehicleSeat")
 	seat.Name, seat.Size, seat.Transparency, seat.CanCollide, seat.Massless = "DriverSeat", Vector3.new(2.2, 0.4, 2.2), 1, false, true
+	if visuals.SirenL then visuals.SirenL.CastShadow=false end
+	if visuals.SirenR then visuals.SirenR.CastShadow=false end
 	seat.HeadsUpDisplay, seat.Torque, seat.MaxSpeed = false, 0, (GameConfig.Vehicles.MaxSpeedByType :: { [string]: number })[id] or 64
 	local seatY = if id == "SwatVan" then 0.2 elseif id == "ArmoredSUV" then -0.15 else -0.65
 	seat.CFrame, seat.Parent = chassis.CFrame * CFrame.new(0, seatY, spec.CabOff.Z - 0.35), model
@@ -267,7 +269,7 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	model.PrimaryPart = chassis
 	model:SetAttribute("IsVehicle", true); model:SetAttribute("VehicleId", id); model:SetAttribute("VehicleType", id)
 	model:SetAttribute("IsTraffic", isTraffic == true); model:SetAttribute("Grabbable", true); model:SetAttribute("Drifting", false)
-	model:SetAttribute("OwnerUserId", 0); model:SetAttribute("HitCount", 0); model:SetAttribute("SirenActive", spec.Siren)
+	model:SetAttribute("OwnerUserId", 0); model:SetAttribute("HitCount", 0); model:SetAttribute("SirenActive", false)
 	model:SetAttribute("DriveMaxSpeed", (GameConfig.Vehicles.MaxSpeedByType :: { [string]: number })[id] or 64)
 	model:SetAttribute("DriveAccel", spec.Accel); model:SetAttribute("DriveTurn", spec.Turn)
 	model.Parent = getFolder()

@@ -12,6 +12,7 @@ local function available(m: Instance): boolean
 		and hum.Health > 0
 		and not hum.Sit
 		and not m:GetAttribute("CityGreeter")
+		and not m:GetAttribute("CityRole")
 		and not m:GetAttribute("IsRagdolled")
 		and not m:GetAttribute("GrabbedByUserId")
 		and m:GetAttribute("Archetype") == "Coward"

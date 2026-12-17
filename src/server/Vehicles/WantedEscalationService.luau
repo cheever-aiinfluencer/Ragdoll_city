@@ -35,8 +35,17 @@ local function computeStars(heat: number): number
 	return s
 end
 
+local Bounties = require(script.Parent.Bounties)
+local function publishHeat(plr:Player, st:WantedState)
+	plr:SetAttribute("WantedHeat", math.floor(st.Heat))
+	plr:SetAttribute("WantedStars", st.Stars)
+	plr:SetAttribute("WantedNext", GameConfig.Wanted.StarThresholds[st.Stars + 2] or MAX_HEAT)
+	Bounties.update(plr, st.Stars)
+end
+
 local function syncWanted(plr: Player, st: WantedState)
 	if not plr.Parent then return end
+	publishHeat(plr, st)
 	Remotes.get(Remotes.Names.WantedSyncEvent):FireClient(plr, st.Stars, math.floor(st.Heat + 0.5), threatLabel(st.Stars))
 	if deps.OnWantedChanged then deps.OnWantedChanged(plr, st.Stars, st.Heat) end
 end
@@ -51,7 +60,7 @@ local function destroyHeli(st: WantedState) if st.Heli then if st.Heli.Model.Par
 local function cleanupUnits(st: WantedState, full: boolean)
 	destroyHeli(st); if not full then return end
 	for i = #st.Vehicles, 1, -1 do
-		local v = st.Vehicles[i]; local seat = v:FindFirstChild("DriverSeat")
+		local v = st.Vehicles[i]; v:SetAttribute("SirenActive",false); local seat = v:FindFirstChild("DriverSeat")
 		if v.Parent and not (seat and seat:IsA("VehicleSeat") and seat.Occupant ~= nil) then getFactory().DestroyVehicle(v) end
 		table.remove(st.Vehicles, i)
 	end
@@ -271,6 +280,7 @@ local function stepHeartbeat(dt: number)
 				end
 			end
 		end
+		publishHeat(plr, st)
 	end
 	broadcastMinimap()
 end
@@ -290,17 +300,31 @@ local function hookPlayerDeath(plr: Player)
 	local function bindChar(char: Model)
 		local hum = char:WaitForChild("Humanoid", 5)
 		if hum and hum:IsA("Humanoid") then
-			hum.Died:Connect(function()
+			hum.Died:Once(function()
+				-- Let the confirmed duel KO resolve its bounty before clearing the heat.
+				task.defer(function()
 				local st = states[plr]
 				if st and st.Stars > 0 then
 					WantedEscalationService.ClearWanted(plr)
 					Remotes.get(Remotes.Names.ToastEvent):FireClient(plr, "WASTED! Wanted level cleared.", "Alert")
 				end
+				end)
 			end)
 		end
 	end
 	if plr.Character then task.spawn(bindChar, plr.Character) end
 	plr.CharacterAdded:Connect(bindChar)
+end
+
+function WantedEscalationService.LowerTwoStars(player: Player)
+	local st = states[player]
+	if not st then return end
+	local tier = math.max(0, st.Stars-2)
+	st.Heat = if tier==0 then 0 else GameConfig.Wanted.StarThresholds[tier+1]
+	st.Stars = tier
+	cleanupUnits(st,true)
+	if tier>0 then escalateTo(player,st,tier) end
+	syncWanted(player,st)
 end
 
 function WantedEscalationService.ClearWanted(player: Player) local st = states[player]; if not st then return end; st.Heat, st.Stars = 0, 0; cleanupUnits(st, true); syncWanted(player, st) end

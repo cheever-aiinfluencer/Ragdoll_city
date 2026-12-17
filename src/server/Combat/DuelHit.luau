@@ -24,6 +24,7 @@ return function(player: Player, char: Model, hrp: BasePart, aim: Vector3, range:
 	player:SetAttribute("DuelUntil",untilTime)
 	victim:SetAttribute("DuelUntil",untilTime)
 	body:TakeDamage(if shove then 8 else Melee.PunchDamage)
+	if body.Health <= 0 then require(script.Parent.Parent.Vehicles.Bounties).claim(player,victim,"Duel") end
 	if shove and not root.Anchored then
 		root:ApplyImpulse((aim + Vector3.yAxis * 0.2) * root.AssemblyMass * Melee.ShoveImpulse)
 	end

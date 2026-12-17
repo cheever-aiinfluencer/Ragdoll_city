@@ -93,6 +93,7 @@ local function toggleRagdoll(model: Model, active: boolean, duration: number?)
 end
 
 -- 4. Build world first (City Block + Workshop Lab)
+workspace:SetAttribute("CityDayStart",workspace:GetServerTimeNow())
 CityBlockBuilder.Init()
 CityBlockBuilder.Build()
 WorkshopLabBuilder.Init()

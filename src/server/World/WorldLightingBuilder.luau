@@ -6,7 +6,7 @@ local Lighting = game:GetService("Lighting")
 local WorldLightingBuilder = {}
 
 function WorldLightingBuilder.ConfigureCityLighting()
-	Lighting.ClockTime = 14.1
+	Lighting.ClockTime = 14.5
 	Lighting.GeographicLatitude = 34
 	Lighting.Brightness = 2.08
 	Lighting.GlobalShadows = true

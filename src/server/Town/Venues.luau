@@ -46,6 +46,7 @@ local function clinic(parent: Instance)
 			return
 		end
 		hum.Health = hum.MaxHealth
+		task.spawn(require(script.Parent.Parent.AI.CityLife).react,"Aid",desk.Position,player)
 		toast:FireClient(player, "Harbor Clinic • Full health", "Info")
 	end)
 end

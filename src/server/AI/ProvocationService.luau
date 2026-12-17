@@ -664,6 +664,7 @@ function ProvocationService.EmitBark(npc: Model, category: string, overrideText:
 	local now = os.clock()
 	local elapsed = now - (barkCooldowns[npc] or 0)
 	local minCd = if category == "Fire" and lastBarkCategory[npc] ~= "Fire" then 0.35 else GameConfig.Voice.BarkCooldownPerDummySec
+	if overrideText and (category=="Robbery" or category=="Medic" or category=="Cop") then minCd=0.25 end
 	if elapsed < minCd then return end
 	barkCooldowns[npc] = now
 	lastBarkCategory[npc] = category
@@ -671,7 +672,7 @@ function ProvocationService.EmitBark(npc: Model, category: string, overrideText:
 	local archetype = (npc:GetAttribute("Archetype") or "Coward") :: Types.NpcArchetype
 	local voiceRole = getVoiceRole(npc, archetype)
 	local text: string
-	if overrideText and (not recentLines[overrideText] or now - recentLines[overrideText] >= RECENT_LINE_WINDOW_SEC) then
+	if overrideText and (npc:GetAttribute("CityRole") or not recentLines[overrideText] or now - recentLines[overrideText] >= RECENT_LINE_WINDOW_SEC) then
 		text = overrideText
 		recentLines[text] = now
 	else

@@ -1,6 +1,7 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Post-9bfcaac Master Plan — Phase A local, B next
+## Post-9bfcaac Master Plan — Phase B local, C in progress
+- **B** Rebalanced street cast, venue roles, contextual voice and gestures, traffic, police signals and afternoon lighting. Studio 23/24 dummies in both districts, Burger clerk and Harbor medic present, $120 register and 28 heat. Four Harbor viewport checks. Voice quality and sustained multiplayer load unverified.
 - **Phase A · Dec 17** Fresh joins enter Passive immediately. Returning players retain the chooser. WORLD available from step 1 with mode changes, a five-second duel lock and Harbor Heights travel. Refreshed Garage, Build, Lab, Codex, Shop and Daily. Preview-only zero IDs, 21-toy copy, third-attempt cash chip. No schema, reward amount or remote name changes.
 - **Studio 75418939513887** Verified fresh Passive, mode sequence including Studio Solo, Harbor plaza arrival, $100 daily claim then Day 2 $175 countdown from 24h 0m to 23h 57m, and Need $65 twice before Get Cash. Four size presets, Xbox viewport with staged focus and 10s video. Studio returned to Edit. Build, Selene clean, Lune 13/13 including mocked combat lock and reserved routing.
 - **Gaps** Simulated Button B blocked by Studio. Physical controllers, live teleports, multiplayer duels and Wanted chip suppression unverified. Earlier Use2022Materials error remained in historical logs, runtime override removed. Phase E owner-gated.
