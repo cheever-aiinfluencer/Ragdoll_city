@@ -152,8 +152,12 @@ function ToyPhysicsUtil.RadialDummyBlast(deps: ToyDeps, pos: Vector3, radius: nu
 	local hits = 0
 	ToyPhysicsUtil.ForEachDummyNear(pos, radius, function(d, root, delta)
 		hits += 1
-		local blast = ((if delta.Magnitude > 0.1 then delta.Unit else Vector3.yAxis) + Vector3.new(0, 0.6, 0)).Unit * speed
+		local outUnit = if delta.Magnitude > 0.1 then delta.Unit else Vector3.yAxis
+		local blast = (outUnit + Vector3.new(0, 0.6, 0)).Unit * speed
 		ToyPhysicsUtil.EnterRagdoll(deps, d, dur, blast, root)
+		d:SetAttribute("_PendingHitKind", "Explosion")
+		d:SetAttribute("_PendingHitPos", root.Position - outUnit * 0.45)
+		d:SetAttribute("_PendingHitNormal", -outUnit)
 		ToyPhysicsUtil.ApplyDamage(deps, d, "Torso", dmg, blast, player)
 	end)
 	return hits

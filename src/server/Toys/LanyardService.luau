@@ -17,6 +17,7 @@ type ActiveLanyard = {
 
 local MAX_DRAG_DIST, MAX_ATTACH_MASS, ATTACH_COOLDOWN, UPDATE_MIN_INTERVAL = 65, 380, 0.14, 0.03
 local TIE_LIFETIME_SEC, MAX_ACTIVE_TIES, THROW_SPEED = 18, 24, 98
+local SLAM_LIMBS = { "Head", "UpperTorso", "Torso", "LeftLowerArm", "RightLowerArm", "LeftLowerLeg", "RightLowerLeg", "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 
 local LanyardService = {}
 local initialized = false
@@ -72,10 +73,45 @@ local function triggerVoiceBark(dummy: Model, kind: string)
 	if type(fn) == "function" then pcall(fn, dummy, kind) end
 end
 local function broadcastState(payload: { [string]: any }) if stateRemote then stateRemote:FireAllClients(payload) end end
+
+local function attachSlamConns(player: Player, dummy: Model, minSpeed: number, maxHits: number?): { RBXScriptConnection }
+	local conns: { RBXScriptConnection } = {}
+	local lastSlamAt, hits = 0, 0
+	local function onLimbTouch(limbPart: BasePart, other: BasePart)
+		if not dummy.Parent or not other.CanCollide or other:IsDescendantOf(dummy) then return end
+		if player.Character and other:IsDescendantOf(player.Character) then return end
+		if maxHits and hits >= maxHits then return end
+		local now = os.clock()
+		if (now - lastSlamAt) < 0.22 then return end
+		local vel = limbPart.AssemblyLinearVelocity
+		local spd = vel.Magnitude
+		if spd < minSpeed then return end
+		lastSlamAt = now
+		hits += 1
+		local dmg = math.clamp((spd - 16) * 0.92, 16, 74)
+		dummy:SetAttribute("_PendingHitKind", "Impact")
+		dummy:SetAttribute("_PendingHitPos", limbPart.Position)
+		dummy:SetAttribute("_PendingHitNormal", if spd > 0.01 then -vel.Unit else Vector3.yAxis)
+		ToyPhysicsUtil.ApplyDamage(deps, dummy, limbPart, dmg, vel, player)
+	end
+	for _, limbName in SLAM_LIMBS do
+		local p = dummy:FindFirstChild(limbName)
+		if p and p:IsA("BasePart") then
+			table.insert(conns, p.Touched:Connect(function(other: BasePart)
+				onLimbTouch(p, other)
+			end))
+		end
+	end
+	return conns
+end
+
 local function releasePlayer(player: Player, silent: boolean?)
 	local state = activeByPlayer[player]
 	if not state then return end
 	activeByPlayer[player] = nil
+	if state.IsDummy and state.TargetModel and state.TargetModel.Parent then
+		state.TargetModel:SetAttribute("IsTethered", false)
+	end
 	for _, conn in state.Conns do conn:Disconnect() end
 	for _, inst in { state.AlignPos, state.Rope, state.HandAtt, state.TargetAtt } :: { Instance } do if inst.Parent then inst:Destroy() end end
 	if not silent then broadcastState({ Action = "Released", UserId = player.UserId }) end
@@ -91,7 +127,11 @@ local function handleAttach(player: Player, targetPart: unknown, worldPos: unkno
 	if not dragPart then broadcastState({ Action = "Rejected", UserId = player.UserId }); return end
 
 	releasePlayer(player, true)
-	if isDummy and targetModel then ToyPhysicsUtil.EnterRagdoll(deps, targetModel, 8.0); triggerVoiceBark(targetModel, "Grab") end
+	if isDummy and targetModel then
+		targetModel:SetAttribute("IsTethered", true)
+		ToyPhysicsUtil.EnterRagdoll(deps, targetModel, 8.0)
+		triggerVoiceBark(targetModel, "Grab")
+	end
 	pcall(function() dragPart:SetNetworkOwner(nil) end)
 
 	local localOffset = Vector3.zero
@@ -112,6 +152,11 @@ local function handleAttach(player: Player, targetPart: unknown, worldPos: unkno
 		hum.Died:Connect(function() releasePlayer(player) end),
 		player.CharacterRemoving:Connect(function() releasePlayer(player) end),
 	}
+	if isDummy and targetModel then
+		for _, sc in attachSlamConns(player, targetModel, 32, nil) do
+			table.insert(conns, sc)
+		end
+	end
 	activeByPlayer[player] = {
 		Player = player, TargetPart = dragPart, TargetModel = targetModel, IsDummy = isDummy, HandPart = handPart,
 		HandAtt = handAtt, TargetAtt = targetAtt, AlignPos = align, Rope = rope, LastRagdollRefresh = now, Conns = conns,
@@ -149,9 +194,16 @@ local function handleThrow(player: Player, dir: unknown)
 	local launchDir, clampedMass, startPos = (aimDir + Vector3.new(0, 0.32, 0)).Unit, math.clamp(targetPart.AssemblyMass, 2, 45), targetPart.Position
 	if isDummy and targetModel then
 		ToyPhysicsUtil.EnterRagdoll(deps, targetModel, 7.0)
-		ToyPhysicsUtil.ApplyDamage(deps, targetModel, targetPart, 16, launchDir * THROW_SPEED, player)
+		targetModel:SetAttribute("_PendingHitKind", "Impact")
+		targetModel:SetAttribute("_PendingHitPos", startPos)
+		targetModel:SetAttribute("_PendingHitNormal", -launchDir)
+		ToyPhysicsUtil.ApplyDamage(deps, targetModel, targetPart, 10, launchDir * THROW_SPEED, player)
 		ToyPhysicsUtil.AlertNearby(deps, startPos, 38, "Assault", player.Character)
 		triggerVoiceBark(targetModel, "Throw")
+		local throwConns = attachSlamConns(player, targetModel, 28, 2)
+		task.delay(2.4, function()
+			for _, tc in throwConns do tc:Disconnect() end
+		end)
 	end
 	targetPart:ApplyImpulse(launchDir * THROW_SPEED * clampedMass)
 	targetPart:ApplyAngularImpulse(Vector3.new(10, 14, -8) * clampedMass * 0.25)

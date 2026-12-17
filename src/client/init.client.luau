@@ -98,6 +98,7 @@ InputBinder.Init({
 		ToggleSlowMo = function()
 			SlowMoAndVfx.ToggleSlowMo()
 		end,
+		ToggleXRay = SlowMoAndVfx.ToggleXRay,
 	},
 	PlayerMeleeAnim = PlayerMeleeAnim,
 	HudController = HudController,
@@ -157,6 +158,10 @@ if Slice6UIFolder then
 		end,
 		IsDoctorModeActive = function(): boolean
 			return BodyScanUi ~= nil and BodyScanUi.IsDoctorMode()
+		end,
+		IsXRayEnabled = SlowMoAndVfx.IsXRayEnabled,
+		OnXRayToggled = function(enabled: boolean)
+			SlowMoAndVfx.SetXRayEnabled(enabled)
 		end,
 	})
 

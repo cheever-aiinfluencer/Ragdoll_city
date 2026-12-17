@@ -112,6 +112,15 @@ function LimbDamage.ApplyLimbDamage(
 	local state = states[model]
 	if not state then return end
 
+	local pendingKind = model:GetAttribute("_PendingHitKind")
+	local pendingPos = model:GetAttribute("_PendingHitPos")
+	local pendingNormal = model:GetAttribute("_PendingHitNormal")
+	if pendingKind ~= nil then model:SetAttribute("_PendingHitKind", nil) end
+	if pendingPos ~= nil then model:SetAttribute("_PendingHitPos", nil) end
+	if pendingNormal ~= nil then model:SetAttribute("_PendingHitNormal", nil) end
+	local hitKind: ("Impact" | "Gun" | "Explosion") = if pendingKind == "Gun" or pendingKind == "Explosion" then pendingKind else "Impact"
+	model:SetAttribute("LastHitKind", hitKind)
+
 	local welcome = attacker ~= nil and attacker:GetAttribute("CityIntroStep")==1 and model:GetAttribute("Zone")=="Street"
 		and not state.isKnockedOut and amount>0 and not attacker:GetAttribute("StreetPaid")
 	if welcome and attacker then
@@ -157,16 +166,24 @@ function LimbDamage.ApplyLimbDamage(
 	if vfxRemote and (dmg >= 4 or justFractured or impMag >= GameConfig.Ragdoll.ImpactForceToRagdoll) then
 		model:SetAttribute("LastHitAt", os.clock())
 		local anchor = hitPart or model.PrimaryPart or model:FindFirstChild("HumanoidRootPart")
-		local pos = if anchor and anchor:IsA("BasePart") then anchor.Position else model:GetPivot().Position
+		local pos = if typeof(pendingPos) == "Vector3"
+			then pendingPos
+			elseif anchor and anchor:IsA("BasePart") then anchor.Position
+			else model:GetPivot().Position
+		local normal = if typeof(pendingNormal) == "Vector3" and pendingNormal.Magnitude > 0.01
+			then pendingNormal.Unit
+			elseif impulse and impMag > 0.01 then -impulse.Unit
+			else Vector3.yAxis
 		local payload: Types.VfxImpactPayload = {
 			Position = pos,
-			Normal = if impulse and impMag > 0.01 then -impulse.Unit else Vector3.yAxis,
+			Normal = normal,
 			Intensity = math.clamp(math.max(dmg / 60, impMag / 90), 0.2, 1),
 			BoneBroken = justFractured,
 			AttackerUserId = if attacker then attacker.UserId else nil,
 			WelcomeUserId = if welcome and attacker then attacker.UserId else nil,
 			Limb = limbId,
 			TargetModel = model,
+			HitKind = hitKind,
 		}
 		vfxRemote:FireAllClients(payload)
 	end
@@ -193,6 +210,7 @@ function LimbDamage.HealDummy(model: Model)
 		model:SetAttribute("LimbFractured_" .. limb, false)
 	end
 	state.isKnockedOut, state.fracturedCount = false, 0
+	model:SetAttribute("LastHitKind", nil)
 	state.humanoid.Health = state.humanoid.MaxHealth
 	state.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 	syncMobility(state)

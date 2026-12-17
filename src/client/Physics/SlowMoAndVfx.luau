@@ -103,7 +103,7 @@ end
 local function spawnImpactBurst(payload: Types.VfxImpactPayload)
 	local pos, intensity = payload.Position, math.clamp(payload.Intensity or 0.5, 0.2, 1)
 	local anchor = makePart(if cleanMode then "CleanImpactVfx" else "MildBloodVfx", Vector3.new(0.2, 0.2, 0.2), CFrame.new(pos), 1)
-	if violenceStyle ~= "Off" then flashLimbDamage(payload, intensity) end
+	if violenceStyle ~= "Off" and not XRayImpactCam.IsEnabled() then flashLimbDamage(payload, intensity) end
 	if payload.BoneBroken then
 		Audio.fracture(anchor)
 	else
@@ -201,7 +201,16 @@ end
 function SlowMoAndVfx.GetViolenceStyle(): Types.ViolenceStyle return violenceStyle end
 function SlowMoAndVfx.IsCleanMode(): boolean return cleanMode end
 function SlowMoAndVfx.GetPitchScale(): number return pitchScale end
-function SlowMoAndVfx.SetXRayEnabled(enabled: boolean) XRayImpactCam.SetEnabled(enabled) end
+function SlowMoAndVfx.SetXRayEnabled(enabled: boolean)
+	if enabled then XRayImpactCam.SetSuppressed(false) end
+	XRayImpactCam.SetEnabled(enabled)
+end
+function SlowMoAndVfx.ToggleXRay(): boolean
+	local nextVal = not XRayImpactCam.IsEnabled()
+	if nextVal then XRayImpactCam.SetSuppressed(false) end
+	XRayImpactCam.SetEnabled(nextVal)
+	return nextVal
+end
 function SlowMoAndVfx.IsXRayEnabled(): boolean return XRayImpactCam.IsEnabled() end
 function SlowMoAndVfx.SetDirectorBoost(enabled: boolean) XRayImpactCam.SetDirectorBoost(enabled) end
 return SlowMoAndVfx

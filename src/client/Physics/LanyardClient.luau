@@ -13,7 +13,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local AutoAimController = require(script.Parent.AutoAimController)
 
 local MAX_RANGE, HOLD_DISTANCE, UPDATE_INTERVAL = 65, 14, 0.06
-local HINT_TEXT = "HOLD [R] DRAGGING · [LMB/F] THROW · [E] TIE · RELEASE [R] DROP"
+local HINT_TEXT = "[LMB / F] THROW  ·  [E] TIE  ·  RELEASE [R] DROP"
 
 local LanyardClient = {}
 local initialized, holding, updateAccum = false, false, 0
@@ -75,16 +75,16 @@ local function buildHintGui()
 	gui.ZIndexBehavior, gui.Parent = Enum.ZIndexBehavior.Sibling, player:WaitForChild("PlayerGui")
 
 	local pill = Instance.new("Frame")
-	pill.Name, pill.AnchorPoint, pill.Position = "HintPill", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -158)
-	pill.Size, pill.AutomaticSize = UDim2.fromOffset(0, 30), Enum.AutomaticSize.X
-	pill.BackgroundColor3, pill.BackgroundTransparency, pill.BorderSizePixel, pill.Parent = Color3.fromRGB(12, 17, 26), 0.16, 0, gui
+	pill.Name, pill.AnchorPoint, pill.Position = "HintPill", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 10)
+	pill.Size, pill.AutomaticSize = UDim2.fromOffset(0, 24), Enum.AutomaticSize.X
+	pill.BackgroundColor3, pill.BackgroundTransparency, pill.BorderSizePixel, pill.Parent = Color3.fromRGB(12, 17, 26), 0.28, 0, gui
 	local corner = Instance.new("UICorner"); corner.CornerRadius, corner.Parent = UDim.new(1, 0), pill
 	local stroke = Instance.new("UIStroke"); stroke.Color, stroke.Thickness, stroke.Transparency, stroke.Parent = Color3.fromRGB(108, 236, 255), 1.4, 0.22, pill
 	local pad = Instance.new("UIPadding"); pad.PaddingLeft, pad.PaddingRight, pad.Parent = UDim.new(0, 14), UDim.new(0, 14), pill
 
 	local label = Instance.new("TextLabel")
 	label.Name, label.BackgroundTransparency, label.AutomaticSize = "Text", 1, Enum.AutomaticSize.X
-	label.Size, label.Font, label.TextSize = UDim2.fromScale(0, 1), Enum.Font.GothamBold, 12
+	label.Size, label.Font, label.TextSize = UDim2.fromScale(0, 1), Enum.Font.GothamBold, 11
 	label.Text, label.TextColor3 = HINT_TEXT, Color3.fromRGB(238, 248, 255)
 	label.TextStrokeColor3, label.TextStrokeTransparency, label.Parent = Color3.fromRGB(8, 12, 20), 0.45, pill
 	hintGui = gui

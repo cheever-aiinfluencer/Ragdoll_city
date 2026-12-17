@@ -85,6 +85,9 @@ function WeaponCombatHelper.UseMelee(deps: Util.ToyDeps, fireFx: FxFn, fxFolder:
 			local upper = d:FindFirstChild("UpperTorso")
 			local strikePart: BasePart = if upper and upper:IsA("BasePart") then upper else root
 			local hitPos = strikePart.Position - swingDir * (math.min(strikePart.Size.X, strikePart.Size.Z) * 0.35)
+			d:SetAttribute("_PendingHitKind", "Impact")
+			d:SetAttribute("_PendingHitPos", hitPos)
+			d:SetAttribute("_PendingHitNormal", -swingDir)
 			Util.ApplyDamage(deps, d, strikePart, dmg, swingDir * 0.5, player)
 			local hum = d:FindFirstChildOfClass("Humanoid")
 			local isKo = (hum ~= nil and hum.Health <= 0) or d:GetAttribute("IsKnockedOut") == true
@@ -188,8 +191,14 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 					if not inst.Anchored then
 						inst:ApplyImpulseAtPosition(flatDir * (ballisticSpeed * 0.45) * math.clamp(inst.AssemblyMass, 0.8, 10), hitPos)
 					end
+					dummy:SetAttribute("_PendingHitKind", "Gun")
+					dummy:SetAttribute("_PendingHitPos", hitPos)
+					dummy:SetAttribute("_PendingHitNormal", -rayDir)
 					Util.ApplyDamage(deps, dummy, inst, math.min(dmg, 24), flatDir * 0.5, player)
 				else
+					dummy:SetAttribute("_PendingHitKind", "Gun")
+					dummy:SetAttribute("_PendingHitPos", hitPos)
+					dummy:SetAttribute("_PendingHitNormal", -rayDir)
 					Util.ApplyDamage(deps, dummy, inst, dmg, flatDir * 0.5, player)
 					local isDeadOrKo = (hum ~= nil and hum.Health <= 0) or dummy:GetAttribute("IsKnockedOut") == true
 					local ballisticVec: Vector3

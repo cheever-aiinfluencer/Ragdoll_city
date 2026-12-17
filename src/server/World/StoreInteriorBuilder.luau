@@ -69,15 +69,15 @@ local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, fac
 end
 
 local function addWindowWallSection(m: Model, s: EnterableSpec, cx: number, width: number, baseY: number, wallZ: number)
-	local sillBot, winBot, winTop, ceilY, jambW = 2.70, 3.02, 8.20, baseY + GROUND_H, 1.5
+	local sillBot, winBot, winTop, ceilY, jambW = 2.70, 3.06, 8.25, baseY + GROUND_H, 1.5
 	local glassW = math.max(2.0, width - jambW * 2)
-	mk(m, "FrontWainscot", Vector3.new(width, sillBot - baseY, 1.0), CFrame.new(cx, (baseY + sillBot) * 0.5, wallZ), s.baseC, Enum.Material.Concrete)
-	mk(m, "ShopSill", Vector3.new(width, winBot - sillBot, 1.32), CFrame.new(cx, (sillBot + winBot) * 0.5, wallZ), Color3.fromRGB(128, 126, 122), Enum.Material.Concrete)
+	mk(m, "FrontWainscot", Vector3.new(width, sillBot - baseY, 1.0), CFrame.new(cx, (baseY + sillBot) * 0.5, wallZ), s.baseC, Enum.Material.SmoothPlastic)
+	mk(m, "ShopSill", Vector3.new(width, winBot - sillBot, 1.36), CFrame.new(cx, (sillBot + winBot) * 0.5, wallZ), Color3.fromHex("FFF6E3"), Enum.Material.SmoothPlastic)
 	mk(m, "FrontUpperWall", Vector3.new(width, ceilY - winTop, 1.0), CFrame.new(cx, (winTop + ceilY) * 0.5, wallZ), s.wallC, s.material)
 	for _, side in { -1, 1 } do
 		mk(m, "WinJamb", Vector3.new(jambW, winTop - winBot, 1.0), CFrame.new(cx + side * (width * 0.5 - jambW * 0.5), (winBot + winTop) * 0.5, wallZ), s.wallC, s.material)
 	end
-	PartUtil.MakePart({ Name = "ShopGlass", Size = Vector3.new(glassW, winTop - winBot, 0.14), CFrame = CFrame.new(cx, (winBot + winTop) * 0.5, wallZ), Color = Color3.fromRGB(165, 206, 224), Material = Enum.Material.Glass, Transparency = 0.58, Reflectance = 0.24, Parent = m })
+	PartUtil.MakePart({ Name = "ShopGlass", Size = Vector3.new(glassW, winTop - winBot, 0.14), CFrame = CFrame.new(cx, (winBot + winTop) * 0.5, wallZ), Color = Color3.fromHex("8FDDFF"), Material = Enum.Material.Glass, Transparency = 0.46, Reflectance = 0.25, Parent = m })
 end
 
 local function addCeilingLight(m: Model, pos: Vector3, color: Color3, range: number, brightness: number)

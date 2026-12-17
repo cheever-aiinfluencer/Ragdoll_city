@@ -19,6 +19,7 @@ export type SandboxSettingsDeps = {
 	BindKeys: boolean?, OnAutoAimChanged: ((boolean) -> ())?, IsAutoAimEnabled: (() -> boolean)?,
 	OnViolenceStyleChanged: ((Types.ViolenceStyle, string) -> ())?,
 	OnDoctorModeToggled: ((boolean) -> ())?, IsDoctorModeActive: (() -> boolean)?,
+	OnXRayToggled: ((boolean) -> ())?, IsXRayEnabled: (() -> boolean)?,
 }
 
 local MODAL_ID, ACTION_TOGGLE, C = "Sandbox", "RagdollToggleSandboxDrawer", UiTheme.Colors
@@ -213,6 +214,13 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 	end)
 	addToggleRow(sPage, "Auto-Aim", 1, function() return autoAimOn end, function()
 		autoAimOn = not autoAimOn; if depsRef.OnAutoAimChanged then depsRef.OnAutoAimChanged(autoAimOn) end; refreshAll()
+	end)
+	addToggleRow(sPage, "X-Ray Ragdoll [X]", 2, function()
+		return if depsRef.IsXRayEnabled then depsRef.IsXRayEnabled() else state.ViolenceStyle == "CyanXRay"
+	end, function()
+		local cur = if depsRef.IsXRayEnabled then depsRef.IsXRayEnabled() else false
+		if depsRef.OnXRayToggled then depsRef.OnXRayToggled(not cur) end
+		refreshAll()
 	end)
 	addPillRow(sPage, "VIOLENCE / BLOOD STYLE", 2, VIOLENCE_OPTS, function() return state.ViolenceStyle end, function(v) fireRule("ViolenceStyle", v) end)
 	addPillRow(sPage, "RAGDOLL COUNT", 3, COUNT_OPTS, function() return state.RagdollCount end, function(v) fireRule("RagdollCount", v) end)

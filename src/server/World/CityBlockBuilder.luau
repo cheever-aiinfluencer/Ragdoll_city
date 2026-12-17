@@ -102,22 +102,26 @@ local function buildRoadAndSidewalks(root: Folder)
 		PartUtil.MakePart({ Name = s.name, Size = Vector3.new(st.LengthX, 0.2, s.w), CFrame = CFrame.new(st.Center.X, roadY - 0.1, s.z), Color = s.c, Material = s.m, Parent = root })
 	end
 
-	-- Raised concrete sidewalks (top = 0.6); North trimmed to X[-130, 130] for Twin North Connector slip-lanes, South splits around South Avenue X[-14, 14]
-	local swCol = Color3.fromRGB(147, 155, 171)
+	-- Raised concrete sidewalks (top = 0.6) + crisp light-concrete 3D curbstones grounding the GTA storefronts
+	local swCol = Color3.fromRGB(162, 170, 184)
+	local curbCol = Color3.fromRGB(204, 210, 222)
 	PartUtil.MakePart({ Name = "NorthSidewalk", Size = Vector3.new(260, 0.6, st.SidewalkWidthZ), CFrame = CFrame.new(0, swY - 0.3, st.NorthSidewalkZ), Color = swCol, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "NorthLabApron", Size = Vector3.new(260, 0.6, 2), CFrame = CFrame.new(0, swY - 0.3, -30), Color = Color3.fromRGB(128, 128, 124), Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "NorthCurbLip", Size = Vector3.new(260, 0.66, 0.85), CFrame = CFrame.new(0, swY - 0.27, -17.0), Color = curbCol, Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "NorthLabApron", Size = Vector3.new(260, 0.6, 2), CFrame = CFrame.new(0, swY - 0.3, -30), Color = Color3.fromRGB(138, 144, 156), Material = Enum.Material.Concrete, Parent = root })
 	for _, cx in { -135, 135 } do
-		PartUtil.MakePart({ Name = "NorthConnectorCurbBase", Size = Vector3.new(10, 0.4, 0.9), CFrame = CFrame.new(cx, roadY + 0.2, -17.35), Color = Color3.fromRGB(118, 118, 114), Material = Enum.Material.Concrete, Parent = root })
+		PartUtil.MakePart({ Name = "NorthConnectorCurbBase", Size = Vector3.new(10, 0.4, 0.9), CFrame = CFrame.new(cx, roadY + 0.2, -17.35), Color = curbCol, Material = Enum.Material.Concrete, Parent = root })
 	end
 
 	local wingLen = st.LengthX * 0.5 - aveHalf
 	local wingCenterX = aveHalf + wingLen * 0.5
 	PartUtil.MakePart({ Name = "SouthSidewalkWest", Size = Vector3.new(wingLen, 0.6, st.SidewalkWidthZ), CFrame = CFrame.new(-wingCenterX, swY - 0.3, st.SouthSidewalkZ), Color = swCol, Material = Enum.Material.Concrete, Parent = root })
 	PartUtil.MakePart({ Name = "SouthSidewalkEast", Size = Vector3.new(wingLen, 0.6, st.SidewalkWidthZ), CFrame = CFrame.new(wingCenterX, swY - 0.3, st.SouthSidewalkZ), Color = swCol, Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "SouthCurbLipWest", Size = Vector3.new(wingLen, 0.66, 0.85), CFrame = CFrame.new(-wingCenterX, swY - 0.27, 17.0), Color = curbCol, Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "SouthCurbLipEast", Size = Vector3.new(wingLen, 0.66, 0.85), CFrame = CFrame.new(wingCenterX, swY - 0.27, 17.0), Color = curbCol, Material = Enum.Material.Concrete, Parent = root })
 
 	-- Double yellow centerlines (clear of crosswalks and the T-intersection X[-22, 22])
 	local stripeY = roadY + 0.1
-	local yellowC, whiteC = Color3.fromRGB(194, 158, 56), Color3.fromRGB(192, 190, 182)
+	local yellowC, whiteC = Color3.fromRGB(246, 198, 56), Color3.fromRGB(238, 242, 250)
 	local spans = { { -138, -104 }, { -88, -32 }, { 32, 88 }, { 104, 138 } }
 	for i, sp in spans do
 		local len, cx = sp[2] - sp[1], (sp[1] + sp[2]) * 0.5

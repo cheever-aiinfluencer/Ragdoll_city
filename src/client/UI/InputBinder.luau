@@ -19,7 +19,7 @@ export type LanyardClientLike = { StartHold: (() -> ())?, ReleaseHold: (() -> ()
 export type ToyClientLike = { FireActiveWeapon: (() -> boolean)?, CycleWeapon: ((number) -> ())? }
 export type InputBinderDeps = {
 	GrabClient: { ToggleGrab: (() -> ())?, StartGrab: (() -> ())?, EndGrab: (() -> ())?, ReleaseGrab: (() -> ())?, TryGrab: (() -> ())?, IsGrabbing: (() -> boolean)? }?,
-	SlowMoAndVfx: { ToggleSlowMo: (() -> ())? }?,
+	SlowMoAndVfx: { ToggleSlowMo: (() -> ())?, ToggleXRay: (() -> boolean)? }?,
 	PlayerMeleeAnim: { PlayPunch: (() -> ())?, PlayShove: (() -> ())? }?,
 	LanyardClient: LanyardClientLike?, ToyClient: ToyClientLike?, HudController: any?,
 }
@@ -141,6 +141,14 @@ function InputBinder.TriggerSlowMo()
 	if deps.SlowMoAndVfx and deps.SlowMoAndVfx.ToggleSlowMo then deps.SlowMoAndVfx.ToggleSlowMo()
 	else Remotes.get(Remotes.Names.ToggleSlowMo):FireServer() end
 end
+function InputBinder.TriggerXRayToggle()
+	if deps.SlowMoAndVfx and deps.SlowMoAndVfx.ToggleXRay then
+		local on = deps.SlowMoAndVfx.ToggleXRay()
+		if deps.HudController and type(deps.HudController.ShowToast) == "function" then
+			deps.HudController.ShowToast(if on then "X-RAY RAGDOLL: ON [X]" else "X-RAY RAGDOLL: OFF [X]")
+		end
+	end
+end
 
 local function refreshTouchVisibility()
 	if not touchGui then return end
@@ -215,6 +223,7 @@ local function onInputBegan(input: InputObject, gp: boolean)
 		if hum and hum.SeatPart then return end
 		triggerLanyardTieOr(InputBinder.TriggerTaunt)
 	elseif input.KeyCode == Enum.KeyCode.T then InputBinder.TriggerSlowMo()
+	elseif input.KeyCode == Enum.KeyCode.X then InputBinder.TriggerXRayToggle()
 	elseif input.KeyCode == Enum.KeyCode.G then InputBinder.TriggerGrabToggle()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
 		local g = deps.GrabClient

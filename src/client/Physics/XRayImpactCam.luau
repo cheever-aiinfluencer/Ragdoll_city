@@ -1,177 +1,232 @@
 --!strict
--- Toggleable X-Ray Impact Cam: glowing welded internal cyan skeleton, red-orange fracture highlights,
--- semi-transparent outer limbs, bone-crack SFX, FOV punch, and persistent fracture outlines when ON.
+-- Toggleable X-Ray Impact & Ragdoll Cam:
+-- 1) Turns dummy into Fresnel clear-cyan ForceField body revealing 3D rigged skeleton & beating heart
+--    whenever grabbed/tethered, ragdoll-slammed, melee-struck, or shot while X-Ray is ON.
+-- 2) Localized internal bloom + visibly snapped fractured bone on blunt/ragdoll impact.
+-- 3) High-intensity ballistic internal bloom/explosion + shattering ribs/organs on gunshot/explosion.
 
-local Debris, ReplicatedStorage, TweenService = game:GetService("Debris"), game:GetService("ReplicatedStorage"), game:GetService("TweenService")
-local Types = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types") :: ModuleScript)
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
-local TRIGGER_INTENSITY, MAX_CAM_DIST = 0.45, 85
-local COOLDOWN_SEC, REVEAL_SEC = 0.75, 0.65
-local CYAN_BONE, FRACTURE_RED, FRACTURE_PULSE = Color3.fromRGB(50, 235, 255), Color3.fromRGB(255, 72, 28), Color3.fromRGB(255, 172, 78)
-local SKELETON_FOLDER, FRACTURE_FOLDER = "XRaySkeletonFolder", "XRayFractureOverlay"
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
+local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
 
-local LIMB_PARTS: { [string]: string } = {
-	Head = "Head", UpperTorso = "Torso", LowerTorso = "Torso", Torso = "Torso",
-	LeftUpperArm = "LeftArm", LeftLowerArm = "LeftArm", ["Left Arm"] = "LeftArm",
-	RightUpperArm = "RightArm", RightLowerArm = "RightArm", ["Right Arm"] = "RightArm",
-	LeftUpperLeg = "LeftLeg", LeftLowerLeg = "LeftLeg", ["Left Leg"] = "LeftLeg",
-	RightUpperLeg = "RightLeg", RightLowerLeg = "RightLeg", ["Right Leg"] = "RightLeg",
-}
-local ALL_LIMB_IDS: { string } = { "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
-
-local View = require(script.Parent.PresentationView)
-local suppressed = false
-local XRayImpactCam = {}
-local enabled, directorBoost, initialized = false, false, false
-local lastTriggerAt = 0
 local Director = require(script.Parent.CameraDirector)
+local LanyardClient = require(script.Parent.LanyardClient)
+local View = require(script.Parent.PresentationView)
+local XRayAnatomy = require(script.Parent.XRayAnatomy)
 
-local function makeBone(host: BasePart, parent: Instance, size: Vector3, off: CFrame, col: Color3, shape: Enum.PartType?, pulse: boolean)
-	local b = Instance.new("Part")
-	b.Name, b.Size, b.Color, b.Shape = "XRayBone", size, col, shape or Enum.PartType.Block
-	b.Material, b.Transparency = Enum.Material.Neon, 0.06
-	b.CanCollide, b.CanQuery, b.CanTouch, b.Massless, b.CastShadow = false, false, false, true, false
-	b.CFrame, b.Parent = host.CFrame * off, parent
-	local w = Instance.new("WeldConstraint")
-	w.Part0, w.Part1, w.Parent = host, b, b
-	if pulse then
-		TweenService:Create(b, TweenInfo.new(0.14, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, 3, true), { Color = FRACTURE_PULSE }):Play()
+local TRIGGER_INTENSITY = 0.10
+local MAX_CAM_DIST = 125
+local CAM_PUNCH_COOLDOWN = 0.68
+
+local XRayImpactCam = {}
+local enabled, suppressed, directorBoost, initialized = false, false, false, false
+local lastCamPunchAt = 0
+local tetheredByUser: { [number]: Model } = {}
+local watchedDummies: { [Model]: { RBXScriptConnection } } = {}
+local localPreviewHeld: Model? = nil
+
+local function isActive(): boolean
+	return enabled and not suppressed
+end
+
+local function resolveDummy(inst: Instance?): Model?
+	if not inst then return nil end
+	local cur: Instance? = inst
+	while cur and cur ~= workspace do
+		if cur:IsA("Model") then
+			if Players:GetPlayerFromCharacter(cur) then return nil end
+			if cur:GetAttribute("IsDummy") == true or cur:FindFirstChildOfClass("Humanoid") ~= nil then
+				return cur
+			end
+		end
+		cur = cur.Parent
+	end
+	return nil
+end
+
+local function syncActiveState()
+	XRayAnatomy.SetSystemActive(isActive())
+	if not isActive() then
+		table.clear(tetheredByUser)
+		localPreviewHeld = nil
 	end
 end
 
-local function addLimbBones(part: BasePart, folder: Folder, col: Color3, pulse: boolean)
-	local sz, name = part.Size, part.Name
-	if name == "Head" then
-		local d = math.min(sz.X, sz.Y, sz.Z) * 0.66
-		makeBone(part, folder, Vector3.new(d, d, d), CFrame.new(0, sz.Y * 0.08, 0), col, Enum.PartType.Ball, pulse)
-		makeBone(part, folder, Vector3.new(sz.X * 0.44, sz.Y * 0.22, sz.Z * 0.42), CFrame.new(0, -sz.Y * 0.26, -sz.Z * 0.06), col, nil, pulse)
-	elseif name == "UpperTorso" or name == "Torso" then
-		makeBone(part, folder, Vector3.new(0.22, sz.Y * 0.86, 0.22), CFrame.new(0, 0, sz.Z * 0.12), col, nil, pulse)
-		for _, yMul in { 0.24, 0, -0.24 } do
-			makeBone(part, folder, Vector3.new(sz.X * 0.72, 0.14, sz.Z * 0.56), CFrame.new(0, sz.Y * yMul, 0), col, nil, pulse)
+local function watchDummy(dummy: Model)
+	if watchedDummies[dummy] then return end
+	local conns: { RBXScriptConnection } = {}
+	watchedDummies[dummy] = conns
+
+	local function onHoldAttrChanged()
+		if not isActive() or not dummy.Parent then return end
+		local held = dummy:GetAttribute("IsGrabbed") == true or dummy:GetAttribute("IsTethered") == true
+		XRayAnatomy.SetHeld(dummy, held, 2.0)
+	end
+
+	table.insert(conns, dummy:GetAttributeChangedSignal("IsGrabbed"):Connect(onHoldAttrChanged))
+	table.insert(conns, dummy:GetAttributeChangedSignal("IsTethered"):Connect(onHoldAttrChanged))
+	table.insert(conns, dummy.Destroying:Once(function()
+		local list = watchedDummies[dummy]
+		watchedDummies[dummy] = nil
+		if list then
+			for _, c in list do c:Disconnect() end
 		end
-	elseif name == "LowerTorso" then
-		makeBone(part, folder, Vector3.new(sz.X * 0.66, math.max(0.24, sz.Y * 0.52), sz.Z * 0.46), CFrame.identity, col, nil, pulse)
+	end))
+
+	if isActive() and (dummy:GetAttribute("IsGrabbed") == true or dummy:GetAttribute("IsTethered") == true) then
+		XRayAnatomy.SetHeld(dummy, true)
+	end
+end
+
+local function bindDummiesFolder()
+	local function attachFolder(folder: Instance)
+		for _, ch in folder:GetChildren() do
+			if ch:IsA("Model") then watchDummy(ch) end
+		end
+		folder.ChildAdded:Connect(function(ch: Instance)
+			if ch:IsA("Model") then watchDummy(ch) end
+		end)
+	end
+
+	local existing = workspace:FindFirstChild("Dummies")
+	if existing then
+		attachFolder(existing)
 	else
-		makeBone(part, folder, Vector3.new(math.max(0.16, sz.X * 0.32), math.max(0.38, sz.Y * 0.80), math.max(0.16, sz.Z * 0.32)), CFrame.identity, col, nil, pulse)
+		workspace.ChildAdded:Connect(function(ch: Instance)
+			if ch.Name == "Dummies" then attachFolder(ch) end
+		end)
 	end
 end
 
-local function restoreDummyTransparency(target: Model)
-	for _, ch in target:GetChildren() do
-		if ch:IsA("BasePart") then
-			local orig = ch:GetAttribute("_XRayOrigTrans")
-			if typeof(orig) == "number" then ch.Transparency = orig end
+local function onLanyardState(payload: any)
+	if type(payload) ~= "table" then return end
+	local uid = if type(payload.UserId) == "number" then payload.UserId else nil
+	local act = payload.Action
+
+	if act == "Attached" then
+		local dummy = resolveDummy(if typeof(payload.TargetModel) == "Instance" then payload.TargetModel else nil)
+			or resolveDummy(if typeof(payload.TargetPart) == "Instance" then payload.TargetPart else nil)
+		if uid and tetheredByUser[uid] and tetheredByUser[uid] ~= dummy then
+			XRayAnatomy.SetHeld(tetheredByUser[uid], false, 1.8)
 		end
-	end
-end
-
-local function refreshFractureOverlay(dummy: Model)
-	local old = dummy:FindFirstChild(FRACTURE_FOLDER)
-	if old then old:Destroy() end
-	if suppressed or not enabled or not dummy.Parent then return end
-	local fractured: { [string]: boolean }, anyFrac = {}, false
-	for _, id in ALL_LIMB_IDS do
-		if dummy:GetAttribute("LimbFractured_" .. id) == true then fractured[id], anyFrac = true, true end
-	end
-	if not anyFrac then return end
-
-	local folder = Instance.new("Folder")
-	folder.Name, folder.Parent = FRACTURE_FOLDER, dummy
-	local changed = dummy:GetAttributeChangedSignal("FracturedCount"):Connect(function()
-		if folder.Parent then refreshFractureOverlay(dummy) end
-	end)
-	folder.Destroying:Once(function() changed:Disconnect() end)
-	for _, ch in dummy:GetChildren() do
-		if ch:IsA("BasePart") and ch.Name ~= "HumanoidRootPart" and LIMB_PARTS[ch.Name] then
-			local limbId = (ch:GetAttribute("LimbId") :: string?) or LIMB_PARTS[ch.Name]
-			if limbId and fractured[limbId] then
-				addLimbBones(ch, folder, FRACTURE_RED, false)
+		if dummy then
+			if uid then tetheredByUser[uid] = dummy end
+			if isActive() then XRayAnatomy.SetHeld(dummy, true) end
+		end
+	elseif act == "Thrown" or act == "Released" or act == "Tied" or act == "Rejected" then
+		local linger = if act == "Thrown" then 2.8 elseif act == "Tied" then 2.4 else 1.8
+		if uid and tetheredByUser[uid] then
+			local prev = tetheredByUser[uid]
+			tetheredByUser[uid] = nil
+			if isActive() then XRayAnatomy.SetHeld(prev, false, linger) end
+		end
+		if isActive() then
+			if act == "Thrown" and typeof(payload.TargetPart) == "Instance" then
+				local d = resolveDummy(payload.TargetPart)
+				if d then XRayAnatomy.SetHeld(d, false, 2.8) end
+			elseif act == "Tied" then
+				local dA = resolveDummy(if typeof(payload.PartA) == "Instance" then payload.PartA else nil)
+				local dB = resolveDummy(if typeof(payload.PartB) == "Instance" then payload.PartB else nil)
+				if dA then XRayAnatomy.SetHeld(dA, false, 2.5) end
+				if dB then XRayAnatomy.SetHeld(dB, false, 2.5) end
 			end
 		end
 	end
-end
-
-local function refreshAllFractureOverlays()
-	local dummies = workspace:FindFirstChild("Dummies")
-	if not dummies then return end
-	for _, child in dummies:GetChildren() do
-		if child:IsA("Model") then
-			refreshFractureOverlay(child)
-			if suppressed or not enabled then
-				local skel = child:FindFirstChild(SKELETON_FOLDER)
-				if skel then skel:Destroy() end
-				restoreDummyTransparency(child)
-			end
-		end
-	end
-end
-
-local function revealSkeleton(target: Model, struckLimb: Types.LimbId?)
-	local old = target:FindFirstChild(SKELETON_FOLDER)
-	if old then old:Destroy() end
-	local resting = target:FindFirstChild(FRACTURE_FOLDER)
-	if resting then resting:Destroy() end
-	local seq = ((target:GetAttribute("_XRaySeq") :: number?) or 0) + 1
-	target:SetAttribute("_XRaySeq", seq)
-	local folder = Instance.new("Folder")
-	folder.Name, folder.Parent = SKELETON_FOLDER, target
-	Debris:AddItem(folder, REVEAL_SEC + 0.15)
-
-	for _, ch in target:GetChildren() do
-		if ch:IsA("BasePart") and ch.Name ~= "HumanoidRootPart" then
-			local origAttr = ch:GetAttribute("_XRayOrigTrans")
-			local orig: number = if typeof(origAttr) == "number" then origAttr else ch.Transparency
-			if typeof(origAttr) ~= "number" then ch:SetAttribute("_XRayOrigTrans", orig) end
-			if orig < 0.95 then ch.Transparency = 0.68 end
-			if LIMB_PARTS[ch.Name] then
-				local limbId = (ch:GetAttribute("LimbId") :: string?) or LIMB_PARTS[ch.Name]
-				local isHot = (struckLimb ~= nil and limbId == struckLimb)
-					or (limbId ~= nil and target:GetAttribute("LimbFractured_" .. limbId) == true)
-				addLimbBones(ch, folder, if isHot then FRACTURE_RED else CYAN_BONE, isHot)
-			end
-		end
-	end
-
-	task.delay(REVEAL_SEC, function()
-		if not target.Parent or target:GetAttribute("_XRaySeq") ~= seq then return end
-		if folder.Parent then folder:Destroy() end
-		restoreDummyTransparency(target)
-		refreshFractureOverlay(target)
-	end)
 end
 
 function XRayImpactCam.Init()
 	if initialized then return end
 	initialized = true
-	if enabled then refreshAllFractureOverlays() end
+	bindDummiesFolder()
+	Remotes.get(Remotes.Names.LanyardStateEvent).OnClientEvent:Connect(onLanyardState)
+
+	-- Zero-latency local Tether preview: turn clear the instant local player grabs a dummy with [R]
+	RunService.Heartbeat:Connect(function()
+		if not isActive() then return end
+		local heldPart, heldModel = LanyardClient.GetHeldTarget()
+		local cur = if LanyardClient.IsHolding() then (resolveDummy(heldModel) or resolveDummy(heldPart)) else nil
+		if cur ~= localPreviewHeld then
+			local prev = localPreviewHeld
+			localPreviewHeld = cur
+			if prev and prev.Parent and prev:GetAttribute("IsTethered") ~= true and prev:GetAttribute("IsGrabbed") ~= true then
+				XRayAnatomy.SetHeld(prev, false, 2.0)
+			end
+			if cur then
+				XRayAnatomy.SetHeld(cur, true)
+			end
+		end
+	end)
+
+	syncActiveState()
 end
 
 function XRayImpactCam.SetSuppressed(value: boolean)
 	if suppressed == value then return end
 	suppressed = value
-	refreshAllFractureOverlays()
+	syncActiveState()
 end
 
 function XRayImpactCam.SetEnabled(isEnabled: boolean)
 	if enabled == isEnabled then return end
 	enabled = isEnabled
-	refreshAllFractureOverlays()
+	syncActiveState()
 end
+
 function XRayImpactCam.IsEnabled(): boolean return enabled end
 function XRayImpactCam.SetDirectorBoost(isBoosted: boolean) directorBoost = isBoosted end
 function XRayImpactCam.IsPunching(): boolean return Director.isPunching() end
 
 function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload): boolean
-	if suppressed or (not enabled and payload.WelcomeUserId ~= game.Players.LocalPlayer.UserId) or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return false end
-	local now, cam = os.clock(), workspace.CurrentCamera
-	if now - lastTriggerAt < COOLDOWN_SEC or not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then return false end
-	local _, visible = cam:WorldToViewportPoint(payload.Position)
+	local lp = Players.LocalPlayer
+	local isWelcome = lp ~= nil and payload.WelcomeUserId == lp.UserId
+	if suppressed or (not enabled and not isWelcome) then return false end
+
 	local target = payload.TargetModel
-	if not visible or not target or not target:IsDescendantOf(workspace) or View.blocked() then return false end
-	lastTriggerAt = now
-	revealSkeleton(target, payload.Limb)
-	if payload.AttackerUserId == game.Players.LocalPlayer.UserId or payload.WelcomeUserId == game.Players.LocalPlayer.UserId then Director.xray(directorBoost) end
+	if not target or not target:IsDescendantOf(workspace) then return false end
+
+	local hitKind = (payload :: any).HitKind
+		or (target:GetAttribute("LastHitKind") :: string?)
+		or "Impact"
+	local intensity = math.clamp(payload.Intensity or 0.5, 0.1, 1)
+	if not payload.BoneBroken and hitKind == "Impact" and intensity < TRIGGER_INTENSITY then
+		return false
+	end
+
+	local cam = workspace.CurrentCamera
+	if not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then
+		return false
+	end
+
+	if isWelcome and not enabled then
+		XRayAnatomy.SetSystemActive(true)
+		task.delay(1.8, function()
+			if not enabled then XRayAnatomy.SetSystemActive(false) end
+		end)
+	end
+
+	XRayAnatomy.TriggerHit(
+		target,
+		payload.Position,
+		payload.Normal or Vector3.yAxis,
+		payload.Limb,
+		payload.BoneBroken == true,
+		hitKind,
+		intensity
+	)
+
+	local now = os.clock()
+	local _, onScreen = cam:WorldToViewportPoint(payload.Position)
+	local isLocalAttacker = lp ~= nil and (payload.AttackerUserId == lp.UserId or isWelcome)
+	if onScreen and isLocalAttacker and not View.blocked() and (now - lastCamPunchAt) >= CAM_PUNCH_COOLDOWN then
+		if payload.BoneBroken or hitKind == "Gun" or hitKind == "Explosion" or intensity >= 0.42 then
+			lastCamPunchAt = now
+			Director.xray(directorBoost)
+		end
+	end
 	return true
 end
 

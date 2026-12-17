@@ -110,6 +110,9 @@ local function fireSingleShot(
 			hrp:ApplyImpulse(dir * 12 * math.clamp(hrp.AssemblyMass, 1, 14))
 		end
 	elseif hitModel:GetAttribute("IsDummy") == true and onDummyHit then
+		hitModel:SetAttribute("_PendingHitKind", "Gun")
+		hitModel:SetAttribute("_PendingHitPos", hit.Position)
+		hitModel:SetAttribute("_PendingHitNormal", -dir)
 		onDummyHit(hitModel, hit.Instance, prof.Damage, dir * 22)
 	end
 end

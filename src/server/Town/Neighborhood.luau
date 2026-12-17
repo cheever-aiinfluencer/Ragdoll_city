@@ -27,13 +27,24 @@ local function boulevard(parent: Instance)
 	local p = Kit.plot(parent, "Promenade", v(0, 0, 347))
 	p("Approach", v(28, 0.2, 8), v(0, 0.1, -16), asphalt, true, Enum.Material.Asphalt)
 	p("MainDrive", v(350, 0.2, 24), v(0, 0.1, 0), asphalt, true, Enum.Material.Asphalt)
+	p("NorthCurbW", v(161, 0.62, 0.9), v(-94.5, 0.31, -12.2), hex("DCE2EE"), true, Enum.Material.Concrete)
+	p("NorthCurbE", v(161, 0.62, 0.9), v(94.5, 0.31, -12.2), hex("DCE2EE"), true, Enum.Material.Concrete)
+	p("SouthCurb", v(350, 0.66, 0.9), v(0, 0.33, 12.2), hex("DCE2EE"), true, Enum.Material.Concrete)
 	p("Plaza", v(350, 0.6, 81), v(0, 0.3, 52.5), paving, true, Enum.Material.Concrete)
 	for _, s in { -1, 1 } do
 		for i = 1, 12 do
-			p("CenterStripe", v(7, 0.2, 0.5), v(s * (i * 13 + 7), 0.3, 0), cream)
+			p("CenterStripe", v(7, 0.2, 0.5), v(s * (i * 13 + 7), 0.3, 0), cream, false, Enum.Material.Concrete)
 		end
 		for _, x in { 52, 56, 60, 64, 68, 72 } do
-			p("Crosswalk", v(2, 0.2, 20), v(s * x, 0.3, 0), cream)
+			p("Crosswalk", v(2, 0.2, 20), v(s * x, 0.3, 0), cream, false, Enum.Material.Concrete)
+		end
+		for _, lx in { 42, 92, 146 } do
+			local pole = p("PromenadeLamp", v(0.6, 13, 0.6), v(s * lx, 7.1, 14.2), ink, true, Enum.Material.Metal)
+			p("LampArm", v(0.4, 0.4, 3.2), v(s * lx, 13.4, 12.8), ink, false, Enum.Material.Metal)
+			local bulb = p("LampHead", v(1.1, 0.35, 1.5), v(s * lx, 13.1, 11.5), cream, false, Enum.Material.Neon)
+			local pl = Instance.new("PointLight")
+			pl.Color, pl.Brightness, pl.Range, pl.Shadows, pl.Parent = Color3.fromRGB(255, 234, 196), 0.3, 18, false, bulb
+			pole.CastShadow = true
 		end
 		p("SignPost", v(1, 16, 1), v(s * 18, 8.6, -15), ink, true)
 		for _, x in { 26, 103, 167 } do

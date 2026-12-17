@@ -117,6 +117,7 @@ export type VfxImpactPayload = {
 	WelcomeUserId: number?,
 	Limb: LimbId?,
 	TargetModel: Model?,
+	HitKind: ("Impact" | "Gun" | "Explosion")?,
 }
 
 export type StuntEntry = {
