@@ -64,7 +64,7 @@ local function triggerAlarm(regPart: BasePart)
 
 	local siren = Instance.new("Sound")
 	siren.Name, siren.SoundId, siren.Looped, siren.Volume, siren.PlaybackSpeed = "RobberyAlarmSiren", ALARM_SOUND_ID, true, 0.7, 1.25
-	siren.RollOffMode, siren.RollOffMinDistance, siren.RollOffMaxDistance, siren.Parent = Enum.RollOffMode.InverseTapered, 16, 120, beacon
+	siren.RollOffMode, siren.RollOffMinDistance, siren.RollOffMaxDistance, siren.Parent = Enum.RollOffMode.InverseTapered, 10, 75, beacon
 	siren:Play()
 
 	task.spawn(function()

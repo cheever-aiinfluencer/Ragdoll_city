@@ -166,7 +166,9 @@ local function buildTouchControls()
 	arc.Name, arc.AnchorPoint = "TouchArc", Vector2.new(1, 1)
 
 	local C = UiTheme.Colors
-	on(makeArcBtn(arc, "FIRE", C.AccentRed, UDim2.fromOffset(58, 58), UDim2.fromOffset(116, 54), 36).Activated, InputBinder.TriggerPrimaryAction)
+	local fire = makeArcBtn(arc, "FIRE", C.AccentRed, UDim2.fromOffset(58, 58), UDim2.fromOffset(116, 54), 36)
+	require(script.Parent.Parent.Physics.CameraDirector).bindFire(fire)
+	on(fire.Activated, InputBinder.TriggerPrimaryAction)
 	local lanBtn = makeArcBtn(arc, "HOLD\nROPE", C.AccentGold, UDim2.fromOffset(50, 50), UDim2.fromOffset(58, 60), 32, C.PanelBg)
 	on(lanBtn.MouseButton1Down, startLanyardHold)
 	on(lanBtn.MouseButton1Up, releaseLanyardHold)

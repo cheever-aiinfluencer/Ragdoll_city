@@ -163,6 +163,7 @@ function LimbDamage.ApplyLimbDamage(
 			Normal = if impulse and impMag > 0.01 then -impulse.Unit else Vector3.yAxis,
 			Intensity = math.clamp(math.max(dmg / 60, impMag / 90), 0.2, 1),
 			BoneBroken = justFractured,
+			AttackerUserId = if attacker then attacker.UserId else nil,
 			WelcomeUserId = if welcome and attacker then attacker.UserId else nil,
 			Limb = limbId,
 			TargetModel = model,

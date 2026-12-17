@@ -6,7 +6,7 @@ local Debris, ReplicatedStorage, TweenService = game:GetService("Debris"), game:
 local Types = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Types") :: ModuleScript)
 
 local TRIGGER_INTENSITY, MAX_CAM_DIST = 0.45, 85
-local COOLDOWN_SEC, REVEAL_SEC, PUNCH_IN_SEC, PUNCH_OUT_SEC = 0.75, 0.65, 0.07, 0.28
+local COOLDOWN_SEC, REVEAL_SEC = 0.75, 0.65
 local CYAN_BONE, FRACTURE_RED, FRACTURE_PULSE = Color3.fromRGB(50, 235, 255), Color3.fromRGB(255, 72, 28), Color3.fromRGB(255, 172, 78)
 local SKELETON_FOLDER, FRACTURE_FOLDER = "XRaySkeletonFolder", "XRayFractureOverlay"
 
@@ -22,9 +22,9 @@ local ALL_LIMB_IDS: { string } = { "Head", "Torso", "LeftArm", "RightArm", "Left
 local View = require(script.Parent.PresentationView)
 local suppressed = false
 local XRayImpactCam = {}
-local enabled, directorBoost, punching, initialized = false, false, false, false
-local lastTriggerAt, punchSeq, fallbackBaseFov = 0, 0, 70
-local activePunchTween: Tween? = nil
+local enabled, directorBoost, initialized = false, false, false
+local lastTriggerAt = 0
+local Director = require(script.Parent.CameraDirector)
 
 local function makeBone(host: BasePart, parent: Instance, size: Vector3, off: CFrame, col: Color3, shape: Enum.PartType?, pulse: boolean)
 	local b = Instance.new("Part")
@@ -141,28 +141,6 @@ local function revealSkeleton(target: Model, struckLimb: Types.LimbId?)
 	end)
 end
 
-local function punchCameraFov(cam: Camera, getBaseFov: (() -> number)?)
-	if not punching then fallbackBaseFov = if getBaseFov then getBaseFov() else cam.FieldOfView end
-	punchSeq += 1
-	local mySeq = punchSeq
-	punching = true
-	if activePunchTween then activePunchTween:Cancel(); activePunchTween = nil end
-	local baseline = if getBaseFov then getBaseFov() else fallbackBaseFov
-	local punchIn = TweenService:Create(cam, TweenInfo.new(PUNCH_IN_SEC, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = math.clamp(baseline - (if directorBoost then 7 else 5), 50, 85) })
-	activePunchTween = punchIn
-	punchIn:Play()
-	punchIn.Completed:Once(function(state: Enum.PlaybackState)
-		if punchSeq ~= mySeq then return end
-		if state == Enum.PlaybackState.Cancelled then punching, activePunchTween = false, nil; return end
-		local currentCam = workspace.CurrentCamera
-		if not currentCam then punching = false; return end
-		local punchOut = TweenService:Create(currentCam, TweenInfo.new(PUNCH_OUT_SEC, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = math.clamp(if getBaseFov then getBaseFov() else fallbackBaseFov, 50, 85) })
-		activePunchTween = punchOut
-		punchOut:Play()
-		punchOut.Completed:Once(function() if punchSeq == mySeq then punching, activePunchTween = false, nil end end)
-	end)
-end
-
 function XRayImpactCam.Init()
 	if initialized then return end
 	initialized = true
@@ -182,9 +160,9 @@ function XRayImpactCam.SetEnabled(isEnabled: boolean)
 end
 function XRayImpactCam.IsEnabled(): boolean return enabled end
 function XRayImpactCam.SetDirectorBoost(isBoosted: boolean) directorBoost = isBoosted end
-function XRayImpactCam.IsPunching(): boolean return punching end
+function XRayImpactCam.IsPunching(): boolean return Director.isPunching() end
 
-function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload, getBaseFov: (() -> number)?): boolean
+function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload): boolean
 	if suppressed or (not enabled and payload.WelcomeUserId ~= game.Players.LocalPlayer.UserId) or (not payload.BoneBroken and (payload.Intensity or 0) < TRIGGER_INTENSITY) then return false end
 	local now, cam = os.clock(), workspace.CurrentCamera
 	if now - lastTriggerAt < COOLDOWN_SEC or not cam or (cam.CFrame.Position - payload.Position).Magnitude > MAX_CAM_DIST then return false end
@@ -193,7 +171,7 @@ function XRayImpactCam.OnImpact(payload: Types.VfxImpactPayload, getBaseFov: (()
 	if not visible or not target or not target:IsDescendantOf(workspace) or View.blocked() then return false end
 	lastTriggerAt = now
 	revealSkeleton(target, payload.Limb)
-	if View.allowMotion() then punchCameraFov(cam, getBaseFov) end
+	if payload.AttackerUserId == game.Players.LocalPlayer.UserId or payload.WelcomeUserId == game.Players.LocalPlayer.UserId then Director.xray(directorBoost) end
 	return true
 end
 

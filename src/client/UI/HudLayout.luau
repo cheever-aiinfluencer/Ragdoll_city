@@ -67,26 +67,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			anchor.Visible = reveal and not modal and not open and not driving
 			if arsenal and phase == 2 and anchor.Visible and not seen then
 				seen = true
-				if not game:GetService("GuiService").ReducedMotionEnabled then
-					local glow = Instance.new("Frame")
-					glow.Name, glow.Size, glow.BackgroundTransparency, glow.ZIndex =
-						"UnlockSheen", UDim2.fromScale(1, 1), 0.35, btn.ZIndex + 10
-					glow.BorderSizePixel, glow.BackgroundColor3, glow.Parent = 0, Color3.new(1, 1, 1), btn
-					Theme.addCorner(glow, 18)
-					local g = Instance.new("UIGradient")
-					g.Transparency = NumberSequence.new({
-						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.35, 1),
-						NumberSequenceKeypoint.new(0.5, 0.1),
-						NumberSequenceKeypoint.new(0.65, 1),
-						NumberSequenceKeypoint.new(1, 1),
-					})
-					g.Rotation, g.Offset, g.Parent = 20, Vector2.new(-1, 0), glow
-					game:GetService("TweenService")
-						:Create(g, TweenInfo.new(0.24, Enum.EasingStyle.Linear), { Offset = Vector2.new(1, 0) })
-						:Play()
-					game:GetService("Debris"):AddItem(glow, 0.25)
-				end
+				require(script.Parent.DockTile).flashSheen(btn)
 			end
 			anchor.Position = UDim2.fromOffset(15, math.floor(12 + 95 * scale))
 			btn.Position = if not all and name == "CityToggleBtn"

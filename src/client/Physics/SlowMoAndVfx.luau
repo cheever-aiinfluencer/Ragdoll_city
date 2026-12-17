@@ -2,14 +2,15 @@
 -- Client Slow-Mo cues, visceral hit feedback (limb flash/bruise, burst, shockwave, SFX, cam shake) & Cash Burst FX.
 
 local Debris, Lighting = game:GetService("Debris"), game:GetService("Lighting")
-local ReplicatedStorage, RunService = game:GetService("ReplicatedStorage"), game:GetService("RunService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService, UserInputService = game:GetService("TweenService"), game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
-local View = require(script.Parent.PresentationView)
+local Director = require(script.Parent.CameraDirector)
+local Audio = require(script.Parent.Parent.Audio.AudioMixController)
 local Reactions = require(script.Parent.NpcReactions)
 local XRayImpactCam = require((script.Parent :: Instance):WaitForChild("XRayImpactCam") :: ModuleScript)
 
@@ -24,11 +25,11 @@ local BLOOD_PALETTE: { [string]: { Main: Color3, Dark: Color3 } } = {
 	Cyan = { Main = Color3.fromRGB(62, 232, 255), Dark = Color3.fromRGB(24, 128, 178) }, Lime = { Main = Color3.fromRGB(96, 235, 78), Dark = Color3.fromRGB(36, 134, 34) },
 	Gold = { Main = Color3.fromRGB(255, 204, 54), Dark = Color3.fromRGB(178, 118, 18) },
 }
-local SHAKE_BIND, COMBO_WINDOW_SEC = "RagdollImpactShake", 3.5
+local COMBO_WINDOW_SEC = 3.5
 local SlowMoAndVfx = {}
 local deps: SlowMoVfxDeps = {}
-local initialized, slowMoActive, shakeBound = false, false, false
-local pitchScale, lastToggleTime, baseFov, shakeAmp, shakeDur, shakeLeft, cashCombo, lastCashBurstAt = 1, 0, 70, 0, 0.16, 0, 0, 0
+local initialized, slowMoActive = false, false
+local pitchScale, lastToggleTime, cashCombo, lastCashBurstAt = 1, 0, 0, 0
 local cleanMode = (GameConfig.Maturity.DefaultVfxMode == "CleanXRay")
 local violenceStyle: Types.ViolenceStyle, bloodColorName = if cleanMode then "CyanXRay" else "MildRed", "Red"
 local toggleSlowMoRemote: RemoteEvent?, colorCorrection: ColorCorrectionEffect? = nil, nil
@@ -55,41 +56,15 @@ local function ensureColorCorrection(): ColorCorrectionEffect
 	if ex and ex:IsA("ColorCorrectionEffect") then colorCorrection = ex; return ex end
 	local cc = Instance.new("ColorCorrectionEffect"); cc.Name, cc.Parent, colorCorrection = "RagdollSlowMoCC", Lighting, cc; return cc
 end
-local function getTargetFov(): number return if slowMoActive then math.clamp(baseFov - 6, 55, 85) else baseFov end
-
 local function applySlowMoVisuals(active: boolean, scale: number)
-	local wasActive = slowMoActive
 	slowMoActive, pitchScale = active, if active then math.clamp(scale, 0.25, 1) else 1
 	local ti = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	TweenService:Create(ensureColorCorrection(), ti, {
 		Saturation = if active then -0.35 else 0, Contrast = if active then 0.12 else 0,
 		TintColor = if active then Color3.fromRGB(205, 228, 255) else Color3.new(1, 1, 1),
 	}):Play()
-	local cam = workspace.CurrentCamera
-	if cam then
-		if active and not wasActive and not XRayImpactCam.IsPunching() then baseFov = cam.FieldOfView end
-		TweenService:Create(cam, ti, { FieldOfView = getTargetFov() }):Play()
-	end
+	Director.slow(active)
 	if deps.OnSlowMoChanged then deps.OnSlowMoChanged(slowMoActive, pitchScale) end
-end
-
-local function triggerCameraShake(pos: Vector3, intensity: number)
-	local cam = workspace.CurrentCamera
-	if not cam or cam.CameraType == Enum.CameraType.Scriptable then return end
-	local dist = (cam.CFrame.Position - pos).Magnitude
-	if dist >= 55 then return end
-	local amp, dur = (0.18 + intensity * 0.44) * ((1 - dist / 55) ^ 1.5), 0.12 + intensity * 0.10
-	shakeAmp, shakeDur, shakeLeft = math.max(shakeAmp, amp), dur, math.max(shakeLeft, dur)
-	if shakeBound then return end
-	shakeBound = true
-	RunService:BindToRenderStep(SHAKE_BIND, Enum.RenderPriority.Camera.Value + 5, function(dt: number)
-		shakeLeft -= dt; local c = workspace.CurrentCamera
-		if shakeLeft <= 0 or not View.allowMotion() or not c or c.CameraType == Enum.CameraType.Scriptable then
-			shakeLeft, shakeAmp, shakeBound = 0, 0, false; RunService:UnbindFromRenderStep(SHAKE_BIND); return
-		end
-		local k = (shakeLeft / math.max(shakeDur, 0.01)) ^ 2
-		c.CFrame *= CFrame.new((math.random() * 2 - 1) * shakeAmp * k, (math.random() * 2 - 1) * shakeAmp * k, 0) * CFrame.Angles(0, 0, (math.random() * 2 - 1) * 0.025 * k)
-	end)
 end
 
 local function flashLimbDamage(payload: Types.VfxImpactPayload, intensity: number)
@@ -129,14 +104,16 @@ local function spawnImpactBurst(payload: Types.VfxImpactPayload)
 	local pos, intensity = payload.Position, math.clamp(payload.Intensity or 0.5, 0.2, 1)
 	local anchor = makePart(if cleanMode then "CleanImpactVfx" else "MildBloodVfx", Vector3.new(0.2, 0.2, 0.2), CFrame.new(pos), 1)
 	if violenceStyle ~= "Off" then flashLimbDamage(payload, intensity) end
-	playAnchorSfx(anchor, "rbxasset://sounds/action_jump_land.mp3", 0.48 + intensity * 0.42, 0.94 - intensity * 0.22 + (math.random() - 0.5) * 0.12)
-	if payload.BoneBroken then playAnchorSfx(anchor, "rbxasset://sounds/action_footsteps_plastic.mp3", 0.72, 2.15 + (math.random() - 0.5) * 0.18)
-	elseif intensity >= 0.65 then playAnchorSfx(anchor, "rbxasset://sounds/impact_explosion_03.mp3", 0.36, 1.65) end
+	if payload.BoneBroken then
+		Audio.fracture(anchor)
+	else
+		playAnchorSfx(anchor, "rbxasset://sounds/action_jump_land.mp3", 0.48 + intensity * 0.42, 0.94 - intensity * 0.22 + (math.random() - 0.5) * 0.12)
+		if intensity >= 0.65 then playAnchorSfx(anchor, "rbxasset://sounds/impact_explosion_03.mp3", 0.36, 1.65) end
+	end
 	Reactions.impact(payload.TargetModel, payload.Normal or Vector3.yAxis, intensity)
-	local revealed = violenceStyle ~= "Off" and XRayImpactCam.OnImpact(payload, getTargetFov)
-	if revealed then shakeLeft = 0
-	elseif violenceStyle ~= "Off" and not XRayImpactCam.IsPunching() and View.allowMotion() then
-		triggerCameraShake(pos, intensity)
+	local revealed = violenceStyle ~= "Off" and XRayImpactCam.OnImpact(payload)
+	if not revealed and violenceStyle ~= "Off" and payload.TargetModel and payload.AttackerUserId == game.Players.LocalPlayer.UserId then
+		Director.hit(pos)
 	end
 	local bMain, bDark = resolveBloodColors()
 	if violenceStyle ~= "Off" then
@@ -191,15 +168,12 @@ local function spawnCashBurst(worldPos: Vector3, amount: number, label: string?)
 		TweenService:Create(amtLbl, fadeTi, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		if subLbl then TweenService:Create(subLbl, fadeTi, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play() end
 	end)
-	local pb = math.min(cashCombo - 1, 5) * 0.08 + (math.random() - 0.5) * 0.08
-	playAnchorSfx(anchor, "rbxasset://sounds/volume_slider.ogg", 0.34, 1.55 + pb, 16, 95)
-	task.delay(0.06, function() playAnchorSfx(anchor, "rbxasset://sounds/volume_slider.ogg", 0.24, 1.98 + pb, 16, 95) end)
 end
 
 function SlowMoAndVfx.Init(initDeps: SlowMoVfxDeps?)
 	if initDeps then deps = initDeps end
 	if initialized then return end
-	initialized = true; Reactions.init(); XRayImpactCam.Init(); XRayImpactCam.SetEnabled(cleanMode); toggleSlowMoRemote = Remotes.get(Remotes.Names.ToggleSlowMo)
+	initialized = true; Director.init(); Reactions.init(); XRayImpactCam.Init(); XRayImpactCam.SetEnabled(cleanMode); toggleSlowMoRemote = Remotes.get(Remotes.Names.ToggleSlowMo)
 	Remotes.get(Remotes.Names.SlowMoChanged).OnClientEvent:Connect(function(a: any, sc: any) if typeof(a) == "boolean" then applySlowMoVisuals(a, if typeof(sc) == "number" then sc else GameConfig.SlowMo.TimeScale) end end)
 	Remotes.get(Remotes.Names.VfxImpactEvent).OnClientEvent:Connect(function(p: any) if typeof(p) == "table" and typeof(p.Position) == "Vector3" then spawnImpactBurst(p :: Types.VfxImpactPayload) end end)
 	Remotes.get(Remotes.Names.CashBurstEvent).OnClientEvent:Connect(function(wp: any, amt: any, lbl: any) if typeof(wp) == "Vector3" and typeof(amt) == "number" then spawnCashBurst(wp, amt, if typeof(lbl) == "string" then lbl else nil) end end)

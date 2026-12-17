@@ -218,7 +218,13 @@ end
 local function playFallback(head: BasePart, role: string, pScale: number, onDone: () -> ())
 	ensureCacheFolder(); st.FallbackCount += 1; syncStats()
 	local conn: RBXScriptConnection? = nil
-	local function done() if conn then conn:Disconnect(); conn = nil end; onDone() end
+	local finished = false
+	local function done()
+		if finished then return end
+		finished = true
+		if conn then conn:Disconnect(); conn = nil end
+		onDone()
+	end
 	if head.Parent then
 		local s: Sound = mk("Sound", { Name = "NpcVocalChirp", SoundId = "rbxasset://sounds/volume_slider.ogg", Volume = 0.22, PlaybackSpeed = math.clamp((BASE_PITCH[role] or 1) * pScale, 0.35, 1.8), RollOffMode = Enum.RollOffMode.InverseTapered, RollOffMinDistance = GameConfig.Voice.VoiceRollOffMin, RollOffMaxDistance = GameConfig.Voice.VoiceRollOffMax }, head)
 		conn = s.Ended:Once(done); pcall(function() s:Play() end); Debris:AddItem(s, 1.2)
@@ -226,11 +232,20 @@ local function playFallback(head: BasePart, role: string, pScale: number, onDone
 	task.delay(0.7, done)
 end
 
+local Mix = require(script.Parent.Parent.Audio.AudioMixController)
 local function playSlot(tts: AudioTextToSpeech, head: BasePart, pScale: number, dur: number, onDone: () -> ()): boolean
 	if not head.Parent or tts.IsPlaying then return false end
 	ensureListener()
 	local conn: RBXScriptConnection? = nil
-	local function done() if conn then conn:Disconnect(); conn = nil end; onDone() end
+	local finished = false
+	local release: (() -> ())? = nil
+	local function done()
+		if finished then return end
+		finished = true
+		if release then release() end
+		if conn then conn:Disconnect(); conn = nil end
+		onDone()
+	end
 	local ok = pcall(function()
 		for _, c in tts:GetChildren() do if c:IsA("Wire") then c:Destroy() end end
 		tts.Volume = TTS_VOL; local tp = pitchSemis(pScale); if math.abs(tts.Pitch - tp) > 0.05 then tts.Pitch = tp end
@@ -241,7 +256,9 @@ local function playSlot(tts: AudioTextToSpeech, head: BasePart, pScale: number, 
 		tts.TimePosition = 0
 		local okE, c = pcall(function() return tts.Ended:Once(done) end)
 		if okE and typeof(c) == "RBXScriptConnection" then conn = c end
-		tts:Play(); task.delay(dur, done); Debris:AddItem(em, dur + 1); Debris:AddItem(wire, dur + 1)
+		tts:Play()
+		if not finished and head and workspace.CurrentCamera and (workspace.CurrentCamera.CFrame.Position-head.Position).Magnitude < 75 then release = Mix.speech() end
+		task.delay(dur, done); Debris:AddItem(em, dur + 1); Debris:AddItem(wire, dur + 1)
 	end)
 	if not ok and conn then conn:Disconnect(); conn = nil end
 	return ok

@@ -84,7 +84,7 @@ local function refreshUi()
 			else setCardState(card, C.PillBg, string.format("$%d", spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
 		end
 	end
-	refs.UnlockedLabel.Text = string.format("%d / %d", unlockedCount, #GameConfig.Toys.Order)
+	refs.UnlockedLabel.Text = string.format("Arsenal · %d/%d", unlockedCount, #GameConfig.Toys.Order)
 	for cat, tabBtn in refs.Tabs do
 		local sel = cat == activeCategory
 		tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
@@ -176,6 +176,8 @@ function ToybarAndShopUi.OpenShop() if not shopOpen then shopOpen = true; refres
 function ToybarAndShopUi.CloseShop() if shopOpen then ModalManager.Close(MODAL_ID) end end
 function ToybarAndShopUi.ToggleShop() if shopOpen then ToybarAndShopUi.CloseShop() else ToybarAndShopUi.OpenShop() end end
 
+local previousCount: number? = nil
+local previousCash: number? = nil
 local function applySnapshot(snapshot: Types.HudSnapshot)
 	cash = snapshot.Cash or 0; resetStarterUnlocks()
 	if snapshot.UnlockedToys then for _, id in snapshot.UnlockedToys do unlockedSet[id] = true end end
@@ -185,6 +187,22 @@ local function applySnapshot(snapshot: Types.HudSnapshot)
 	end
 	trialToy, trialRemainingSec = snapshot.TrialToy :: any, snapshot.TrialRemainingSec or 0
 	syncAutoAimContext(); refreshUi()
+	local refs = uiRefs
+	local count = if snapshot.UnlockedToys then #snapshot.UnlockedToys else nil
+	local nextItem = (snapshot :: any).NextUnlock
+	local purchased = previousCount and count and count > previousCount
+	local affordable = previousCash and nextItem and previousCash < nextItem.Cost and cash >= nextItem.Cost
+	if refs and (purchased or affordable) then
+		local tile = require(script.Parent.Parent.UI.DockTile)
+		local card = equippedToy and refs.Cards[equippedToy]
+		if shopOpen and card and purchased then
+			tile.flashSheen(card.Root)
+		elseif refs.ToysToggleBtn.Parent and (refs.ToysToggleBtn.Parent :: GuiObject).Visible then
+			tile.flashSheen(refs.ToysToggleBtn)
+			if purchased then tile.flashSheen(refs.QuickSlots[activeSlotIndex].Button) end
+		end
+	end
+	previousCount, previousCash = count or previousCount, cash
 end
 
 local function onInputBegan(input: InputObject, gp: boolean)
@@ -219,6 +237,7 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 	end)
 	on(refs.ToysToggleBtn.Activated, ToybarAndShopUi.ToggleShop)
 	on(refs.CloseBtn.Activated, ToybarAndShopUi.CloseShop)
+	require(script.Parent.Parent.Physics.CameraDirector).bindFire(refs.UseToyBtn)
 	on(refs.UseToyBtn.Activated, ToybarAndShopUi.UseEquippedToy)
 	on(refs.SpawnCarBtn.Activated, function()
 		if os.clock() - lastCarSpawnAt < 0.5 then return end
@@ -254,6 +273,7 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 end
 
 function ToybarAndShopUi.Destroy()
+	previousCount, previousCash = nil, nil
 	ModalManager.Unregister(MODAL_ID)
 	local refs = uiRefs
 	initialized, shopOpen, uiRefs = false, false, nil

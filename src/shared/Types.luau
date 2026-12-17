@@ -109,6 +109,7 @@ export type VoiceLinePayload = {
 }
 
 export type VfxImpactPayload = {
+	AttackerUserId: number?,
 	Position: Vector3,
 	Normal: Vector3,
 	Intensity: number,

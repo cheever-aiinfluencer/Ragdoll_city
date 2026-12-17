@@ -11,6 +11,7 @@ export type ModalCallbacks = {
 	FocusTarget: GuiObject?,
 }
 
+local Motion = require(script.Parent.ModalMotion)
 local ModalManager = {}
 
 local CLOSE_ACTION = "RagdollModalManagerCloseB"
@@ -109,6 +110,7 @@ end
 function ModalManager.Unregister(id: string)
 	registry[id] = nil
 	if activeId == id then
+		Motion.stop()
 		activeId = nil
 		clearGamepadFocusIfIdle()
 		notify(nil)
@@ -148,6 +150,7 @@ function ModalManager.GetActiveId(): string?
 end
 
 function ModalManager.Open(id: string)
+	Motion.stop()
 	ensureBound()
 	for otherId, entry in registry do
 		if otherId ~= id and entry.IsOpen() then
@@ -159,6 +162,7 @@ function ModalManager.Open(id: string)
 	local entry = registry[id]
 	if entry and entry.FocusTarget then
 		applyGamepadFocus(entry.FocusTarget)
+		Motion.play(entry.FocusTarget, nil)
 	end
 	notify(id)
 end
@@ -171,17 +175,21 @@ function ModalManager.Close(id: string?)
 		return
 	end
 	local entry = registry[targetId]
-	if entry and entry.IsOpen() then
-		pcall(entry.Close)
+	local function finish()
+		if entry and entry.IsOpen() then pcall(entry.Close) end
+		if activeId == targetId then activeId = nil end
+		clearGamepadFocusIfIdle()
+		notify(ModalManager.GetActiveId())
 	end
-	if activeId == targetId then
-		activeId = nil
+	if entry and entry.IsOpen() and activeId == targetId then
+		Motion.play(entry.FocusTarget, finish)
+	else
+		finish()
 	end
-	clearGamepadFocusIfIdle()
-	notify(ModalManager.GetActiveId())
 end
 
 function ModalManager.CloseAll()
+	Motion.stop()
 	for _, entry in registry do
 		if entry.IsOpen() then
 			pcall(entry.Close)

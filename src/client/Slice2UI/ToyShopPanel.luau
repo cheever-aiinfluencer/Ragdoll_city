@@ -109,8 +109,8 @@ local function buildCard(gridHost: ScrollingFrame, toyId: string, idx: number, s
 	buildIconBadge(card, toyId, spec)
 
 	local tInfo = TIERS[spec.Tier] or TIERS[1]
-	makeTag(card, tInfo.Text, UDim2.fromOffset(48, 16), UDim2.new(1, -56, 0, 8), 8, 10, tInfo.Color, C.PanelBg, 4)
-	makeText(card, spec.Name, UDim2.new(1, -114, 0, 18), UDim2.fromOffset(54, 7), 10, 13, true, C.TextMain)
+	makeTag(card, tInfo.Text, UDim2.fromOffset(36, 16), UDim2.new(1, -44, 0, 8), 8, 10, tInfo.Color, C.PanelBg, 4)
+	makeText(card, spec.Name, UDim2.new(1, -101, 0, 18), UDim2.fromOffset(54, 7), 9, 13, true, C.TextMain)
 	makeText(card, string.format("DMG %d  ·  RNG %d", spec.Damage, spec.Range), UDim2.new(1, -64, 0, 16), UDim2.fromOffset(54, 27), 9, 11, true, C.SlowMoCyan)
 	local desc = makeText(card, spec.Desc, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 50), 9, 11, false, C.TextMuted)
 	desc.TextWrapped = true
@@ -141,14 +141,13 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	UiTheme.attachResponsiveScale(modal, conns)
 
 	makeBox(modal, UDim2.fromOffset(4, 24), UDim2.fromOffset(16, 14), C.AccentGold, 0, 2)
-	makeText(modal, "ARSENAL", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
+	local unlockedLbl = makeText(modal, "Arsenal · 4/21", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
 	local garageBtn = UiTheme.makeButton(modal, "GARAGE [N]", C.AccentGold, UDim2.fromOffset(102, 28), 11, 8)
 	garageBtn.Name, garageBtn.Position, garageBtn.TextColor3 = "ArsenalGarageBtn", UDim2.fromOffset(244, 12), C.PanelBg
 	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 15)
 	local carBtn = UiTheme.makeButton(modal, "+ CAR", C.AccentOrange, UDim2.fromOffset(72, 28), 11, 8)
 	carBtn.Name, carBtn.Position = "SpawnCarModalBtn", UDim2.fromOffset(352, 12)
-	local unlockedPill = UiTheme.makePill(modal, UDim2.fromOffset(124, 28), UDim2.new(1, -284, 0, 12), 8, 2)
-	local unlockedLbl = makeText(unlockedPill, "4 / 21 UNLOCKED", UDim2.fromScale(1, 1), UDim2.new(), 9, 11, true, C.TextMuted, true)
+	unlockedLbl.Name = "ArsenalCount"
 	local cashPill = UiTheme.makePill(modal, UDim2.fromOffset(102, 28), UDim2.new(1, -154, 0, 12), 8, 2)
 	local cashLbl = makeText(cashPill, "$0", UDim2.fromScale(1, 1), UDim2.new(), 10, 14, true, C.CashGreen, true)
 	local closeBtn = UiTheme.makeButton(modal, "X", C.AccentRed, UDim2.fromOffset(32, 30), 14, 8)

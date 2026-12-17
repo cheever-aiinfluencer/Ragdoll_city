@@ -24,12 +24,13 @@ export type HudDeps = {
 
 local HudController = {}
 local deps: HudDeps = {}
-local initialized, cleanModeEnabled, xrayEnabled, unlockPulseActive = false, GameConfig.Maturity.DefaultVfxMode == "CleanXRay", false, false
-local toastSeq = 0
+local initialized, cleanModeEnabled, xrayEnabled = false, GameConfig.Maturity.DefaultVfxMode == "CleanXRay", false
+local Feedback = require(script.Parent.HudFeedback)
+local ReceiptQueue = require(script.Parent.ReceiptQueue)
 local connections: { RBXScriptConnection } = {}
-local screenGui: ScreenGui?, unlockPulseTween: Tween? = nil, nil
+local screenGui: ScreenGui? = nil
 local topLeft: HudPanels.TopLeftRefs?, topRight: HudPanels.TopRightRefs? = nil, nil
-local toastFrame: Frame?, toastLabel: TextLabel? = nil, nil
+local enqueue: ((string, string) -> ())? = nil
 
 local function formatMoney(amount: number): string
 	local r = math.max(0, math.floor(amount))
@@ -53,25 +54,14 @@ local function openArsenalShop()
 	end
 end
 
-local function setUnlockPulse(stroke: UIStroke, active: boolean)
-	if active == unlockPulseActive then return end
-	unlockPulseActive = active
-	if unlockPulseTween then unlockPulseTween:Cancel(); unlockPulseTween = nil end
+local function setReadyStroke(stroke: UIStroke, active: boolean)
 	stroke.Color = UiTheme.Colors.AccentGold
-	if active then
-		stroke.Thickness, stroke.Transparency = 1.6, 0.05
-		local tw = TweenService:Create(stroke, TweenInfo.new(0.65, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
-			Thickness = 2.6, Transparency = 0.45,
-		})
-		unlockPulseTween = tw; tw:Play()
-	else
-		stroke.Thickness, stroke.Transparency = 1.5, 0.35
-	end
+	stroke.Thickness, stroke.Transparency = if active then 2 else 1.5, if active then 0.05 else 0.35
 end
 
 local function applyUnlockGoal(ug: HudPanels.UnlockGoalRefs, snapshot: Types.HudSnapshot)
 	local nextUnlock = (snapshot :: any).NextUnlock
-	local barTi = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	local barTi = TweenInfo.new(if Feedback.motion() then 0.28 else 0, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	if typeof(nextUnlock) == "table" and typeof(nextUnlock.Name) == "string" and typeof(nextUnlock.Cost) == "number" then
 		local curCash = if typeof(nextUnlock.Cash) == "number" then nextUnlock.Cash else snapshot.Cash
 		local cost = math.max(1, nextUnlock.Cost)
@@ -81,17 +71,17 @@ local function applyUnlockGoal(ug: HudPanels.UnlockGoalRefs, snapshot: Types.Hud
 		if ready then
 			ug.Title.Text, ug.Title.TextColor3 = "🏆 READY! Click to Buy", UiTheme.Colors.CashGreen
 			ug.CostLabel.TextColor3 = UiTheme.Colors.AccentGold
-			setUnlockPulse(ug.Stroke, true)
+			setReadyStroke(ug.Stroke, true)
 		else
 			ug.Title.Text, ug.Title.TextColor3 = "🏆 Unlock: " .. nextUnlock.Name, UiTheme.Colors.AccentGold
 			ug.CostLabel.TextColor3 = UiTheme.Colors.TextMuted
-			setUnlockPulse(ug.Stroke, false)
+			setReadyStroke(ug.Stroke, false)
 		end
 	else
 		ug.Title.Text, ug.Title.TextColor3 = "🏆 ALL 21 WEAPONS UNLOCKED!", UiTheme.Colors.AccentGold
 		ug.CostLabel.Text, ug.CostLabel.TextColor3 = "MAXED", UiTheme.Colors.AccentGold
 		TweenService:Create(ug.BarFill, barTi, { Size = UDim2.fromScale(1, 1) }):Play()
-		setUnlockPulse(ug.Stroke, false)
+		setReadyStroke(ug.Stroke, false)
 		ug.Stroke.Transparency = 0.15
 	end
 end
@@ -101,23 +91,7 @@ function HudController.SetSlowMoIndicator(active: boolean)
 end
 
 function HudController.ShowToast(message: string, accent: "Info" | "Reward" | "Alert")
-	if not (toastFrame and toastLabel) then return end
-	toastSeq += 1
-	local mySeq = toastSeq
-	toastFrame.BackgroundColor3 = if accent == "Reward" then UiTheme.Colors.ToastReward elseif accent == "Alert" then UiTheme.Colors.ToastAlert else UiTheme.Colors.ToastInfo
-	toastLabel.Text, toastFrame.Position, toastFrame.Visible = message, UDim2.new(0.5, 0, 0, -44), true
-	local character = Players.LocalPlayer.Character
-	local hum = character and character:FindFirstChildOfClass("Humanoid")
-	local seated = hum and hum.SeatPart ~= nil
-	local destination = if seated then UDim2.new(.5,0,1,-62) else UDim2.new(.5,0,0,58)
-	if seated then toastFrame.Position = UDim2.new(.5,0,1,4) end
-	TweenService:Create(toastFrame, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Position = destination }):Play()
-	task.delay(2.8, function()
-		if toastSeq ~= mySeq or not toastFrame then return end
-		local hideTween = TweenService:Create(toastFrame, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = if seated then UDim2.new(.5,0,1,4) else UDim2.new(.5,0,0,-48) })
-		hideTween:Play()
-		hideTween.Completed:Once(function() if toastSeq == mySeq and toastFrame then toastFrame.Visible = false end end)
-	end)
+	if enqueue then enqueue(message, accent) end
 end
 
 local function applyWantedStars(stars: number)
@@ -131,10 +105,12 @@ local function applyWantedStars(stars: number)
 		if row and row:IsA("Frame") then row.Visible = count > 0 end
 	end
 	for i, star in topLeft.StarLabels do
+		Feedback.star(star, i <= count)
 		star.TextColor3 = if i <= count then UiTheme.Colors.StarLit else UiTheme.Colors.StarDim
 	end
 	for i, starImg in topLeft.StarImages do
 		local lit = i <= count
+		Feedback.star(starImg, lit)
 		starImg.ImageColor3 = if lit then Color3.new(1, 1, 1) else UiTheme.Colors.StarDim
 		starImg.ImageTransparency = if lit then 0 else 0.55
 	end
@@ -142,7 +118,7 @@ end
 
 function HudController.ApplySnapshot(snapshot: Types.HudSnapshot)
 	if topLeft then
-		topLeft.CashLabel.Text = formatMoney(snapshot.Cash)
+		Feedback.cash(topLeft.CashLabel, snapshot.Cash, formatMoney)
 		topLeft.DummyCountLabel.Text = string.format("Dummies: %d", snapshot.ActiveDummyCount)
 		topLeft.SlowMoBadge.Visible = snapshot.SlowMoActive
 		applyWantedStars(snapshot.WantedStars)
@@ -183,7 +159,7 @@ function HudController.Init(hudDeps: HudDeps?)
 	notices.Name, notices.DisplayOrder, notices.ResetOnSpawn = "CityReceipts", 100, false
 	notices.ScreenInsets, notices.Parent = Enum.ScreenInsets.CoreUISafeInsets, gui.Parent
 	gui.Destroying:Once(function() notices:Destroy() end)
-	toastFrame, toastLabel = HudPanels.buildToast(notices, connections)
+	enqueue = ReceiptQueue(HudPanels.buildToast(notices, connections))
 
 	if topRight then
 		local tr = topRight
@@ -217,12 +193,11 @@ function HudController.Init(hudDeps: HudDeps?)
 end
 
 function HudController.Destroy()
-	if unlockPulseTween then unlockPulseTween:Cancel(); unlockPulseTween = nil end
-	unlockPulseActive = false
+	enqueue = nil
 	for _, conn in connections do conn:Disconnect() end
 	table.clear(connections)
 	if screenGui then screenGui:Destroy(); screenGui = nil end
-	topLeft, topRight, toastFrame, toastLabel, initialized = nil, nil, nil, nil, false
+	topLeft, topRight, initialized = nil, nil, false
 end
 
 return HudController

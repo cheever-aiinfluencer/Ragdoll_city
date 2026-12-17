@@ -1,6 +1,9 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-- **Growth plan Wave 2 (Dec 16)** Local only. Street greeting, optional friend clothing and names, progressive HUD, fresh 7-step route, $60 street bonus and 45s starter trial. Fresh unlock bonus split $20 now + $80 at register, normal $120 register payout unchanged. Stop before Wave 3.
+## Growth Master Plan — Wave 3 implemented locally, Wave 4 pending
+- **Wave 3 (Dec 16)** Five audio groups, street bed, layered fracture, vehicle audio, ducking, one FOV owner, shoulder aim, Reduced Motion, cash and star feedback, receipt queue, modal motion and compact Arsenal. See WAVE3.md for test findings. No push or publish.
+- **Wave 3 checks** Rojo build, Selene clean, Lune 12/12. Studio 75418939513887, phone and desktop captures. Full audio calibration, physical controls, doorway clearance and multiplayer remain open.
+- **Growth plan Wave 2 (Dec 16)** Local only. Street greeting, optional friend clothing and names, progressive HUD, fresh 7-step route, $60 street bonus and 45s starter trial. Fresh unlock bonus split $20 now + $80 at register, normal $120 register payout unchanged.
 - **Wave 2 checks** 150 scripts matched disk, Rojo 34873 and Studio 75418939513887. Build, Selene, Lune 12/12 passed. Four viewports, taunt, $20/$75 progress, register, car, ramp, lab, steps 1–10 logged once. Staged car and lab positions. Phone simulation verified Skip, claim and trial restore. Returned to Edit.
 - **Wave 2 gaps** Real friends, audible TTS, physical devices, controller retest, multiplayer, saved rejoin, production analytics and retention unverified. Studio profile API disabled.
 - **Growth plan Wave 1 (Dec 16)** Local only. Lighting, small fixture/gear shadows, 6s reachable ramp cue, server flip, respawn restore, lab route/mixer/bay fixes, modal focus, session funnel + 10/30min timers. No schema or payout changes.
@@ -10,6 +13,7 @@
 - **Playtest** Walked to Burger Blitz, +$120, unlock to $160, car call to $260, drove on desktop. Simulated 666×374 Tasks, Drive and Exit, $610 after first seat. Staged NPC states and impact event. Real touch steering, multiplayer, persistence and retention unverified. Next test a first ramp and immediate retry.
 - **HUD slice (Dec 16)** 141 Luau files. Rojo build, Selene and Lune 10/10 passed. Studio desktop and simulated phone checks through register, unlock and car call. Staged seat test. No publish.
 - **Rojo:** Running on `localhost:34873` (`start-rojo.bat`). Studio returned to **Edit mode**.
+## Original roadmap — historical milestones, separate from the Growth Master Plan
 - **Wave 1 (Aim, Lanyard, Arsenal & 4-Platform Input):** DONE & Studio-verified — 4-corner neon Auto-Aim reticle (old giant `"AUTO"` circle removed), Hold-`[R]` Lanyard (`Attach`/`Drag`/`Throw`/`Tie`, `0` leaks), 21-weapon 5-category Arsenal with 3D handheld models, `ModalManager`, Desktop/Touch/Gamepad bindings.
 - **Wave 2 (GTA Driving, Ramps, Trees & Cash Juice):** DONE & Studio-verified — fast GTA driving + drift smoke (`TrafficDriver` NPC bypass preserved), bottom-right Speedometer & `[Q]` CITY FM radio HUD, 4 grounded yellow-chevron Stunt Ramps, 12 snapping destructible street trees, flying `$` Cash Bursts, 5-min City Paycheck, top-right `🏆 Unlock: Next Item` pill.
 - **Wave 3 (Enterable Stores, Robbery & Rival Gangs):** DONE & Studio-verified — enterable `BURGER BLITZ`, `DONUTS`, `CITY BANK` (barred Gold Vault), and `AUTO SHOP` (rollup garage) with 5 working `[E]` doors, 4 Hold-`[E]` robberies + alarms + Wanted heat, and Rival Lowrider Street Gangs (`Crimson Vipers` & `Violet Kings`).

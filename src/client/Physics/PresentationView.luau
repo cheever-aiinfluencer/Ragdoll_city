@@ -19,11 +19,12 @@ function View.blocked(allowSeat: boolean?): boolean
 		or Modal.IsAnyOpen()
 end
 
-function View.allowMotion(): boolean
+function View.allowMotion(ui: boolean?): boolean
+	if GuiService.ReducedMotionEnabled or Players.LocalPlayer:GetAttribute("ReducedMotion") == true then return false end
+	if ui then return true end
 	local cam = workspace.CurrentCamera
 	return cam ~= nil
 		and cam.CameraType ~= Enum.CameraType.Scriptable
-		and not GuiService.ReducedMotionEnabled
 		and not View.blocked()
 end
 

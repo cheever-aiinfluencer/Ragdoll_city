@@ -1,5 +1,6 @@
 --!strict
 local TweenService = game:GetService("TweenService")
+local View = require(script.Parent.Parent.Physics.PresentationView)
 local DockTile = {}
 local colors = {
 	B = Color3.fromRGB(44, 158, 255),
@@ -12,6 +13,28 @@ local function round(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius)
 	corner.Parent = parent
+end
+
+function DockTile.flashSheen(btn: GuiObject)
+	if btn:FindFirstChild("UnlockSheen") or not View.allowMotion(true) then
+		return
+	end
+	local glow = Instance.new("Frame")
+	glow.Name, glow.Size, glow.BackgroundTransparency, glow.ZIndex =
+		"UnlockSheen", UDim2.fromScale(1, 1), 0.35, btn.ZIndex + 10
+	glow.BorderSizePixel, glow.BackgroundColor3, glow.Parent = 0, Color3.new(1, 1, 1), btn
+	round(glow, 14)
+	local g = Instance.new("UIGradient")
+	g.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.35, 1),
+		NumberSequenceKeypoint.new(0.5, 0.1),
+		NumberSequenceKeypoint.new(0.65, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	g.Rotation, g.Offset, g.Parent = 20, Vector2.new(-1, 0), glow
+	TweenService:Create(g, TweenInfo.new(0.24, Enum.EasingStyle.Linear), { Offset = Vector2.new(1, 0) }):Play()
+	game:GetService("Debris"):AddItem(glow, 0.25)
 end
 
 function DockTile.decorate(btn: TextButton, image: string?, key: string, title: string, accent: Color3)
@@ -51,6 +74,10 @@ function DockTile.decorate(btn: TextButton, image: string?, key: string, title: 
 	local scale = Instance.new("UIScale")
 	scale.Parent = face
 	local function pulse(value: number)
+		if not View.allowMotion(true) then
+			scale.Scale = 1
+			return
+		end
 		TweenService:Create(scale, TweenInfo.new(0.11, Enum.EasingStyle.Quad), { Scale = value }):Play()
 	end
 	btn.MouseEnter:Connect(function()

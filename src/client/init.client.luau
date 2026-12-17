@@ -28,6 +28,7 @@ local InputBinder = require(UIFolder:WaitForChild("InputBinder", 10))
 
 -- 0. Unified Modal Manager (strict 1-modal-at-a-time + Esc / Gamepad B)
 ModalManager.Init()
+require(script:WaitForChild("Audio"):WaitForChild("AudioMixController")).Init(ModalManager)
 
 -- 1. Physics & VFX clients (InputBinder owns keybindings to prevent double triggers)
 AutoAimController.Init()

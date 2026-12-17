@@ -136,6 +136,7 @@ local function buildReticleGui()
 end
 
 local View = require(script.Parent.PresentationView)
+local Director = require(script.Parent.CameraDirector)
 
 local function updateReticleVisual(dt: number)
 	local gui, root, cam = reticleGui, reticleRoot, Workspace.CurrentCamera
@@ -147,6 +148,7 @@ local function updateReticleVisual(dt: number)
 	local centerPos = Vector2.new(vpSize.X * 0.5, vpSize.Y * 0.5)
 	if not hasScreenPos then currentScreenPos, hasScreenPos = centerPos, true end
 	local goalPos, goalSize, color, barTrans, dotTrans = centerPos, IDLE_BOX_SIZE, IDLE_COLOR, 1, 0.34
+	local motion = View.allowMotion(true)
 	local cur = AutoAimController.GetLockedTarget()
 	if cur then
 		local vp, onScreen = cam:WorldToViewportPoint(cur.Part.Position)
@@ -154,14 +156,14 @@ local function updateReticleVisual(dt: number)
 			if cur.Model ~= lastLockedInst then lastLockedInst, acquirePop = cur.Model, 8 end
 			goalPos = Vector2.new(math.clamp(vp.X, 24, math.max(24, vpSize.X - 24)), math.clamp(vp.Y, 24, math.max(24, vpSize.Y - 24)))
 			pulsePhase, acquirePop = (pulsePhase + dt * 5.0) % (math.pi * 2), math.max(0, acquirePop - dt * 42)
-			goalSize, color, barTrans, dotTrans = LOCK_BOX_SIZE + acquirePop + math.sin(pulsePhase) * 1.4, KIND_COLORS[cur.Kind], 0.06, 0.04
+			goalSize, color, barTrans, dotTrans = LOCK_BOX_SIZE + (if motion then acquirePop + math.sin(pulsePhase) * 1.4 else 0), KIND_COLORS[cur.Kind], 0.06, 0.04
 		else lastLockedInst = nil end
 	else lastLockedInst = nil end
 	if not lastLockedInst then
 		gui.Enabled = not View.overAvatar(cam, centerPos)
 		currentScreenPos, currentBoxSize = centerPos, IDLE_BOX_SIZE
 	end
-	local alpha = if dt > 0 and not game:GetService("GuiService").ReducedMotionEnabled then (1 - math.exp(-dt * GLIDE_SPEED)) else 1
+	local alpha = if dt > 0 and motion then (1 - math.exp(-dt * GLIDE_SPEED)) else 1
 	currentScreenPos, currentBoxSize = currentScreenPos:Lerp(goalPos, alpha), currentBoxSize + (goalSize - currentBoxSize) * alpha
 	local sz = math.round(currentBoxSize)
 	root.Position, root.Size = UDim2.fromOffset(math.round(currentScreenPos.X), math.round(currentScreenPos.Y)), UDim2.fromOffset(sz, sz)
@@ -177,6 +179,7 @@ function AutoAimController.SetEnabled(nextEnabled: boolean)
 end
 function AutoAimController.IsEnabled(): boolean return enabled end
 function AutoAimController.SetToolContext(toolId: string?, rangeOverride: number?)
+	Director.setTool(toolId)
 	_activeToolId, activeRange, scanAccum = toolId, if type(rangeOverride) == "number" and rangeOverride > 2 then rangeOverride else DEFAULT_RANGE, SCAN_INTERVAL_SEC
 end
 function AutoAimController.GetLockedTarget(): LockedTarget?

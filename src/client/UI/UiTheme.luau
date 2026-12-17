@@ -158,6 +158,7 @@ function UiTheme.attachResponsiveScale(panel: GuiObject, connections: { RBXScrip
 		if not cam then return end
 		local vp = cam.ViewportSize
 		uiScale.Scale = math.clamp(math.min(vp.X / 1280, vp.Y / 720), minimum or 0.65, 1.12)
+		uiScale:SetAttribute("ResponsiveScale",uiScale.Scale)
 	end
 	refresh()
 	local cam = Workspace.CurrentCamera

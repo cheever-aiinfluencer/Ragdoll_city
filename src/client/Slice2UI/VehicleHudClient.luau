@@ -3,7 +3,8 @@
 
 local ContextActionService, GuiService = game:GetService("ContextActionService"), game:GetService("GuiService")
 local Players, ReplicatedStorage, RunService = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService")
-local SoundService, UserInputService = game:GetService("SoundService"), game:GetService("UserInputService")
+local Mix = require(script.Parent.Parent.Audio.AudioMixController)
+local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
@@ -26,7 +27,7 @@ local VehicleHudClient = {}
 local conns: { RBXScriptConnection }, charConns: { RBXScriptConnection } = {}, {}
 local gui: ScreenGui?, card: Frame?, titleLbl: TextLabel?, speedLbl: TextLabel?, gearLbl: TextLabel? = nil, nil, nil, nil, nil
 local rpmFill: Frame?, driftPill: Frame?, radioBtn: TextButton?, radioStroke: UIStroke? = nil, nil, nil, nil
-local audioGroup: SoundGroup?, sndBeat: Sound?, sndLead: Sound?, sndStatic: Sound?, sndSkid: Sound?, sndClick: Sound? = nil, nil, nil, nil, nil, nil
+local engine: Sound?, sndBeat: Sound?, sndLead: Sound?, sndStatic: Sound?, sndSkid: Sound?, sndClick: Sound? = nil, nil, nil, nil, nil, nil
 local leadEq: EqualizerSoundEffect? = nil
 local activeSeat: VehicleSeat?, activeChassis: BasePart?, activeModel: Model? = nil, nil, nil
 local activeMaxSpd, smoothMph, stationIdx, beatTimer, beatStep = 64, 0, 1, 0, 0
@@ -45,16 +46,20 @@ local function addEq(parent: Sound, lo: number, mid: number, hi: number): Equali
 	local eq = Instance.new("EqualizerSoundEffect"); eq.LowGain, eq.MidGain, eq.HighGain, eq.Parent = lo, mid, hi, parent; return eq
 end
 
+local lastVelocity = Vector3.zero
 local function buildAudio()
-	local g = Instance.new("SoundGroup"); g.Name, g.Volume, g.Parent = "VehicleHudAudio", 1, SoundService; audioGroup = g
+	local g = Mix.groups.Music
+	local hum = makeSound("Engine", "rbxasset://sounds/action_falling.ogg", 0.16, true, Mix.groups.Vehicle)
+	addEq(hum, 4, -9, -25)
+	engine = hum
 	sndBeat = makeSound("RadioBeat", "rbxasset://sounds/bass.wav", 0.14, false, g)
 	local lead = makeSound("RadioLead", "rbxasset://sounds/electronicpingshort.wav", 0.08, false, g)
 	local rev = Instance.new("ReverbSoundEffect"); rev.DecayTime, rev.DryLevel, rev.WetLevel, rev.Parent = 1.2, 0, -9, lead
 	sndLead, leadEq = lead, addEq(lead, 0, 2, -4)
 	local stat = makeSound("RadioStatic", "rbxasset://sounds/action_falling.mp3", 0, true, g); addEq(stat, -22, 4, -14); sndStatic = stat
-	local skid = makeSound("TireSkid", "rbxasset://sounds/action_falling.mp3", 0, true, g); addEq(skid, -26, 9, 4)
+	local skid = makeSound("TireSkid", "rbxasset://sounds/action_swim.mp3", 0, true, Mix.groups.Vehicle); addEq(skid, -26, 9, 4)
 	local dist = Instance.new("DistortionSoundEffect"); dist.Level, dist.Parent = 0.35, skid; sndSkid = skid
-	sndClick = makeSound("RadioClick", "rbxasset://sounds/button.wav", 0.16, false, g)
+	sndClick = makeSound("RadioClick", "rbxasset://sounds/button.wav", 0.16, false, Mix.groups.UI)
 end
 
 local function setLocalTireSmoke(on: boolean)
@@ -96,6 +101,7 @@ local function updateCardPosition()
 end
 
 local function stopAllAudio()
+	if engine then engine:Stop() end
 	if sndStatic and sndStatic.IsPlaying then sndStatic:Stop() end
 	if sndSkid and sndSkid.IsPlaying then sndSkid:Stop() end; setLocalTireSmoke(false)
 end
@@ -103,6 +109,8 @@ end
 local function setSeatedVehicle(seat: BasePart?)
 	if seat and seat:IsA("VehicleSeat") then
 		activeSeat = seat
+		lastVelocity = seat.AssemblyLinearVelocity
+		if engine then engine:Play() end
 		local mdl = seat:FindFirstAncestorOfClass("Model"); activeModel = mdl
 		activeChassis = if mdl and mdl.PrimaryPart then mdl.PrimaryPart elseif mdl then mdl:FindFirstChild("Chassis") :: BasePart? else seat
 		local vId = if mdl then tostring(mdl:GetAttribute("VehicleId") or "CitySedan") else "CitySedan"
@@ -182,6 +190,9 @@ local function onRenderStep(dt: number)
 	smoothMph += (vel.Magnitude * MPH_SCALE - smoothMph) * math.clamp(dt * 12, 0, 1)
 	local fwdSpd, latSpd = vel:Dot(cf.LookVector), math.abs(vel:Dot(cf.RightVector))
 	local ratio = math.clamp(vel.Magnitude / math.max(activeMaxSpd, 1), 0, 1)
+	if engine then engine.PlaybackSpeed = 0.8 + 0.6 * ratio end
+	if lastVelocity.Magnitude > 34 and lastVelocity.Magnitude - vel.Magnitude > 22 then Mix.crash() end
+	lastVelocity = vel
 	local serverDrift = activeModel ~= nil and activeModel:GetAttribute("Drifting") == true
 	local isDrifting = latSpd > 12 or serverDrift or VehicleDriveClient.IsDrifting() or (handbrakeHeld and vel.Magnitude > 18)
 	if speedLbl then speedLbl.Text = tostring(math.floor(smoothMph + 0.5)) end
@@ -249,7 +260,7 @@ function VehicleHudClient.Destroy()
 	for _, c in conns do c:Disconnect() end; table.clear(conns)
 	for _, c in charConns do c:Disconnect() end; table.clear(charConns)
 	stopAllAudio()
-	if audioGroup then audioGroup:Destroy(); audioGroup = nil end
+	for _, sound in {engine, sndBeat, sndLead, sndStatic, sndSkid, sndClick} do sound:Destroy() end
 	if gui then gui:Destroy(); gui = nil end
 	card, titleLbl, speedLbl, gearLbl, rpmFill, driftPill, radioBtn, radioStroke = nil, nil, nil, nil, nil, nil, nil, nil
 	activeSeat, activeChassis, activeModel, handbrakeHeld = nil, nil, nil, false

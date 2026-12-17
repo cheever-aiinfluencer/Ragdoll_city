@@ -82,8 +82,9 @@ end
 
 local function applyOpen(open: boolean, fromModalManager: boolean)
 	if isOpen == open then refreshChrome(); return end
+	if not open and not fromModalManager then ModalManager.Close(MODAL_ID); return end
 	isOpen = open; refreshChrome()
-	if not fromModalManager then if open then ModalManager.Open(MODAL_ID) else ModalManager.Close(MODAL_ID) end end
+	if not fromModalManager then ModalManager.Open(MODAL_ID) end
 end
 
 local function addToggleRow(parent: Instance, title: string, order: number, getVal: () -> boolean, onClick: () -> (), customText: ((boolean) -> string)?)
@@ -204,6 +205,12 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 	table.insert(connections, resetLabBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Lab") end))
 	table.insert(connections, clearStarsBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestMissionAction):FireServer("ClearStars") end))
 
+	addToggleRow(sPage, "Reduced Motion", 1, function()
+		return player:GetAttribute("ReducedMotion") == true
+	end, function()
+		player:SetAttribute("ReducedMotion", player:GetAttribute("ReducedMotion") ~= true)
+		refreshAll()
+	end)
 	addToggleRow(sPage, "Auto-Aim", 1, function() return autoAimOn end, function()
 		autoAimOn = not autoAimOn; if depsRef.OnAutoAimChanged then depsRef.OnAutoAimChanged(autoAimOn) end; refreshAll()
 	end)
