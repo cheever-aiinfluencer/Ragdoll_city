@@ -181,7 +181,7 @@ function TrapBuilderUi.Init(_deps: { [string]: any }?)
 	local focusTarget: GuiObject? = nil
 	if drawer and drawer:IsA("GuiObject") then
 		drawer.SelectionGroup = true
-		focusTarget = drawer:FindFirstChildWhichIsA("TextButton", true)
+		focusTarget = drawer:FindFirstChild("Part_" .. selectedPart, true) :: GuiObject?
 	end
 	ModalManager.Register(MODAL_ID, {
 		Close = closeBuildLocal,

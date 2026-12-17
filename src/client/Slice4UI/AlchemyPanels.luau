@@ -44,11 +44,11 @@ AlchemyPanels.BuildCodexTab = CodexPanel.BuildCodexTab
 AlchemyPanels.BuildScanTab = BodyScanPanel.BuildScanTab
 
 function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): MixerTabHandle
-	UiKit.Label(parent, "Header", "BASE SERUMS (PICK 2–3 TO BLEND)", UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 0), 10, Theme.TextMuted, Enum.Font.GothamBold)
+	UiKit.Label(parent, "Header", "BASE SERUMS (PICK 2–3 TO BLEND)", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 0), 14, Theme.TextSoft, Enum.Font.GothamBold)
 
-	local gridWrap = UiKit.Frame(parent, "SerumGrid", UDim2.new(1, 0, 0, 94), UDim2.fromOffset(0, 18), Theme.BgCard, 1)
+	local gridWrap = UiKit.Frame(parent, "SerumGrid", UDim2.new(1, 0, 0, 118), UDim2.fromOffset(0, 25), Theme.BgCard, 1)
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.new(0.25, -4, 0, 44)
+	grid.CellSize = UDim2.new(0.25, -5, 0, 56)
 	grid.CellPadding = UDim2.fromOffset(5, 5)
 	grid.FillDirectionMaxCells = 4
 	grid.SortOrder = Enum.SortOrder.LayoutOrder
@@ -62,41 +62,41 @@ function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): 
 		UiKit.Corner(btn, 7)
 		local stroke = UiKit.Stroke(btn, def.Color, 1.2, 0.45)
 
-		local strip = UiKit.Frame(btn, "Strip", UDim2.new(1, -10, 0, 3), UDim2.fromOffset(5, 4), def.Color)
+		local strip = UiKit.Frame(btn, "Strip", UDim2.new(1, -40, 0, 5), UDim2.fromOffset(5, 4), def.Color)
 		UiKit.Corner(strip, 2)
-		UiKit.Label(btn, "Name", def.Name, UDim2.new(1, -8, 0, 18), UDim2.fromOffset(4, 11), 11, Theme.TextBright, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+		UiKit.Label(btn, "Name", def.Name, UDim2.new(1, -8, 0, 18), UDim2.fromOffset(4, 13), 15, Theme.TextBright, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
 		local tag = if def.Scale ~= 1 then string.format("%.2gx Size", def.Scale) else string.format("%.2gx Pitch", def.VoicePitch)
-		UiKit.Label(btn, "Meta", tag, UDim2.new(1, -8, 0, 12), UDim2.fromOffset(4, 28), 9, Theme.TextSoft, Enum.Font.GothamMedium, Enum.TextXAlignment.Center)
-		local badge = UiKit.Label(btn, "Order", "", UDim2.fromOffset(18, 14), UDim2.new(1, -20, 0, 2), 9, def.Color, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		UiKit.Label(btn, "Meta", tag, UDim2.new(1, -8, 0, 18), UDim2.fromOffset(4, 33), 13, Theme.TextSoft, Enum.Font.GothamMedium, Enum.TextXAlignment.Center)
+		local badge = UiKit.Label(btn, "Order", "", UDim2.fromOffset(27, 15), UDim2.new(1, -32, 0, 0), 12, def.Color, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
-		btn.MouseButton1Click:Connect(function()
+		btn.Activated:Connect(function()
 			callbacks.OnToggleSerum(sid)
 		end)
 		serumTiles[sid] = { Btn = btn, Stroke = stroke, Badge = badge, Def = def }
 	end
 
 	-- 3 visual blend slots + Clear button
-	local slotRow = UiKit.Frame(parent, "BlendRow", UDim2.new(1, 0, 0, 46), UDim2.fromOffset(0, 118), Theme.BgCard, 1)
+	local slotRow = UiKit.Frame(parent, "BlendRow", UDim2.new(1, 0, 0, 48), UDim2.fromOffset(0, 150), Theme.BgCard, 1)
 	local slots: { { Btn: TextButton, Stroke: UIStroke } } = {}
 	for i = 1, 3 do
-		local sBtn = UiKit.Button(slotRow, "Slot" .. i, "Slot " .. i, UDim2.fromOffset(92, 42), UDim2.fromOffset((i - 1) * 98, 2), Theme.BgSlot, 11, Theme.TextMuted)
+		local sBtn = UiKit.Button(slotRow, "Slot" .. i, "Slot " .. i, UDim2.new(0.25,-5,0,44), UDim2.new((i - 1) * 0.25,0,0,2), Theme.BgSlot, 14, Theme.TextMuted)
 		UiKit.Corner(sBtn, 7)
 		local sStroke = UiKit.Stroke(sBtn, Theme.StrokeMuted, 1.2)
-		sBtn.MouseButton1Click:Connect(function()
+		sBtn.Activated:Connect(function()
 			callbacks.OnRemoveSlot(i)
 		end)
 		table.insert(slots, { Btn = sBtn, Stroke = sStroke })
 	end
 
-	local clearBtn = UiKit.Button(slotRow, "ClearBtn", "CLEAR", UDim2.new(1, -296, 0, 42), UDim2.fromOffset(296, 2), Color3.fromRGB(52, 34, 52), 11, Theme.TextSoft)
+	local clearBtn = UiKit.Button(slotRow, "ClearBtn", "CLEAR", UDim2.new(0.25,-5,0,44), UDim2.new(0.75,0,0,2), Color3.fromRGB(87,39,64), 14, Theme.TextSoft)
 	UiKit.Corner(clearBtn, 7)
 	UiKit.Stroke(clearBtn, Color3.fromRGB(130, 75, 110), 1.2)
-	clearBtn.MouseButton1Click:Connect(function()
+	clearBtn.Activated:Connect(function()
 		callbacks.OnClear()
 	end)
 
 	-- 3 target mode pills
-	local modeRow = UiKit.Frame(parent, "ModeRow", UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, 170), Theme.BgCard, 1)
+	local modeRow = UiKit.Frame(parent, "ModeRow", UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 205), Theme.BgCard, 1)
 	local modeList = Instance.new("UIListLayout")
 	modeList.FillDirection = Enum.FillDirection.Horizontal
 	modeList.Padding = UDim.new(0, 6)
@@ -105,22 +105,25 @@ function AlchemyPanels.BuildMixerTab(parent: Frame, callbacks: MixerCallbacks): 
 
 	local modeBtns: { [string]: { Btn: TextButton, Stroke: UIStroke } } = {}
 	for idx, entry in TARGET_MODES do
-		local pill = UiKit.Button(modeRow, "Mode_" .. entry.Id, entry.Label, UDim2.new(1 / 3, -4, 1, 0), UDim2.new(), Theme.BgCardDim, 11, Theme.TextSoft)
+		local pill = UiKit.Button(modeRow, "Mode_" .. entry.Id, entry.Label, UDim2.new(1 / 3, -4, 1, 0), UDim2.new(), Theme.BgCardDim, 14, Theme.TextSoft)
 		pill.LayoutOrder = idx
+		pill.TextWrapped = true
 		UiKit.Corner(pill, 7)
 		local pStroke = UiKit.Stroke(pill, Theme.StrokeMuted, 1.2)
-		pill.MouseButton1Click:Connect(function()
+		pill.Activated:Connect(function()
 			callbacks.OnSelectMode(entry.Id)
 		end)
 		modeBtns[entry.Id] = { Btn = pill, Stroke = pStroke }
 	end
 
 	-- Live recipe preview & bright MIX & INJECT CTA
-	local previewLbl = UiKit.Label(parent, "Preview", "Select 2–3 serums above to mix", UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 208), 11, Theme.TextSoft, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
-	local mixBtn = UiKit.Button(parent, "MixBtn", "MIX & INJECT", UDim2.new(1, 0, 0, 40), UDim2.fromOffset(0, 234), Color3.fromRGB(0, 212, 185), 15, Color3.fromRGB(8, 16, 22))
+	local previewLbl = UiKit.Label(parent, "Preview", "Select 2–3 serums above to mix", UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 251), 14, Theme.TextSoft, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+	previewLbl.TextWrapped = true
+	local mixBtn = UiKit.Button(parent, "MixBtn", "MIX & INJECT", UDim2.new(1, 0, 0, 50), UDim2.fromOffset(0, 291), Color3.fromRGB(0, 212, 185), 18, Color3.fromRGB(8, 16, 22))
+	mixBtn.Font = Enum.Font.GothamBlack
 	UiKit.Corner(mixBtn, 9)
 	local mixStroke = UiKit.Stroke(mixBtn, Theme.NeonCyan, 1.8)
-	mixBtn.MouseButton1Click:Connect(function()
+	mixBtn.Activated:Connect(function()
 		callbacks.OnMix()
 	end)
 

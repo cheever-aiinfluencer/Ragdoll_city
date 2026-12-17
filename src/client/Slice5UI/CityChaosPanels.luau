@@ -46,29 +46,26 @@ local function setStroke(inst: GuiObject, color: Color3, thick: number, trans: n
 end
 
 function CityChaosPanels.BuildDistrictsTab(parent: Frame, conns: { RBXScriptConnection }, cb: PanelCallbacks)
-	makeBtn(parent, "QUICK TRAVEL: MAIN STREET", C.AccentBlue, UDim2.new(1, 0, 0, 32), nil, 12, 8, conns, function() cb.OnTeleportDistrict("MainStreet") end)
-	local listHost = UiTheme.makePanel(parent, UDim2.new(1, 0, 1, -40), UDim2.fromOffset(0, 40), nil, 1)
-	addList(listHost, Enum.FillDirection.Vertical, 8)
+	require(script.Parent.WorldDestinations)(parent,conns,cb.OnTeleportDistrict)
 
 	for idx, rawId in GameConfig.Districts.Order do
 		local districtId = rawId :: Types.DistrictId
 		local spec = GameConfig.Districts.Catalog[districtId]
 		if not spec then continue end
-		local card = UiTheme.makePanel(listHost, UDim2.new(1, 0, 0, 80), nil, C.PanelLight, 0.14, 9)
-		card.LayoutOrder = idx
-		UiTheme.addStroke(card, spec.Color, 1.3, 0.35)
-		UiTheme.makePanel(card, UDim2.new(0, 4, 1, -12), UDim2.fromOffset(6, 6), spec.Color, 0, 3)
-
-		local title = UiTheme.makeLabel(card, spec.Name, 13, true, C.TextMain)
-		title.Position, title.Size = UDim2.fromOffset(18, 6), UDim2.new(1, -26, 0, 18)
-		local sub = UiTheme.makeLabel(card, spec.Subtitle, 10, false, C.TextMuted)
-		sub.Position, sub.Size, sub.TextTruncate = UDim2.fromOffset(18, 24), UDim2.new(1, -26, 0, 14), Enum.TextTruncate.AtEnd
-
-		local row = UiTheme.makePanel(card, UDim2.new(1, -26, 0, 28), UDim2.fromOffset(18, 44), nil, 1)
-		addList(row, Enum.FillDirection.Horizontal, 6)
-		makeBtn(row, "GO", C.AccentBlue, UDim2.fromOffset(72, 26), nil, 11, 6, conns, function() cb.OnTeleportDistrict(districtId) end)
-		makeBtn(row, string.upper(spec.ActionLabel), C.AccentOrange, UDim2.fromOffset(196, 26), nil, 11, 6, conns, function() cb.OnDistrictAction(districtId) end)
-		makeBtn(row, "RESET", C.PanelBg, UDim2.fromOffset(92, 26), nil, 11, 6, conns, function() cb.OnResetDistrict(districtId) end)
+		local card = UiTheme.makePanel(parent,UDim2.new(1,0,0,104),UDim2.fromOffset(0,82+(idx-1)*114),C.PanelLight,0,10)
+		card.Name=districtId
+		UiTheme.addStroke(card, spec.Color, 1.5, 0.25)
+		local title = UiTheme.makeLabel(card,spec.Name,16,true,C.TextMain)
+		title.Position,title.Size,title.Font=UDim2.fromOffset(10,5),UDim2.new(1,-20,0,21),Enum.Font.GothamBlack
+		local sub=UiTheme.makeLabel(card,spec.Subtitle,12,false,C.TextMuted)
+		sub.Position,sub.Size=UDim2.fromOffset(10,26),UDim2.new(1,-20,0,19)
+		local row=UiTheme.makePanel(card,UDim2.new(1,-16,0,44),UDim2.fromOffset(8,52),nil,1)
+		addList(row,Enum.FillDirection.Horizontal,6)
+		local go=makeBtn(row,"GO",C.SlowMoCyan,UDim2.new(.2,-4,1,0),nil,13,8,conns,function() cb.OnTeleportDistrict(districtId) end)
+		go.Name,go.TextColor3="Travel"..districtId,C.PanelBg
+		local trigger=makeBtn(row,string.upper(spec.ActionLabel),spec.Color,UDim2.new(.55,-4,1,0),nil,12,8,conns,function() cb.OnDistrictAction(districtId) end)
+		trigger.TextColor3=C.PanelBg
+		makeBtn(row,"RESET",C.PanelBg,UDim2.new(.25,-4,1,0),nil,12,8,conns,function() cb.OnResetDistrict(districtId) end)
 	end
 end
 
@@ -90,10 +87,10 @@ function CityChaosPanels.BuildBreachTab(parent: Frame, conns: { RBXScriptConnect
 	statusLbl.Position, statusLbl.Size, statusLbl.TextTruncate = UDim2.fromOffset(0, 46), UDim2.new(1, 0, 0, 20), Enum.TextTruncate.AtEnd
 
 	local crateText = string.format("CLAIM BLUEPRINT CRATE (+$%d)", GameConfig.Breaches.RareCrateCash)
-	local crateBtn = makeBtn(parent, crateText, C.CashGreen, UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 94), 12, 8, conns, cb.OnClaimCrate)
+	local crateBtn = makeBtn(parent, crateText, C.CashGreen, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 94), 12, 8, conns, cb.OnClaimCrate)
 	crateBtn.TextColor3, crateBtn.Visible = C.PanelBg, false
 
-	local gridHost = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 166), UDim2.fromOffset(0, 130), nil, 1)
+	local gridHost = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 166), UDim2.fromOffset(0, 146), nil, 1)
 	local grid = Instance.new("UIGridLayout")
 	grid.CellSize, grid.CellPadding, grid.SortOrder = UDim2.new(0.5, -4, 0, 78), UDim2.fromOffset(8, 8), Enum.SortOrder.LayoutOrder
 	grid.Parent = gridHost
@@ -130,24 +127,24 @@ function CityChaosPanels.BuildBreachTab(parent: Frame, conns: { RBXScriptConnect
 end
 
 function CityChaosPanels.BuildCoopTab(parent: Frame, conns: { RBXScriptConnection }, cb: PanelCallbacks): CoopPanelHandle
-	local partyCard = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 74), nil, C.PanelLight, 0.14, 9)
+	local partyCard = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 90), nil, C.PanelLight, 0.14, 9)
 	UiTheme.addStroke(partyCard, C.AccentPurple, 1.3, 0.3)
 	UiTheme.addPadding(partyCard, 10, 7)
 
-	local partyStatus = UiTheme.makeLabel(partyCard, "SOLO SANDBOX", 13, true, C.TextMain)
+	local partyStatus = UiTheme.makeLabel(partyCard, "NO ACTIVE PARTY", 13, true, C.TextMain)
 	partyStatus.Size = UDim2.new(1, 0, 0, 18)
-	local btnRow = UiTheme.makePanel(partyCard, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 28), nil, 1)
+	local btnRow = UiTheme.makePanel(partyCard, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 28), nil, 1)
 	addList(btnRow, Enum.FillDirection.Horizontal, 6)
 
 	local coopBuild = false
-	local joinBtn = makeBtn(btnRow, "Create / Join", C.CashGreen, UDim2.fromOffset(118, 28), nil, 11, 7, conns, function() cb.OnCoopAction("CreateParty") end)
+	local joinBtn = makeBtn(btnRow, "Create / Join", C.CashGreen, UDim2.new(.32,-4,1,0), nil, 11, 7, conns, function() cb.OnCoopAction("CreateParty") end)
 	joinBtn.TextColor3 = C.PanelBg
-	makeBtn(btnRow, "Leave Party", C.AccentRed, UDim2.fromOffset(96, 28), nil, 11, 7, conns, function() cb.OnCoopAction("LeaveParty") end)
-	local buildBtn = makeBtn(btnRow, "Co-op Build: OFF", C.PanelBg, UDim2.fromOffset(154, 28), nil, 11, 7, conns, function()
+	makeBtn(btnRow, "Leave Party", C.AccentRed, UDim2.new(.27,-4,1,0), nil, 11, 7, conns, function() cb.OnCoopAction("LeaveParty") end)
+	local buildBtn = makeBtn(btnRow, "Co-op Build: OFF", C.PanelBg, UDim2.new(.41,-4,1,0), nil, 11, 7, conns, function()
 		cb.OnCoopAction("ToggleCoopBuild", { Enabled = not coopBuild })
 	end)
 
-	local invCard = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 84), UDim2.fromOffset(0, 82), C.PanelLight, 0.18, 9)
+	local invCard = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 90), UDim2.fromOffset(0, 98), C.PanelLight, 0.18, 9)
 	UiTheme.addPadding(invCard, 8, 6)
 	UiTheme.makeLabel(invCard, "SERVER PLAYERS — INVITE TO PARTY", 10, true, C.TextMuted).Size = UDim2.new(1, 0, 0, 14)
 
@@ -159,17 +156,17 @@ function CityChaosPanels.BuildCoopTab(parent: Frame, conns: { RBXScriptConnectio
 	addList(scroll, Enum.FillDirection.Vertical, 4)
 
 	local modeStatus = UiTheme.makeLabel(parent, "MODE: FREE ROAM", 12, true, C.AccentGold)
-	modeStatus.Position, modeStatus.Size = UDim2.fromOffset(2, 174), UDim2.new(1, -4, 0, 18)
+	modeStatus.Position, modeStatus.Size = UDim2.fromOffset(2, 197), UDim2.new(1, -4, 0, 18)
 
-	makeBtn(parent, "NPC FACTION WARS", C.AccentOrange, UDim2.new(0.5, -4, 0, 44), UDim2.fromOffset(0, 198), 12, 9, conns, function() cb.OnCoopAction("StartFactionWars") end)
-	makeBtn(parent, "60s SCORE ATTACK", C.AccentPurple, UDim2.new(0.5, -4, 0, 44), UDim2.new(0.5, 4, 0, 198), 12, 9, conns, function() cb.OnCoopAction("StartScoreAttack") end)
-	local stopBtn = makeBtn(parent, "STOP MODE", C.AccentRed, UDim2.new(1, 0, 0, 32), UDim2.fromOffset(0, 250), 12, 8, conns, function() cb.OnCoopAction("StopMode") end)
+	makeBtn(parent, "NPC FACTION WARS", C.AccentOrange, UDim2.new(0.5, -4, 0, 44), UDim2.fromOffset(0, 220), 12, 9, conns, function() cb.OnCoopAction("StartFactionWars") end)
+	makeBtn(parent, "60s SCORE ATTACK", C.AccentPurple, UDim2.new(0.5, -4, 0, 44), UDim2.new(0.5, 4, 0, 220), 12, 9, conns, function() cb.OnCoopAction("StartScoreAttack") end)
+	local stopBtn = makeBtn(parent, "STOP MODE", C.AccentRed, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 274), 12, 8, conns, function() cb.OnCoopAction("StopMode") end)
 
 	local invConns: { RBXScriptConnection } = {}
 	return {
 		Update = function(s: Types.CoopStateSnapshot)
 			coopBuild = s.CoopBuildEnabled
-			partyStatus.Text = if s.PartyId then string.format("PARTY (%d/%d)", #s.Members, GameConfig.Coop.MaxPartySize) else "SOLO SANDBOX"
+			partyStatus.Text = if s.PartyId then string.format("PARTY (%d/%d)", #s.Members, GameConfig.Coop.MaxPartySize) else "NO ACTIVE PARTY"
 			partyStatus.TextColor3 = if s.PartyId then C.CashGreen else C.TextMain
 			buildBtn.Text = if coopBuild then "Co-op Build: ON" else "Co-op Build: OFF"
 			buildBtn.BackgroundColor3 = if coopBuild then C.CashGreen else C.PanelBg
@@ -185,10 +182,10 @@ function CityChaosPanels.BuildCoopTab(parent: Frame, conns: { RBXScriptConnectio
 			for _, info in (s.OnlinePlayers or {}) do
 				if info.UserId ~= localId then
 					others += 1
-					local row = UiTheme.makePanel(scroll, UDim2.new(1, -6, 0, 24), nil, C.PanelBg, 0.25, 6)
+					local row = UiTheme.makePanel(scroll, UDim2.new(1, -6, 0, 48), nil, C.PanelBg, 0.25, 6)
 					local nLbl = UiTheme.makeLabel(row, info.Name, 11, false, C.TextMain)
 					nLbl.Position, nLbl.Size, nLbl.TextTruncate = UDim2.fromOffset(8, 0), UDim2.new(1, -76, 1, 0), Enum.TextTruncate.AtEnd
-					makeBtn(row, "+ INVITE", C.AccentBlue, UDim2.fromOffset(64, 20), UDim2.new(1, -68, 0, 2), 10, 5, invConns, function()
+					makeBtn(row, "+ INVITE", C.AccentBlue, UDim2.fromOffset(64, 44), UDim2.new(1, -68, 0, 2), 10, 5, invConns, function()
 						cb.OnCoopAction("InvitePlayer", { TargetUserId = info.UserId, UserId = info.UserId })
 					end)
 				end

@@ -134,7 +134,7 @@ function AlchemyCodexUi.Init(deps: { [string]: any }?)
 	local focusTarget: GuiObject? = nil
 	if drawer and drawer:IsA("GuiObject") then
 		drawer.SelectionGroup = true
-		focusTarget = drawer:FindFirstChildWhichIsA("TextButton", true)
+		focusTarget = drawer:FindFirstChild("Tab_Mixer", true) :: GuiObject?
 	end
 	ModalManager.Register(MODAL_ID, {
 		Close = closeLocal,

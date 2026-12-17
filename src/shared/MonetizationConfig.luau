@@ -95,7 +95,7 @@ MonetizationConfig.Passes = table.freeze({
 		PriceRobux = 349,
 		Tagline = "Instant unlock of all high-tier toys (free players still earn & crate-trial all toys)",
 		Perks = table.freeze({
-			"Instantly unlocks all 10 toys",
+			"Instantly unlocks all 21 toys",
 			"Skip cash unlock wait times",
 			"100% fair: all toys remain earnable free",
 		}),

@@ -77,7 +77,7 @@ function BodyScanPanel.BuildScanTab(parent: Frame, callbacks: ScanCallbacks): Sc
 	scanBtn.TextWrapped = true
 	UiKit.Corner(scanBtn, 8)
 	UiKit.Stroke(scanBtn, Theme.NeonCyan, 1.6)
-	scanBtn.MouseButton1Click:Connect(function()
+	scanBtn.Activated:Connect(function()
 		callbacks.OnScanNearest()
 	end)
 
@@ -87,12 +87,12 @@ function BodyScanPanel.BuildScanTab(parent: Frame, callbacks: ScanCallbacks): Sc
 	UiKit.Padding(readout, 5, 8, 5, 8)
 
 	local idLabel = UiKit.Label(readout, "DummyId", "No Dummy Scanned", UDim2.new(0.62, 0, 0, 18), UDim2.fromOffset(0, 0), 12, Theme.TextBright, Enum.Font.GothamBold)
-	local archBadge = UiKit.Label(readout, "Archetype", "IDLE", UDim2.new(0.36, 0, 0, 18), UDim2.fromScale(0.64, 0), 10, Theme.NeonCyan, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
-	local moodLabel = UiKit.Label(readout, "Mood", "Tap Scan near any dummy", UDim2.new(0.54, 0, 0, 18), UDim2.fromOffset(0, 22), 11, Theme.TextSoft)
-	local mutBadge = UiKit.Label(readout, "Mutation", "Unmutated", UDim2.new(0.45, 0, 0, 18), UDim2.new(0.55, 0, 0, 22), 10, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+	local archBadge = UiKit.Label(readout, "Archetype", "IDLE", UDim2.new(0.36, 0, 0, 18), UDim2.fromScale(0.64, 0), 13, Theme.NeonCyan, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+	local moodLabel = UiKit.Label(readout, "Mood", "Tap Scan near any dummy", UDim2.new(0.54, 0, 0, 18), UDim2.fromOffset(0, 22), 13, Theme.TextSoft)
+	local mutBadge = UiKit.Label(readout, "Mutation", "Unmutated", UDim2.new(0.45, 0, 0, 18), UDim2.new(0.55, 0, 0, 22), 13, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
 	-- 6 color-coded Limb HP / Fracture progress bars
-	UiKit.Label(parent, "LimbHeader", "LIMB VITALS & FRACTURES", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 60), 10, Theme.TextMuted, Enum.Font.GothamBold)
+	UiKit.Label(parent, "LimbHeader", "LIMB VITALS & FRACTURES", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 60), 13, Theme.TextMuted, Enum.Font.GothamBold)
 	local limbsWrap = UiKit.Frame(parent, "LimbGrid", UDim2.new(1, 0, 0, 88), UDim2.fromOffset(0, 76), Theme.BgCard, 1)
 	local limbGrid = Instance.new("UIGridLayout")
 	limbGrid.CellSize = UDim2.new(0.5, -3, 0, 26)
@@ -107,8 +107,8 @@ function BodyScanPanel.BuildScanTab(parent: Frame, callbacks: ScanCallbacks): Sc
 		UiKit.Corner(cell, 5)
 		UiKit.Padding(cell, 2, 6, 3, 6)
 
-		UiKit.Label(cell, "Name", limb.Label, UDim2.new(0.56, 0, 0, 12), UDim2.fromOffset(0, 0), 10, Theme.TextSoft, Enum.Font.GothamBold)
-		local valLbl = UiKit.Label(cell, "Val", "--", UDim2.new(0.44, 0, 0, 12), UDim2.fromScale(0.56, 0), 10, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		UiKit.Label(cell, "Name", limb.Label, UDim2.new(0.56, 0, 0, 12), UDim2.fromOffset(0, 0), 13, Theme.TextSoft, Enum.Font.GothamBold)
+		local valLbl = UiKit.Label(cell, "Val", "--", UDim2.new(0.44, 0, 0, 12), UDim2.fromScale(0.56, 0), 13, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
 		local track = UiKit.Frame(cell, "Track", UDim2.new(1, 0, 0, 6), UDim2.fromOffset(0, 14), Theme.BgSlot)
 		UiKit.Corner(track, 3)
@@ -119,10 +119,10 @@ function BodyScanPanel.BuildScanTab(parent: Frame, callbacks: ScanCallbacks): Sc
 	end
 
 	-- 5 Bolt-On Cybernetic Prosthetics buttons
-	UiKit.Label(parent, "ProsHeader", "BOLT-ON CYBERNETIC PROSTHETICS", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 168), 10, Theme.TextMuted, Enum.Font.GothamBold)
-	local prosWrap = UiKit.Frame(parent, "ProstheticsGrid", UDim2.new(1, 0, 0, 94), UDim2.fromOffset(0, 184), Theme.BgCard, 1)
+	UiKit.Label(parent, "ProsHeader", "BOLT-ON CYBERNETIC PROSTHETICS", UDim2.new(1, 0, 0, 14), UDim2.fromOffset(0, 168), 13, Theme.TextMuted, Enum.Font.GothamBold)
+	local prosWrap = UiKit.Frame(parent, "ProstheticsGrid", UDim2.new(1, 0, 0, 145), UDim2.fromOffset(0, 189), Theme.BgCard, 1)
 	local prosGrid = Instance.new("UIGridLayout")
-	prosGrid.CellSize = UDim2.new(0.5, -3, 0, 28)
+	prosGrid.CellSize = UDim2.new(0.5, -3, 0, 44)
 	prosGrid.CellPadding = UDim2.fromOffset(6, 4)
 	prosGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	prosGrid.Parent = prosWrap
@@ -137,10 +137,10 @@ function BodyScanPanel.BuildScanTab(parent: Frame, callbacks: ScanCallbacks): Sc
 
 		local bar = UiKit.Frame(btn, "Accent", UDim2.new(0, 4, 1, -8), UDim2.fromOffset(4, 4), def.Color)
 		UiKit.Corner(bar, 2)
-		UiKit.Label(btn, "Title", def.Name, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), 11, Theme.TextBright, Enum.Font.GothamBold)
-		local slotTag = UiKit.Label(btn, "Slot", def.Slot, UDim2.new(0, 44, 1, 0), UDim2.new(1, -48, 0, 0), 9, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
+		UiKit.Label(btn, "Title", def.Name, UDim2.new(1, -60, 1, 0), UDim2.fromOffset(12, 0), 13, Theme.TextBright, Enum.Font.GothamBold)
+		local slotTag = UiKit.Label(btn, "Slot", def.Slot, UDim2.new(0, 44, 1, 0), UDim2.new(1, -48, 0, 0), 13, Theme.TextMuted, Enum.Font.GothamBold, Enum.TextXAlignment.Right)
 
-		btn.MouseButton1Click:Connect(function()
+		btn.Activated:Connect(function()
 			callbacks.OnInstallProsthetic(pid)
 		end)
 		prosRows[pid] = { Button = btn, Stroke = stroke, SlotTag = slotTag, Def = def }

@@ -4,9 +4,9 @@
 local UiKit = {}
 
 UiKit.Theme = table.freeze({
-	BgPanel = Color3.fromRGB(16, 18, 28),
-	BgCard = Color3.fromRGB(24, 28, 42),
-	BgCardDim = Color3.fromRGB(20, 23, 34),
+	BgPanel = Color3.fromRGB(19, 25, 43),
+	BgCard = Color3.fromRGB(39, 49, 76),
+	BgCardDim = Color3.fromRGB(30, 39, 66),
 	BgSlot = Color3.fromRGB(14, 16, 25),
 	StrokeMuted = Color3.fromRGB(58, 66, 92),
 	NeonPurple = Color3.fromRGB(165, 95, 255),
@@ -17,7 +17,7 @@ UiKit.Theme = table.freeze({
 	NeonGold = Color3.fromRGB(255, 215, 72),
 	TextBright = Color3.fromRGB(242, 246, 255),
 	TextSoft = Color3.fromRGB(178, 188, 212),
-	TextMuted = Color3.fromRGB(122, 132, 158),
+	TextMuted = Color3.fromRGB(177, 191, 220),
 })
 
 function UiKit.Corner(parent: Instance, radius: number): UICorner

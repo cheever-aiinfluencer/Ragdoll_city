@@ -100,8 +100,28 @@ local function applyDailySnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local typed = snapshot :: Types.DailyRewardSnapshot
 	dailyReady = typed.CanClaim == true
-	if dailyView then dailyView.UpdateDaily(typed) end
+	if dailyView then
+		dailyView.UpdateDaily(typed)
+		local target = dailyView.Drawer:FindFirstChild(if dailyReady then "ClaimDailyBtn" else "Shop") :: TextButton
+		ModalManager.SetFocusTarget(MODAL_DAILY, target)
+		if dailyOpen and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+			game:GetService("GuiService").SelectedObject = target
+		end
+	end
 	refreshToggleVisuals()
+end
+
+local function toggleShop()
+	if dailyOpen then StoreAndDailyUi.SetDailyOpen(false)
+	elseif storeOpen then StoreAndDailyUi.SetStoreOpen(false)
+	elseif dailyReady then StoreAndDailyUi.SetDailyOpen(true)
+	else StoreAndDailyUi.SetStoreOpen(true) end
+end
+
+function StoreAndDailyUi.GetCash()
+	if dailyReady then StoreAndDailyUi.SetDailyOpen(true); return end
+	if storeView then storeView.SelectTab("Bundles") end
+	StoreAndDailyUi.SetStoreOpen(true)
 end
 
 function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
@@ -131,14 +151,7 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	readyDot.Name, readyDot.Visible, readyDot.ZIndex = "DailyReadyDot", false, sBtn.ZIndex + 4
 	dailyReadyDot = readyDot
 
-	table.insert(connections, sBtn.Activated:Connect(function()
-		if storeOpen or dailyOpen then
-			StoreAndDailyUi.SetStoreOpen(false)
-			StoreAndDailyUi.SetDailyOpen(false)
-		else
-			StoreAndDailyUi.SetStoreOpen(true)
-		end
-	end))
+	table.insert(connections, sBtn.Activated:Connect(toggleShop))
 
 	local sView = StorePanelView.Build(gui, connections, {
 		OnPromptPass = function(passKey: string) Remotes.get(Remotes.Names.RequestPromptPass):FireServer(passKey) end,
@@ -162,12 +175,12 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 	ModalManager.Register(MODAL_STORE, {
 		Close = closeStoreLocal,
 		IsOpen = function(): boolean return storeOpen end,
-		FocusTarget = sView.Drawer:FindFirstChildWhichIsA("TextButton", true),
+		FocusTarget = sView.Drawer:FindFirstChild("DailyFree", true) :: TextButton,
 	})
 	ModalManager.Register(MODAL_DAILY, {
 		Close = closeDailyLocal,
 		IsOpen = function(): boolean return dailyOpen end,
-		FocusTarget = dView.Drawer:FindFirstChildWhichIsA("TextButton", true),
+		FocusTarget = dView.Drawer:FindFirstChild("Shop") :: TextButton,
 	})
 
 	applyMonetizationSnapshot({ OwnedPasses = {}, CashMultiplier = 1, ContraptionBudget = 24, DirectorPowers = false })
@@ -185,7 +198,7 @@ function StoreAndDailyUi.Init(deps: StoreAndDailyDeps?)
 			if state ~= Enum.UserInputState.Begin or UserInputService:GetFocusedTextBox() ~= nil then
 				return Enum.ContextActionResult.Pass
 			end
-			StoreAndDailyUi.SetStoreOpen(not storeOpen)
+			toggleShop()
 			return Enum.ContextActionResult.Sink
 		end, false, Enum.KeyCode.M)
 	end

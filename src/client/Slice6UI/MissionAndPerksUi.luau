@@ -100,16 +100,16 @@ local function refreshGarageModal()
 			row.ActionBtn.Text = if localCooldowns.Garage > 0 then string.format("%ds", localCooldowns.Garage) else "SPAWN"
 			row.ActionBtn.BackgroundColor3 = if localCooldowns.Garage > 0 then C.PanelLight else C.CashGreen
 			row.ActionBtn.TextColor3 = if localCooldowns.Garage > 0 then C.AccentGold else Color3.fromRGB(14, 22, 18)
-			row.HintLabel.Text = string.format("Owned · Top Speed %s", if entry then entry.Speed else "45")
+			row.HintLabel.Text = "Owned  •  " .. entry.Tag
 			row.HintLabel.TextColor3 = C.CashGreen
 			row.Stroke.Color = C.CashGreen
 		else
 			row.ActionBtn.Text = "LOCKED"
 			row.ActionBtn.BackgroundColor3 = LOCKED_BG
 			row.ActionBtn.TextColor3 = C.TextMuted
-			row.HintLabel.Text = if entry then entry.UnlockHint else "Complete missions to unlock"
+			row.HintLabel.Text = if not hasGarage and owned[row.VehicleId] then "Complete Mission 1 to open the garage" else entry.UnlockHint
 			row.HintLabel.TextColor3 = C.TextMuted
-			row.Stroke.Color = C.PanelLight
+			row.Stroke.Color = C.PanelStroke
 		end
 	end
 end
@@ -121,10 +121,7 @@ local function setGarageOpen(open: boolean)
 		garageModal.Visible = true
 		ModalManager.Open(MODAL_ID)
 	else
-		garageModal.Visible = false
-		if ModalManager.GetActiveId() == MODAL_ID then
-			ModalManager.Close(MODAL_ID)
-		end
+		ModalManager.Close(MODAL_ID)
 	end
 end
 
@@ -167,88 +164,14 @@ local function applySnapshot(snap: Types.MissionSnapshot)
 end
 
 local function buildGarageModal(gui: ScreenGui)
-	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(440, 368), UDim2.new(0.5, 0, 0.5, -28), C.PanelBg, 0.06, 14)
-	modal.Name = "PersonalGarageModal"
-	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Visible = false
-	UiTheme.addStroke(modal, C.AccentGold, 2, 0.15)
-	UiTheme.addPadding(modal, 14, 12)
-	UiTheme.attachResponsiveScale(modal, connections)
-	garageModal = modal
-
-	local title = UiTheme.makeLabel(modal, "PERSONAL GARAGE  ·  SPAWN RIDE [N]", 15, true, C.AccentGold)
-	title.Size = UDim2.new(1, -36, 0, 22)
-
-	local closeBtn = UiTheme.makeButton(modal, "X", C.PanelLight, UDim2.fromOffset(28, 24), 13, 6)
-	closeBtn.AnchorPoint = Vector2.new(1, 0)
-	closeBtn.Position = UDim2.fromScale(1, 0)
-	closeBtn.TextColor3 = C.TextMain
-	table.insert(connections, closeBtn.Activated:Connect(function()
+	garageModal, vehicleRows = require(script.Parent.GarageView)(gui, connections, function()
 		setGarageOpen(false)
-	end))
-
-	local sub = UiTheme.makeLabel(modal, "Complete GTA City Missions to unlock fast rides & drop them anywhere.", 11, false, C.TextMuted)
-	sub.Position = UDim2.fromOffset(0, 24)
-	sub.Size = UDim2.new(1, 0, 0, 16)
-
-	local listHolder = UiTheme.makePanel(modal, UDim2.new(1, 0, 1, -48), UDim2.fromOffset(0, 48), nil, 1)
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 8)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = listHolder
-
-	local firstBtn: TextButton? = nil
-	for idx, vid in GameConfig.GarageVehicles.Order do
-		local entry = GameConfig.GarageVehicles.Catalog[vid]
-		if entry then
-			local row = UiTheme.makePanel(listHolder, UDim2.new(1, 0, 0, 52), nil, C.PanelLight, 0.18, 10)
-			row.LayoutOrder = idx
-			local st = UiTheme.addStroke(row, C.PanelLight, 1.4, 0.35)
-			UiTheme.addPadding(row, 10, 6)
-
-			local vehIconId = CustomAssetIds.GetIcon("Vehicles", vid)
-			local textOffsetX = 0
-			local textRightMargin = -96
-			if vehIconId then
-				local iconBox = UiTheme.makePanel(row, UDim2.fromOffset(40, 40), UDim2.fromScale(0, 0.5), C.PillBg, 0.06, 8)
-				iconBox.Name = "VehicleIconBox"
-				iconBox.AnchorPoint = Vector2.new(0, 0.5)
-				UiTheme.addStroke(iconBox, C.PanelStroke, 1.2, 0.35)
-				local vImg = UiTheme.makeIcon(iconBox, vehIconId, UDim2.fromOffset(36, 36), UDim2.fromOffset(2, 2))
-				vImg.Name = "VehicleIcon"
-				textOffsetX = 48
-				textRightMargin = -140
-			end
-
-			local nameLbl = UiTheme.makeLabel(row, string.format("%s  [%s]", entry.Name, entry.Tag), 13, true, C.TextMain)
-			nameLbl.Position = UDim2.fromOffset(textOffsetX, 0)
-			nameLbl.Size = UDim2.new(1, textRightMargin, 0, 20)
-			nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
-
-			local hintLbl = UiTheme.makeLabel(row, entry.UnlockHint, 11, false, C.TextMuted)
-			hintLbl.Position = UDim2.fromOffset(textOffsetX, 21)
-			hintLbl.Size = UDim2.new(1, textRightMargin, 0, 18)
-			hintLbl.TextTruncate = Enum.TextTruncate.AtEnd
-
-			local btn = UiTheme.makeButton(row, "LOCKED", LOCKED_BG, UDim2.fromOffset(82, 32), 12, 8)
-			btn.AnchorPoint = Vector2.new(1, 0.5)
-			btn.Position = UDim2.fromScale(1, 0.5)
-			btn.TextColor3 = C.TextMuted
-			if not firstBtn then firstBtn = btn end
-			table.insert(connections, btn.Activated:Connect(function()
-				fireAction("SpawnVehicle", vid)
-				setGarageOpen(false)
-			end))
-
-			table.insert(vehicleRows, {
-				VehicleId = vid,
-				ActionBtn = btn,
-				HintLabel = hintLbl,
-				Stroke = st,
-			})
-		end
-	end
-
+	end, function(vid: string)
+		local snap = latestSnap
+		if not snap or not snap.UnlockedPerks.GarageSpawner or not snap.OwnedVehicles[vid] or localCooldowns.Garage > 0 then return end
+		fireAction("SpawnVehicle", vid)
+		setGarageOpen(false)
+	end)
 	ModalManager.Register(MODAL_ID, {
 		Close = function()
 			if garageModal then garageModal.Visible = false end
@@ -256,7 +179,7 @@ local function buildGarageModal(gui: ScreenGui)
 		IsOpen = function(): boolean
 			return garageModal ~= nil and garageModal.Visible
 		end,
-		FocusTarget = firstBtn,
+		FocusTarget = vehicleRows[1].ActionBtn,
 	})
 end
 

@@ -1,6 +1,10 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Growth Master Plan — visual and town pass after Wave 3, Wave 4 pending
+## Post-9bfcaac Master Plan — Phase A local, B next
+- **Phase A · Dec 17** Fresh joins enter Passive immediately. Returning players retain the chooser. WORLD available from step 1 with mode changes, a five-second duel lock and Harbor Heights travel. Refreshed Garage, Build, Lab, Codex, Shop and Daily. Preview-only zero IDs, 21-toy copy, third-attempt cash chip. No schema, reward amount or remote name changes.
+- **Studio 75418939513887** Verified fresh Passive, mode sequence including Studio Solo, Harbor plaza arrival, $100 daily claim then Day 2 $175 countdown from 24h 0m to 23h 57m, and Need $65 twice before Get Cash. Four size presets, Xbox viewport with staged focus and 10s video. Studio returned to Edit. Build, Selene clean, Lune 13/13 including mocked combat lock and reserved routing.
+- **Gaps** Simulated Button B blocked by Studio. Physical controllers, live teleports, multiplayer duels and Wanted chip suppression unverified. Earlier Use2022Materials error remained in historical logs, runtime override removed. Phase E owner-gated.
+- **Dec 17 local polish over 9bfcaac** Main Street chooser backdrop, directional crate cue, trial reel marker and missing icon fallback. Removed restricted runtime material override. Studio Solo camera handoff and 19-stud arrow verified, staged missing-art reveal. Build, Selene and 12 Lune tests passed. Mobile and VR not retested. Studio in Edit.
 - **Dec 16 local pass** City mode selector, opt-in melee, reserved Solo routing, crate badge and trial reel, brighter daylight, larger Arsenal cards, black hole and hammer effects, Harbor Heights south of Coastal Blvd. See HARBOR.md.
 - **Studio** Selected Solo preview and public PvP in separate runs. Clinic 55 to 100 HP. Center trampoline reached Y 24.82. Staged car drove from Z 268 to 422. Trial confirmed and visual effects staged. Studio returned to Edit. Live reservations, multiplayer and physical devices unverified.
 - **Wave 3 (Dec 16)** Five audio groups, street bed, layered fracture, vehicle audio, ducking, one FOV owner, shoulder aim, Reduced Motion, cash and star feedback, receipt queue, modal motion and compact Arsenal. See WAVE3.md for test findings. No push or publish.

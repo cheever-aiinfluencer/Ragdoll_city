@@ -63,7 +63,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 				scaler.Scale = scale
 			end
 			local arsenal = name == "ArsenalDockBtn"
-			local reveal = all or (arsenal and phase >= 2) or (name == "CityToggleBtn" and phase >= 3)
+			local reveal = all or (arsenal and phase >= 2) or name == "CityToggleBtn"
 			anchor.Visible = reveal and not modal and not open and not driving
 			if arsenal and phase == 2 and anchor.Visible and not seen then
 				seen = true
@@ -71,7 +71,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			end
 			anchor.Position = UDim2.fromOffset(15, math.floor(12 + 95 * scale))
 			btn.Position = if not all and name == "CityToggleBtn"
-				then UDim2.fromOffset(92, 0)
+				then UDim2.fromOffset(if phase==1 then 0 else 92, 0)
 				else UDim2.fromOffset(cell.X * 92, cell.Y * 92)
 			local badge = btn:FindFirstChild("HotkeyBadge")
 			if badge and badge:IsA("GuiObject") then

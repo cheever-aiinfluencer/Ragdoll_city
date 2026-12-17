@@ -33,6 +33,20 @@ local quickSlots: { string } = { "TetherRope", "BaseballBat", "Pistol9mm", "Ball
 local activeSlotIndex, activeCategory = 1, "All"
 local equippedToy: string? = "TetherRope"
 local trialToy: string? = nil
+local attempts: {[string]:number} = {}
+local shortId: string? = nil
+local promptCount, wanted = 0, 0
+local getCash: TextButton? = nil
+
+local function clearOffer()
+	shortId = nil
+	if getCash then getCash.Visible = false end
+end
+
+local function onWanted(stars: number)
+	wanted = stars
+	if wanted > 0 and getCash then getCash.Visible = false end
+end
 
 local function on(sig: RBXScriptSignal, fn: (...any) -> ()) table.insert(connections, sig:Connect(fn)) end
 local function formatCash(amount: number): string
@@ -81,7 +95,7 @@ local function refreshUi()
 				setCardState(card, C.AccentPurple, string.format("TRIAL %ds", math.ceil(trialRemainingSec)), C.TextMain, C.AccentPurple, 0.1)
 			elseif unlockedSet[id] then setCardState(card, C.SlowMoCyan, "EQUIP", C.PanelBg, C.PanelStroke, 0.3)
 			elseif cash >= spec.Cost then setCardState(card, C.AccentGold, string.format("BUY $%d", spec.Cost), C.PanelBg, C.AccentGold, 0.15)
-			else setCardState(card, C.PillBg, string.format("$%d", spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
+			else setCardState(card, C.PillBg, if shortId == id then "Need " .. formatCash(spec.Cost - cash) else formatCash(spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
 		end
 	end
 	refs.UnlockedLabel.Text = string.format("Arsenal · %d/%d", unlockedCount, #GameConfig.Toys.Order)
@@ -179,6 +193,8 @@ function ToybarAndShopUi.ToggleShop() if shopOpen then ToybarAndShopUi.CloseShop
 local previousCount: number? = nil
 local previousCash: number? = nil
 local function applySnapshot(snapshot: Types.HudSnapshot)
+	onWanted(snapshot.WantedStars or 0)
+	if cash ~= snapshot.Cash then clearOffer() end
 	cash = snapshot.Cash or 0; resetStarterUnlocks()
 	if snapshot.UnlockedToys then for _, id in snapshot.UnlockedToys do unlockedSet[id] = true end end
 	if snapshot.EquippedToy ~= nil then
@@ -228,8 +244,18 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 
 	local refs = ToyShopPanel.build(gui, connections)
 	uiRefs = refs
+	local chip = UiTheme.makeButton(refs.Modal,"Get Cash",UiTheme.Colors.CashGreen,UDim2.fromOffset(125,44),16,10)
+	chip.Name, chip.Visible, chip.Position = "GetCash", false, UDim2.new(1,-186,0,4)
+	chip.TextColor3,chip.ZIndex = UiTheme.Colors.PanelBg, 24
+	getCash = chip
+	on(chip.Activated,function()
+		if wanted == 0 and chip.Visible and shopOpen then
+			require(script.Parent.Parent.Slice6UI.StoreAndDailyUi).GetCash()
+		end
+	end)
+	on(Remotes.get(Remotes.Names.WantedSyncEvent).OnClientEvent,onWanted)
 	ModalManager.Register(MODAL_ID, {
-		Close = function() shopOpen = false; refreshUi() end,
+		Close = function() shopOpen = false; clearOffer(); refreshUi() end,
 		IsOpen = function(): boolean return shopOpen end,
 		FocusTarget = refs.FirstFocus,
 	})
@@ -257,11 +283,24 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 			end
 		end
 	end)
-	for cat, tabBtn in refs.Tabs do on(tabBtn.Activated, function() activeCategory = cat; refreshUi() end) end
+	for cat, tabBtn in refs.Tabs do on(tabBtn.Activated, function() activeCategory = cat; clearOffer(); refreshUi() end) end
 	for _, card in refs.Cards do
 		on(card.ActionBtn.Activated, function()
-			if isUsableToy(card.ToyId) then equipToyLocalAndServer(card.ToyId)
-			else Remotes.get(Remotes.Names.RequestBuyToy):FireServer(card.ToyId) end
+			local id = card.ToyId
+			if shortId ~= id then clearOffer() end
+			if isUsableToy(id) then equipToyLocalAndServer(id)
+			elseif cash >= CATALOG[id].Cost then Remotes.get(Remotes.Names.RequestBuyToy):FireServer(id)
+			else
+				shortId = id
+				attempts[id] = (attempts[id] or 0) + 1
+				refreshUi()
+				if attempts[id] == 3 and wanted == 0 and promptCount < 3 then
+					promptCount += 1
+					chip.Visible = true
+					local serial = promptCount
+					task.delay(6, function() if serial == promptCount and chip.Parent then chip.Visible = false end end)
+				end
+			end
 		end)
 	end
 	for _, sRef in refs.QuickSlots do
@@ -277,6 +316,7 @@ end
 
 function ToybarAndShopUi.Destroy()
 	previousCount, previousCash = nil, nil
+	getCash, shortId = nil, nil
 	ModalManager.Unregister(MODAL_ID)
 	local refs = uiRefs
 	initialized, shopOpen, uiRefs = false, false, nil

@@ -5,6 +5,16 @@ local player = game.Players.LocalPlayer
 local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 local Theme = require(script.Parent.UiTheme)
 local View = require(script.Parent.Parent.Physics.PresentationView)
+local arrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" }
+local function bearing(delta: Vector3): string
+	local cam = workspace.CurrentCamera
+	if not cam then
+		return ""
+	end
+	local look = cam.CFrame.LookVector
+	local angle = math.atan2(delta.X, -delta.Z) - math.atan2(look.X, -look.Z)
+	return arrows[math.round(angle * 4 / math.pi) % 8 + 1]
+end
 return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	local c = Theme.Colors
 	local modal = require(script.Parent.ModalManager)
@@ -19,6 +29,11 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	tag.Size, tag.Position = UDim2.fromOffset(152, 34), UDim2.fromOffset(69, 12)
 	tag.TextXAlignment, tag.TextStrokeColor3, tag.TextStrokeTransparency = Enum.TextXAlignment.Left, c.PanelBg, 0
 	tag.Active = false
+	tag.TextXAlignment = Enum.TextXAlignment.Center
+	tag.BackgroundColor3, tag.BackgroundTransparency = c.PanelBg, 0.12
+	tag.Size = UDim2.fromOffset(144, 34)
+	local pill = Instance.new("UICorner")
+	pill.CornerRadius, pill.Parent = UDim.new(0, 10), tag
 	local badge = Theme.makeLabel(btn, "1", 17, true, Color3.new(1, 1, 1))
 	badge.Name, badge.BackgroundTransparency, badge.BackgroundColor3 = "ReadyCount", 0, Color3.fromRGB(245, 40, 66)
 	badge.TextXAlignment = Enum.TextXAlignment.Center
@@ -64,9 +79,9 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 				local dist = if part and root then (root.Position - part.Position).Magnitude else math.huge
 				local compact = gui.AbsoluteSize.Y < 480
 				local phase = player:GetAttribute("CityIntroStep") or 0
-				local dock = not driving and phase ~= 1
+				local dock = not driving
 				local ratio = math.clamp(gui.AbsoluteSize.Y / 680, 0.72, 1)
-				local x = if dock then (if phase == 2 then 92 else 184) * ratio else 0
+				local x = if dock then (if phase == 1 then 92 else 184) * ratio else 0
 				btn.Position = UDim2.fromOffset(16 + x, 12 + 134 * ratio)
 				ready = dist <= 14 and not driving
 				btn.Visible = not modal.IsAnyOpen() and part ~= nil and root ~= nil
@@ -77,8 +92,13 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 					else ""
 				tag.Text = if ready
 					then "◀ OPEN CRATE" .. key
-					else "◀ CRATE  " .. math.floor(math.min(dist, 999)) .. " st"
-				tag.Visible = not (compact and dock and phase ~= 2 and not ready)
+					elseif part and root then bearing(part.Position - root.Position) .. "  CRATE  " .. math.floor(
+						dist
+					) .. " st"
+					else ""
+				tag.Visible = btn.Visible
+				local tucked = compact and dock and phase ~= 1
+				tag.Position = if tucked then UDim2.fromOffset(0, 64) else UDim2.fromOffset(69, 12)
 				local target = if compact then 0.83 else 1
 				if btn.Visible and btn:GetAttribute("Shown") ~= id then
 					btn:SetAttribute("Shown", id)

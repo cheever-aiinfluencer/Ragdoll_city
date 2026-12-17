@@ -2,7 +2,6 @@
 -- Configures crystal-clear early-afternoon sunlight, light atmosphere, and restrained post-processing.
 
 local Lighting = game:GetService("Lighting")
-local MaterialService = game:GetService("MaterialService")
 
 local WorldLightingBuilder = {}
 
@@ -81,9 +80,6 @@ function WorldLightingBuilder.ConfigureCityLighting()
 		end
 	end
 
-	pcall(function()
-		(MaterialService :: any).Use2022Materials = true
-	end)
 end
 
 -- Only visit static map geometry. Never walk characters or traffic.

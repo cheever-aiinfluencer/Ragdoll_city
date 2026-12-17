@@ -25,13 +25,37 @@ local function label(parent: Instance, value: string, x: number, y: number, w: n
 	return l
 end
 return function()
-	if p:GetAttribute("CityMode") then
+	-- Never capture movement while the profile or arrival mode is resolving.
+	while p.Parent and p:GetAttribute("CityNewVisitor")==nil and not p:GetAttribute("CityMode") do task.wait() end
+	if not p.Parent or p:GetAttribute("CityNewVisitor") or p:GetAttribute("CityMode") then
 		return
 	end
 	local ui = Instance.new("ScreenGui")
 	ui.Name, ui.ResetOnSpawn, ui.DisplayOrder = "CityEntry", false, 150
 	ui.IgnoreGuiInset = true
 	ui.Parent = p.PlayerGui
+	-- Frame Main Street while choosing, then hand control back to Roblox.
+	local run = game:GetService("RunService")
+	local street = CFrame.lookAt(Vector3.new(19, 13, 12), Vector3.new(-68, 7, -10))
+	local previous: CFrame? = nil
+	local function release()
+		run:UnbindFromRenderStep("CityEntryPreview")
+		local cam = workspace.CurrentCamera
+		if previous and cam and cam.CameraType == Enum.CameraType.Custom then
+			cam.CFrame = previous
+		end
+		previous = nil
+	end
+	ui.Destroying:Once(release)
+	run:BindToRenderStep("CityEntryPreview", Enum.RenderPriority.Camera.Value + 10, function()
+		local cam = workspace.CurrentCamera
+		if cam and cam.CameraType == Enum.CameraType.Custom and not game:GetService("VRService").VREnabled then
+			if not previous then
+				previous = cam.CFrame
+			end
+			cam.CFrame = street
+		end
+	end)
 	local shade = Instance.new("Frame")
 	shade.Size, shade.BackgroundColor3, shade.BackgroundTransparency = UDim2.fromScale(1, 1), ink, 0.29
 	shade.Active, shade.Parent = true, ui
@@ -138,6 +162,7 @@ return function()
 			return
 		end
 		done = true
+		release()
 		modal.Close("CityEntry")
 		modal.Unregister("CityEntry")
 		game:GetService("ContextActionService"):UnbindAction("CityEntryMove")

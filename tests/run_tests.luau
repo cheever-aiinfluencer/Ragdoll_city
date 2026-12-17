@@ -363,6 +363,55 @@ test("City onboarding deduplicates out-of-order events and cancels stale session
 	assertEq(#funnel, 11)
 end)
 
+test("Session routing, reserved arrivals and five-second mutual duel lock", function()
+	local now = 100
+	local gameMock = { PrivateServerId = "", PrivateServerOwnerId = 0, PlaceId = 42 }
+	local player = { UserId = 7 }
+	function player:GetAttribute(k) return self[k] end
+	function player:SetAttribute(k,v) self[k] = v end
+	function player:GetAttributeChangedSignal()
+		return { Once = function(_,fn) self.route = fn end }
+	end
+	function player:GetJoinData() return {SourcePlaceId=42,TeleportData={SoloUser=7}} end
+	function gameMock:GetService() return self end
+	function gameMock:IsStudio() return true end
+	function gameMock:GetPlayers() return {player} end
+	local session = loadModuleFromPath("src/server/Data/SessionChoice.luau", {
+		game=gameMock, workspace={GetServerTimeNow=function() return now end},
+	})
+	local state = {PvPEnabled=false,SafeShieldUntil=280}
+	local function noop() end
+	local function switch(action) return session.handle(player,action,state,noop,noop) end
+	session.arrive(player)
+	player.CityNewVisitor=true
+	player.route()
+	assertEq(player.CityMode,"Passive")
+	assertEq(state.SafeShieldUntil,280)
+	switch("PlayPvP")
+	assertEq(state.PvPEnabled,true)
+	player.DuelUntil=105
+	now=104.99
+	for _,action in {"PlaySolo","PlayPassive","TogglePvP","CreatePrivateLobby"} do
+		assertEq(switch(action),true)
+		assertEq(player.CityMode,"PvP")
+	end
+	now=105
+	switch("PlayPassive")
+	assertEq(state.PvPEnabled,false)
+	switch("PlaySolo")
+	assertEq(player.CityMode,"Solo")
+	switch("PlayPvP")
+	assertEq(player.CityMode,"PvP")
+	player.CityMode=nil
+	player.CityNewVisitor=false
+	session.arrive(player)
+	assertEq(player.CityMode,nil)
+	gameMock.PrivateServerId="reserved"
+	player.CityNewVisitor=true
+	session.arrive(player)
+	assertEq(player.CityMode,"Solo")
+end)
+
 test("Fresh visitor route, repeat protection and returning profile", function()
 	local env = makeEnv("StarterOnboardingService")
 	local shared = env.script.Parent

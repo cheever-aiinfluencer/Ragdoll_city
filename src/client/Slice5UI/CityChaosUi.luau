@@ -12,6 +12,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
 local ModalManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ModalManager"))
+local Drawer = require(script.Parent.WorldDrawer)
 local CityChaosPanels = require(script.Parent:WaitForChild("CityChaosPanels"))
 local BreachBannerAndFx = require(script.Parent:WaitForChild("BreachBannerAndFx"))
 local MultiplayerLobbyUi = require(script.Parent.Parent:WaitForChild("Slice6UI"):WaitForChild("MultiplayerLobbyUi"))
@@ -55,6 +56,10 @@ local function selectTab(tab: TabKey)
 	end
 	for key, page in tabPages do
 		page.Visible = key == tab
+		if page.Visible then
+			local scroll = page.Parent :: ScrollingFrame
+			scroll.CanvasSize = UDim2.fromOffset(0,page.Position.Y.Offset+page.Size.Y.Offset+8)
+		end
 	end
 end
 
@@ -100,7 +105,10 @@ end
 
 local function makeCallbacks(): CityChaosPanels.PanelCallbacks
 	return {
-		OnTeleportDistrict = function(id: string) Remotes.get(Remotes.Names.RequestTeleportDistrict):FireServer(id) end,
+		OnTeleportDistrict = function(id: string)
+			Remotes.get(Remotes.Names.RequestTeleportDistrict):FireServer(id)
+			CityChaosUi.SetOpen(false)
+		end,
 		OnDistrictAction = function(id: Types.DistrictId) Remotes.get(Remotes.Names.RequestTriggerDistrictAction):FireServer(id) end,
 		OnResetDistrict = function(id: Types.DistrictId) Remotes.get(Remotes.Names.RequestResetDistrict):FireServer(id) end,
 		OnTriggerBreach = function(id: Types.BreachId) Remotes.get(Remotes.Names.RequestTriggerBreach):FireServer(id) end,
@@ -137,100 +145,24 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 	liveDot = dot
 	table.insert(connections, cityBtn.Activated:Connect(function() CityChaosUi.SetOpen(not isOpen) end))
 
-	local drawer = UiTheme.makePanel(gui, UDim2.fromOffset(434, 444), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.06, 12)
-	drawer.Name, drawer.AnchorPoint, drawer.Visible, drawer.SelectionGroup = "CityChaosDrawer", Vector2.new(0.5, 0.5), false, true
-	UiTheme.addStroke(drawer, C.AccentOrange, 1.8, 0.2)
-	UiTheme.addPadding(drawer, 12, 10)
-	UiTheme.attachResponsiveScale(drawer, connections)
-	drawerFrame = drawer
-
-	local titleLbl = UiTheme.makeLabel(drawer, "WORLD, TOOLS & SPAWNS", 15, true, C.AccentGold)
-	titleLbl.Size = UDim2.new(1, -34, 0, 24)
-	local closeBtn = UiTheme.makeButton(drawer, "X", C.PanelLight, UDim2.fromOffset(26, 24), 12, 6)
-	closeBtn.AnchorPoint, closeBtn.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
-	table.insert(connections, closeBtn.Activated:Connect(function() CityChaosUi.SetOpen(false) end))
-
-	-- Consolidated Quick Tools & Spawns strip (Lab, Build, Garage, Home, +Ragdoll, +Cop, +Car, Clear ★)
-	local toolsRow = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 30), nil, 1)
-	local toolsLayout = Instance.new("UIListLayout")
-	toolsLayout.FillDirection, toolsLayout.Padding, toolsLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), toolsRow
-
-	local labBtn = UiTheme.makeButton(toolsRow, "LAB [L]", Color3.fromRGB(58, 34, 104), UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	UiTheme.attachButtonIcon(labBtn, CustomAssetIds.GetIcon("HudIcons", "LabFlask"), 15)
-	local buildBtn = UiTheme.makeButton(toolsRow, "BUILD [V]", Color3.fromRGB(24, 62, 82), UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	UiTheme.attachButtonIcon(buildBtn, CustomAssetIds.GetIcon("HudIcons", "BuildWrench"), 15)
-	local garageBtn = UiTheme.makeButton(toolsRow, "GARAGE", Color3.fromRGB(78, 56, 20), UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 15)
-	local homeBtn = UiTheme.makeButton(toolsRow, "HOME [O]", Color3.fromRGB(24, 72, 48), UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	UiTheme.attachButtonIcon(homeBtn, CustomAssetIds.GetIcon("HudIcons", "Safehouse"), 15)
-
-	local spawnRow = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 62), nil, 1)
-	local spawnLayout = Instance.new("UIListLayout")
-	spawnLayout.FillDirection, spawnLayout.Padding, spawnLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), spawnRow
-
-	local npcBtn = UiTheme.makeButton(spawnRow, "+ NPC", C.CashGreen, UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	npcBtn.TextColor3 = C.PanelBg
-	UiTheme.attachButtonIcon(npcBtn, CustomAssetIds.GetIcon("HudIcons", "SpawnRagdoll"), 15)
-	local copBtn = UiTheme.makeButton(spawnRow, "+ COP", C.AccentBlue, UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	UiTheme.attachButtonIcon(copBtn, CustomAssetIds.GetIcon("HudIcons", "PoliceBadge"), 15)
-	local carBtn = UiTheme.makeButton(spawnRow, "+ CAR", C.AccentOrange, UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	local clearBtn = UiTheme.makeButton(spawnRow, "CLEAR ★", C.SlowMoCyan, UDim2.new(0.25, -4.5, 1, 0), 10, 7)
-	clearBtn.TextColor3 = C.PanelBg
-
-	local clientRoot = if script.Parent then script.Parent.Parent else nil
-	table.insert(connections, labBtn.Activated:Connect(function()
-		CityChaosUi.SetOpen(false)
-		local mod = if clientRoot and clientRoot:FindFirstChild("Slice4UI") then clientRoot.Slice4UI:FindFirstChild("AlchemyCodexUi") else nil
-		if mod and mod:IsA("ModuleScript") then local ok, m = pcall(require, mod); if ok and m.TogglePanel then m.TogglePanel() end end
-	end))
-	table.insert(connections, buildBtn.Activated:Connect(function()
-		CityChaosUi.SetOpen(false)
-		local mod = if clientRoot and clientRoot:FindFirstChild("Slice3UI") then clientRoot.Slice3UI:FindFirstChild("TrapBuilderUi") else nil
-		if mod and mod:IsA("ModuleScript") then local ok, m = pcall(require, mod); if ok and m.ToggleBuildMode then m.ToggleBuildMode() end end
-	end))
-	table.insert(connections, garageBtn.Activated:Connect(function()
-		CityChaosUi.SetOpen(false)
-		local mod = if clientRoot and clientRoot:FindFirstChild("Slice6UI") then clientRoot.Slice6UI:FindFirstChild("MissionAndPerksUi") else nil
-		if mod and mod:IsA("ModuleScript") then local ok, m = pcall(require, mod); if ok and m.OpenGarage then m.OpenGarage() end end
-	end))
-	table.insert(connections, homeBtn.Activated:Connect(function()
-		Remotes.get(Remotes.Names.RequestMissionAction):FireServer("TeleportSafehouse")
-	end))
-	local nextHothead = false
-	table.insert(connections, npcBtn.Activated:Connect(function()
-		nextHothead = not nextHothead
-		Remotes.get(Remotes.Names.RequestSpawnDummy):FireServer(if nextHothead then "Hothead" else "Coward", "Street")
-	end))
-	table.insert(connections, copBtn.Activated:Connect(function()
-		Remotes.get(Remotes.Names.RequestSpawnDummy):FireServer("Cop", "Street")
-	end))
-	table.insert(connections, carBtn.Activated:Connect(function()
-		Remotes.get(Remotes.Names.RequestSpawnVehicle):FireServer("MuscleCar")
-	end))
-	table.insert(connections, clearBtn.Activated:Connect(function()
-		Remotes.get(Remotes.Names.RequestMissionAction):FireServer("ClearStars")
-	end))
-
-	local tabBar = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 96), nil, 1)
-	local tabLayout = Instance.new("UIListLayout")
-	tabLayout.FillDirection, tabLayout.Padding = Enum.FillDirection.Horizontal, UDim.new(0, 6)
-	tabLayout.Parent = tabBar
-
+	local drawer, body, focus = Drawer.build(gui,connections,function() CityChaosUi.SetOpen(false) end)
+	drawerFrame=drawer
+	require(script.Parent.WorldTools)(body,connections,function() CityChaosUi.SetOpen(false) end)
+	local tabBar = Drawer.row(body,162)
 	local tabDefs: { { Key: TabKey, Label: string } } = {
 		{ Key = "Districts", Label = "DISTRICTS" },
 		{ Key = "Breach", Label = "BREACH" },
 		{ Key = "Coop", Label = "CO-OP" },
 	}
 	for _, def in tabDefs do
-		local btn = UiTheme.makeButton(tabBar, def.Label, C.PanelLight, UDim2.new(0.25, -4.5, 1, 0), 11, 7)
+		local btn = Drawer.action(tabBar,def.Label,C.PanelLight,nil)
 		tabButtons[def.Key] = btn
 		table.insert(connections, btn.Activated:Connect(function() selectTab(def.Key) end))
-		local page = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -132), UDim2.fromOffset(0, 132), nil, 1)
+		local page = UiTheme.makePanel(body.Parent :: Instance,UDim2.new(1,-18,0,if def.Key=="Districts" then 422 else 334),UDim2.fromOffset(6,216),nil,1)
 		page.Name, page.Visible = def.Key .. "Page", false
 		tabPages[def.Key] = page
 	end
-	local lobbyTabBtn = UiTheme.makeButton(tabBar, "LOBBY", Color3.fromRGB(22, 42, 68), UDim2.new(0.25, -4.5, 1, 0), 11, 7)
-	UiTheme.attachButtonIcon(lobbyTabBtn, CustomAssetIds.GetIcon("HudIcons", "Multiplayer"), 14)
+	local lobbyTabBtn = Drawer.action(tabBar,"LOBBY",Color3.fromRGB(22,42,68),"Multiplayer")
 	table.insert(connections, lobbyTabBtn.Activated:Connect(function()
 		MultiplayerLobbyUi.SetOpen(true)
 	end))
@@ -243,7 +175,7 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 	ModalManager.Register(MODAL_ID, {
 		Close = closeLocal,
 		IsOpen = function(): boolean return isOpen end,
-		FocusTarget = tabButtons.Districts or closeBtn,
+		FocusTarget = focus,
 	})
 	BreachBannerAndFx.Init(gui)
 

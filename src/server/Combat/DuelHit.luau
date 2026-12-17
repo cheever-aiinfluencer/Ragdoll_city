@@ -20,6 +20,9 @@ return function(player: Player, char: Model, hrp: BasePart, aim: Vector3, range:
 	local root = body and body.RootPart
 	if not body or body.Health <= 0 or body.Sit or not root or (root.Position - hrp.Position).Magnitude > range + 1 then return true end
 	if model:FindFirstChildOfClass("ForceField") then return true end
+	local untilTime=workspace:GetServerTimeNow()+5
+	player:SetAttribute("DuelUntil",untilTime)
+	victim:SetAttribute("DuelUntil",untilTime)
 	body:TakeDamage(if shove then 8 else Melee.PunchDamage)
 	if shove and not root.Anchored then
 		root:ApplyImpulse((aim + Vector3.yAxis * 0.2) * root.AssemblyMass * Melee.ShoveImpulse)

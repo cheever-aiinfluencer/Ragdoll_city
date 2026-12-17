@@ -32,6 +32,7 @@ local BUILDERS: { [string]: BuilderFn } = {
 
 local TELEPORT_DESTS: { [string]: CFrame } = {
 	MainStreet = WorldAnchors.Districts.MainStreetTeleport,
+	HarborHeights = CFrame.lookAt(Vector3.new(0, 4.2, 363), Vector3.new(0, 4.2, 373)),
 	HighwayOverpass = WorldAnchors.Districts.HighwayOverpass.Teleport,
 	ConstructionSite = WorldAnchors.Districts.ConstructionSite.Teleport,
 	SuburbanCulDeSac = WorldAnchors.Districts.SuburbanCulDeSac.Teleport,
@@ -158,10 +159,11 @@ local function handleTeleport(player: Player, districtId: unknown)
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not char or not hum or hum.Health <= 0 or not hrp or not hrp:IsA("BasePart") then return end
 
+	if hum.SeatPart then sendToast(player, "Exit your vehicle to travel.", "Info"); return end
 	hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	char:PivotTo(targetCf)
 	local entry = (GameConfig.Districts.Catalog :: { [string]: any })[districtId]
-	local label = if districtId == "MainStreet" then "Main Street" elseif entry then entry.Name else districtId
+	local label = if districtId == "MainStreet" then "Main Street" elseif districtId == "HarborHeights" then "Harbor Heights" elseif entry then entry.Name else districtId
 	sendToast(player, "Arrived at " .. label, "Info")
 end
 

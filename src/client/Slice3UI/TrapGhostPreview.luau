@@ -93,8 +93,9 @@ local function computeAimPoint(): Vector3?
 	if not camera then
 		return nil
 	end
-	local aim = if UserInputService.TouchEnabled and not UserInputService.MouseEnabled
-		then camera.ViewportSize * 0.5
+	local vp = camera.ViewportSize
+	local aim = if UserInputService.PreferredInput ~= Enum.PreferredInput.KeyboardAndMouse
+		then (if vp.Y > vp.X then Vector2.new(vp.X * 0.5, vp.Y * 0.37) else Vector2.new(vp.X * 0.65, vp.Y * 0.52))
 		else UserInputService:GetMouseLocation()
 	local unitRay = camera:ViewportPointToRay(aim.X, aim.Y)
 
