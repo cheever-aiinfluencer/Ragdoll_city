@@ -137,7 +137,8 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 		end
 	end
 
-	local slowMoBadge = UiTheme.makePanel(panel, UDim2.fromOffset(158, 22), UDim2.fromOffset(0, 68), UiTheme.Colors.SlowMoCyan, 0, 6)
+	require(script.Parent.HeatGauge)(statusCard,starRow,conns)
+	local slowMoBadge = UiTheme.makePanel(panel, UDim2.fromOffset(158, 22), UDim2.fromOffset(0, 80), UiTheme.Colors.SlowMoCyan, 0, 6)
 	slowMoBadge.Visible = false
 	local bLbl = UiTheme.makeLabel(slowMoBadge, "SLOW-MO ACTIVE", 11, true, UiTheme.Colors.PanelBg)
 	local slowMoIconId = CustomAssetIds.GetIcon("HudIcons", "SlowMoClock")

@@ -58,11 +58,13 @@ end
 
 function ToyPhysicsUtil.ValidateAim(player: Player, origin: unknown, dir: unknown): (Vector3?, Vector3?)
 	if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then return nil, nil end
-	if origin ~= origin or dir ~= dir or dir.Magnitude < 0.001 then return nil, nil end
+	if not (origin.Magnitude < math.huge and dir.Magnitude >= 0.001 and dir.Magnitude < math.huge) then return nil, nil end
 	local char = player.Character
 	local root = if char then (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")) else nil
 	if not char or not root or not root:IsA("BasePart") then return nil, nil end
-	local safeOrigin = if (origin - root.Position).Magnitude <= 22 then origin else root.Position + Vector3.new(0, 1.5, 0)
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	if not hum or hum.Health <= 0 then return nil,nil end
+	local safeOrigin = root.Position + Vector3.yAxis * 1.5
 	return safeOrigin, dir.Unit
 end
 
@@ -70,7 +72,14 @@ function ToyPhysicsUtil.RaycastAim(player: Player, origin: Vector3, unitDir: Vec
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local excl = table.clone(ignore)
-	if player.Character then table.insert(excl, player.Character) end
+	local char = player.Character
+	if char then
+		table.insert(excl,char)
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		local seat = hum and hum.SeatPart
+		local car = if seat and seat:IsA("VehicleSeat") and seat.Occupant == hum then ToyPhysicsUtil.FindTagged(seat,"IsVehicle") else nil
+		if car then table.insert(excl,car) end
+	end
 	params.FilterDescendantsInstances = excl
 	return workspace:Raycast(origin, unitDir * range, params)
 end

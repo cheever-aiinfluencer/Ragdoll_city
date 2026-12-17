@@ -203,6 +203,7 @@ local function useTetherRope(player: Player, hitPart: BasePart?, hitPos: Vector3
 	if dB then Util.EnterRagdoll(depsRef, dB, 4.0, -pullDir * 24, targetPart) end
 	if (dA or dB) and depsRef.OnStuntEvent then depsRef.OnStuntEvent(player, "TetherLink", { Position = targetPos }) end
 	trackGadget({ prev.Marker, prev.Att, marker, att, rope }, TETHER_LIFE)
+	require(script.Parent.StreetDrag)(player,prev.Part,targetPart,rope)
 	fireFx("TetherLink", targetPos, pullDir, { Action = "TetherLink", OwnerUserId = player.UserId, StartPos = posA, EndPos = targetPos })
 	return true
 end
@@ -253,6 +254,7 @@ local function useMiniRocket(player: Player, hitPart: BasePart, hitPos: Vector3,
 			hitPart:ApplyImpulse(Vector3.new(0, math.clamp(hitPart.AssemblyMass * 45, 80, 4500), 0))
 		end
 		Util.RadialDummyBlast(depsRef, pos, 14, 78, 34, 4.2, player)
+		require(script.Parent.ElementalEffects).Ignite(depsRef,fireFx,getFolder(),player,pos,14)
 		if depsRef.OnStuntEvent then depsRef.OnStuntEvent(player, "RocketLaunch", { Position = pos }) end
 		destroyRecord(rec)
 	end)

@@ -357,3 +357,7 @@ require(WorldFolder.WorldLightingBuilder).TrimShadows()
 require(script.Vehicles.VehicleRecovery).init()
 
 require(script.AI.StreetWelcome).init()
+require(script.World.VenueActivitiesService).init()
+require(script.Vault.ContainmentVault).Init(DummySpawner, slice2.ProfileService)
+require(script.LiveOps.LiveOpsService).Init()
+require(script.Combat.SessionGifts).init(slice2.VehicleFactory)

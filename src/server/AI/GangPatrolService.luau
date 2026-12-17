@@ -203,11 +203,12 @@ local function spawnAllGangs(gen: number)
 				table.insert(vehicles, car)
 			end
 		end
-		for _, cf in gang.Spawns do
+		for index, cf in gang.Spawns do
 			if type(spawner.GetActiveDummies) == "function" and #spawner.GetActiveDummies() >= GameConfig.Limits.MaxActiveDummies then break end
 			local npc = spawner.SpawnDummy("Hothead", cf, "Street")
 			if npc and npc:IsA("Model") then
 				dressGangMember(npc, gang)
+				npc:SetAttribute("GangLeader", index == 1)
 				local hum = npc:FindFirstChildOfClass("Humanoid")
 				table.insert(members, { Model = npc, Gang = gang, LastHealth = if hum then hum.Health else 100, LastHitAt = 0, WasRagdolled = false, WasFighting = false, NextBarkAt = 0, NextShoveAt = 0, NextAlertAt = 0 })
 			end

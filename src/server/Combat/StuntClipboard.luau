@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
+local StuntChain = require(script.Parent.StuntChain)
 
 type StuntTemplate = {
 	Id: string, Title: string, Goal: number, RewardCash: number, RewardXP: number, Events: { [string]: boolean },
@@ -141,7 +142,10 @@ function StuntClipboard.OnPlayerAdded(player: Player)
 	StuntClipboard.SyncPlayer(player)
 end
 
-function StuntClipboard.OnPlayerRemoving(player: Player) playerStates[player] = nil end
+function StuntClipboard.OnPlayerRemoving(player: Player)
+	StuntChain.clear(player)
+	playerStates[player] = nil
+end
 function StuntClipboard.GetPlayerState(player: Player): PlayerSessionState? return playerStates[player] end
 
 function StuntClipboard.AwardCash(player: Player, amount: number, reason: string?, skipMultiplier: boolean?)
@@ -157,6 +161,7 @@ end
 
 function StuntClipboard.RecordEvent(player: Player?, eventName: string, data: { [string]: any }?)
 	if not player then return end
+	StuntChain.record(player, eventName, data)
 	if not playerStates[player] then StuntClipboard.OnPlayerAdded(player) end
 	local state = playerStates[player]
 	if not state then return end

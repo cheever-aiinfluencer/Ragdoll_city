@@ -54,6 +54,7 @@ Remotes.Names = table.freeze({
 	RequestMonetizationSync = "RequestMonetizationSync",           -- ()
 	RequestPromptPass = "RequestPromptPass",                       -- (passKey: string)
 	RequestPromptProduct = "RequestPromptProduct",                 -- (productKey: string)
+	ClaimSessionGift = "ClaimSessionGift",
 	RequestClaimDaily = "RequestClaimDaily",                       -- ()
 
 	-- Pass B: Sandbox Rules, Doctor Actions, Multiplayer Lobby & 7-Step Onboarding (Client -> Server)

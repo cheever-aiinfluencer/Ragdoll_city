@@ -143,7 +143,15 @@ local function onUseToy(player: Player, toyId: unknown, origin: unknown, dir: un
 	local pCd = cooldowns[player]
 	if not pCd then pCd = {}; cooldowns[player] = pCd end
 	if now - (pCd[toyId] or 0) < spec.Cooldown then return end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	if seat then
+		if not seat:IsA("VehicleSeat") or seat.Occupant ~= hum or spec.Category ~= "Guns" then return end
+		if not Util.FindTagged(seat,"IsVehicle") or seat.CFrame.UpVector.Y < 0.25 then return end
+		if toyId ~= "Pistol9mm" and require(script.Parent.Parent.Data.ProgressionAndCrates).GetPlayerToyState(player).EquippedToy ~= toyId then return end
+	end
 	pCd[toyId] = now
+	if seat then require(script.Parent.Parent.AI.CityLife).react("Brawl", safeOrigin, player) end
 
 	if spec.Kind == "Gadget" then
 		if depsRef.GadgetService then depsRef.GadgetService.UseGadget(player, toyId :: Types.GadgetId, safeOrigin, unitDir) end

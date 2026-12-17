@@ -1,6 +1,10 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Post-9bfcaac Master Plan — Phase B local, C in progress
+## Post-9bfcaac Master Plan — A through D local. Phase E gated.
+- **Checks** Build, Selene clean, Lune 13/13. Staged Air Park paid $35 once and stayed at $35 after 26s bouncing. Leave the pad to reset. Studio back in Edit.
+- **C** Vehicle shooting, spray bay, gym power bag, gold handoff, Air Park hoops, launch trails, elemental combos, street drag. Shop exits open from inside. Studio gym 960, service applied, F returned GunShot. Car placement staged.
+- **D** Session gifts, breach timer, heat, chains, vault, showcase, prestige, bounty and creator event tools. Accelerated Studio gifts rejected early/repeated claims and retried SuperCar outdoors. Accelerated 10s warning reached ZeroGOutage. Saturday window assumed 18–19 UTC, server-local only.
+- **Opening** 122s recording, scripted taunt, purchase, walk, register, spawn and staged seat. Replay after door and HUD fixes reached $220 and 28/40, exited to street and called car. Four viewport simulations. No physical input, sustained multiplayer, live event hosting, retention, full vault, showcase or all combos verified. No push or publish.
 - **B** Rebalanced street cast, venue roles, contextual voice and gestures, traffic, police signals and afternoon lighting. Studio 23/24 dummies in both districts, Burger clerk and Harbor medic present, $120 register and 28 heat. Four Harbor viewport checks. Voice quality and sustained multiplayer load unverified.
 - **Phase A · Dec 17** Fresh joins enter Passive immediately. Returning players retain the chooser. WORLD available from step 1 with mode changes, a five-second duel lock and Harbor Heights travel. Refreshed Garage, Build, Lab, Codex, Shop and Daily. Preview-only zero IDs, 21-toy copy, third-attempt cash chip. No schema, reward amount or remote name changes.
 - **Studio 75418939513887** Verified fresh Passive, mode sequence including Studio Solo, Harbor plaza arrival, $100 daily claim then Day 2 $175 countdown from 24h 0m to 23h 57m, and Need $65 twice before Get Cash. Four size presets, Xbox viewport with staged focus and 10s video. Studio returned to Edit. Build, Selene clean, Lune 13/13 including mocked combat lock and reserved routing.

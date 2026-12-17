@@ -25,6 +25,7 @@ local RARE_BLUEPRINTS = {
 }
 local TRIGGER_CD, CLAIM_CD, CLAIM_DIST, MANUAL_CHAOS_MIN = 1.5, 0.6, 22, 25
 
+local Clock = require(script.Parent.BreachClock)
 local ChaosBreachService = {}
 local depsRef: BreachServiceDeps = {}
 local initialized, crateClaimed = false, false
@@ -127,6 +128,7 @@ local function endActiveBreach(dropCrate: boolean)
 	activeBreach, breachEndTime, chaosMeter = nil, 0, 0
 	if activeTicker then local t = activeTicker; activeTicker = nil; if t ~= coroutine.running() then pcall(task.cancel, t) end end
 	if activeCleanup then local fn = activeCleanup; activeCleanup = nil; pcall(fn) end
+	Clock.reset(rotationIdx)
 	broadcastFx("BreachEnded", { BreachId = endedId })
 	if dropCrate then spawnRareBlueprintCrate() end
 	syncAll()
@@ -135,6 +137,7 @@ end
 function ChaosBreachService.GetSnapshot(player: Player?): Types.BreachStateSnapshot
 	return {
 		ChaosMeter = math.floor(chaosMeter + 0.5),
+		NextBreachInSec = Clock.remaining(),
 		ActiveBreach = activeBreach,
 		TimeRemainingSec = if activeBreach then math.max(0, math.ceil(breachEndTime - os.clock())) else 0,
 		CrateActive = activeCrate ~= nil and activeCrate.Parent ~= nil and not crateClaimed,
@@ -157,6 +160,7 @@ function ChaosBreachService.TriggerBreach(breachId: Types.BreachId?, _player: Pl
 	else
 		rotationIdx = (rotationIdx % #order) + 1; chosen = order[rotationIdx] :: Types.BreachId
 	end
+	Clock.pause()
 	breachToken += 1; local myToken = breachToken
 	activeBreach, chaosMeter, breachEndTime = chosen, GameConfig.Breaches.ChaosThreshold, os.clock() + GameConfig.Breaches.DurationSec
 	local def = (GameConfig.Breaches.Catalog :: { [string]: any })[chosen]
@@ -181,6 +185,7 @@ end
 
 function ChaosBreachService.AddChaos(amount: number, _reason: string?, player: Player?)
 	if type(amount) ~= "number" or amount ~= amount or math.abs(amount) == math.huge or amount <= 0 or activeBreach ~= nil then return end
+	Clock.accelerate(amount)
 	local prev = math.floor(chaosMeter)
 	local maxChaos = GameConfig.Breaches.ChaosThreshold
 	chaosMeter = math.clamp(chaosMeter + amount, 0, maxChaos)
@@ -198,6 +203,7 @@ function ChaosBreachService.Init(deps: BreachServiceDeps)
 	depsRef = deps or {}
 	if initialized then return end
 	initialized = true
+	Clock.start(function() ChaosBreachService.TriggerBreach(nil, nil) end)
 	local function onJoin(p: Player)
 		if hostUserId == nil then hostUserId = p.UserId end
 		Remotes.get(Remotes.Names.BreachStateSync):FireClient(p, ChaosBreachService.GetSnapshot(p))

@@ -48,6 +48,9 @@ function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amoun
 	if not isTree then
 		require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp")
 		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(driver,"LaunchRamp")
+		local humanoid = driver.Character and driver.Character:FindFirstChildOfClass("Humanoid")
+		require(script.Parent.Parent.Combat.StuntClipboard).RecordEvent(driver, "VehicleRamp")
+		if humanoid and humanoid.SeatPart then require(script.Parent.LaunchTrail)(humanoid.SeatPart) end
 	end
 	if onStuntJumpCb then
 		task.spawn(require(script.Parent.Parent.AI.CityLife).react,"Jump",pos,driver)

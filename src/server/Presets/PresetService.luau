@@ -142,6 +142,7 @@ function PresetService.Init(d: PresetDeps)
 	deps = d
 	if initialized then return end
 	initialized = true
+	require(PresetsFolder:WaitForChild("Showcase"))(presetsByPlayer, deps.ProfileService, sendToast)
 
 	Remotes.get(Remotes.Names.RequestSavePreset).OnServerEvent:Connect(function(player: Player, rawSlot: any, rawName: any)
 		if not checkRate(player) or not PresetValidator.IsValidSlot(rawSlot) then return end

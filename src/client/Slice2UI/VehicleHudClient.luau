@@ -234,6 +234,7 @@ function VehicleHudClient.Init()
 	if gui then
 		require(script.Parent.CalledCar)(gui, conns)
 		require(script.Parent.FlipControl)(gui, conns)
+		require(script.Parent.VehicleFire)(gui, conns)
 	end
 	pcall(function() table.insert(conns, UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(updateCardPosition)) end)
 	table.insert(conns, GuiService.MenuOpened:Connect(function() handbrakeHeld = false end))

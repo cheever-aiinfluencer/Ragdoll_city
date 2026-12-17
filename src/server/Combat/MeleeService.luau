@@ -119,7 +119,7 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 	local flatAim = Vector3.new(aimDir.X, 0, aimDir.Z)
 	local baseDir = if flatAim.Magnitude > 0.05 then flatAim.Unit else aimDir
 	local liftY = if isShove then 0.20 else 0.16
-	local impulseVec = (baseDir + Vector3.new(0, liftY, 0)).Unit * force
+	local impulseVec = (baseDir + Vector3.new(0, liftY, 0)).Unit * force * (if (player:GetAttribute("HeavyUntil") or 0) > os.clock() then 1.25 else 1)
 	local hitPos = hitPart.Position - baseDir * (math.min(hitPart.Size.X, hitPart.Size.Z) * 0.35) + Vector3.new(0, hitPart.Size.Y * 0.12, 0)
 
 	local fractured = false
@@ -188,6 +188,10 @@ local function onRequestMelee(player: Player, action: unknown, lookDir: unknown)
 	local hitDummies: { [Model]: BasePart } = {}
 	local hitProps: { [Instance]: boolean } = {}
 	for _, part in Workspace:GetPartBoundsInBox(CFrame.lookAt(origin, origin + aimDir, upVec), Vector3.new(5.5, 6.0, range), params) do
+		if part.Name == "HeavyBag" and part.Parent == Workspace:FindFirstChild("VenueGames")
+			and not hum.Sit and (hrp.Position - part.Position).Magnitude <= range + 1 then
+			require(script.Parent.Parent.World.VenueActivitiesService).hit(player, part, aimDir, force)
+		end
 		if part:GetAttribute("IsDecorative") == true or (part.Position - hrp.Position).Magnitude > range + 4 then continue end
 		local dummy = findDummyModel(part)
 		if dummy then

@@ -75,6 +75,8 @@ local function stepDrive(dt: number)
 	end
 
 	local maxSpd = (mdl:GetAttribute("DriveMaxSpeed") :: number?) or 48
+	local nitroUntil = mdl:GetAttribute("NitroUntil")
+	if typeof(nitroUntil) == "number" and nitroUntil > workspace:GetServerTimeNow() then maxSpd *= 1.35 end
 	local accel = (mdl:GetAttribute("DriveAccel") :: number?) or 40
 	local turnRate = (mdl:GetAttribute("DriveTurn") :: number?) or 2.50
 	local thr, str = readControls(seat)

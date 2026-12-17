@@ -1,23 +1,18 @@
 --!strict
 -- Bold, Debris-capped client Weapon & Toy VFX/SFX spawner (Flamethrower, Freeze Ray, Gravity Gun, Explosions).
-
 local Debris, Players = game:GetService("Debris"), game:GetService("Players")
 local TweenService, Workspace = game:GetService("TweenService"), game:GetService("Workspace")
-
 local FOLDER_NAME, MAX_FX_PARTS = "ClientToyFx", 56
 local SPARK_TEX = "rbxasset://textures/particles/sparkles_main.dds"
 local rgb, v2, v3, nr, ns, cs = Color3.fromRGB, Vector2.new, Vector3.new, NumberRange.new, NumberSequence.new, ColorSequence.new
-
 local ToyFxSpawner = {}
 local fxFolder: Folder? = nil
-
 local function mk(cls: string, props: { [string]: any }, parent: Instance?): any
 	local inst: any = Instance.new(cls)
 	for k, v in props do inst[k] = v end
 	if parent then inst.Parent = parent end
 	return inst
 end
-
 local function getFolder(): Folder
 	if fxFolder and fxFolder.Parent then return fxFolder end
 	local ex = Workspace:FindFirstChild(FOLDER_NAME)
@@ -30,17 +25,14 @@ function ToyFxSpawner.makePart(shape: Enum.PartType, size: Vector3, cf: CFrame, 
 	local p: Part = mk("Part", { Shape = shape, Size = size, CFrame = cf, Color = col, Material = mat, Transparency = trans, Anchored = true, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }, folder)
 	Debris:AddItem(p, life); return p
 end
-
 local function tween(inst: Instance?, dur: number, goal: { [string]: any }, style: Enum.EasingStyle?)
 	if inst then TweenService:Create(inst, TweenInfo.new(dur, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), goal):Play() end
 end
-
 local function playSfx(parent: Instance?, id: string, vol: number, spd: number, maxD: number)
 	if not parent then return end
 	local s: Sound = mk("Sound", { SoundId = id, Volume = math.clamp(vol, 0.05, 0.9), PlaybackSpeed = spd, RollOffMode = Enum.RollOffMode.InverseTapered, RollOffMinDistance = 12, RollOffMaxDistance = maxD }, parent)
 	s.Ended:Once(function() if s.Parent then s:Destroy() end end); pcall(function() s:Play() end)
 end
-
 local function emitBurst(parent: Instance?, col: ColorSequence, count: number, spd: NumberRange, sz: NumberSequence, life: NumberRange, glow: number, spread: Vector2, face: Enum.NormalId?, accel: Vector3?)
 	if not parent then return end
 	local e: ParticleEmitter = mk("ParticleEmitter", { Texture = SPARK_TEX, Color = col, LightEmission = glow, Speed = spd, SpreadAngle = spread, Size = sz, Lifetime = life, Rate = 0, EmissionDirection = face or Enum.NormalId.Top, Acceleration = accel or Vector3.zero, Drag = if glow == 0 then 2.8 else 0.5 }, parent)
@@ -62,7 +54,6 @@ function ToyFxSpawner.spawnRing(pos: Vector3, r0: number, r1: number, col: Color
 	local ring = ToyFxSpawner.makePart(Enum.PartType.Cylinder, v3(0.28, r0, r0), cf or (CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90))), col, Enum.Material.Neon, 0.1, dur + 0.08)
 	tween(ring, dur, { Size = v3(0.1, r1, r1), Transparency = 1 })
 end
-
 local function scorchDummies(origin: Vector3, unit: Vector3)
 	local dummies = Workspace:FindFirstChild("Dummies"); if not dummies then return end
 	for _, d in dummies:GetChildren() do
@@ -87,7 +78,6 @@ local function scorchDummies(origin: Vector3, unit: Vector3)
 		end
 	end
 end
-
 local function encaseFrozenDummy(hitPos: Vector3, allowProx: boolean)
 	local dummies = Workspace:FindFirstChild("Dummies"); if not dummies then return end
 	local best: Model?, bestD = nil, if allowProx then 8.5 else 6.0
@@ -106,7 +96,6 @@ local function encaseFrozenDummy(hitPos: Vector3, allowProx: boolean)
 	conn = target:GetAttributeChangedSignal("IsFrozen"):Connect(function() if target:GetAttribute("IsFrozen") ~= true then if conn then conn:Disconnect(); conn = nil end; if shell.Parent then shell:Destroy() end end end)
 	Debris:AddItem(shell, 8.2); task.delay(8.25, function() if conn then conn:Disconnect(); conn = nil end end)
 end
-
 local function fxFlame(pos: Vector3, u: Vector3)
 	local noz = ToyFxSpawner.makePart(Enum.PartType.Ball, v3(1.6, 1.6, 1.6), CFrame.lookAt(pos, pos + u), rgb(255, 240, 140), Enum.Material.Neon, 0.15, 0.75)
 	ToyFxSpawner.spawnBeamPair(pos, pos + u * 20, cs(rgb(255, 252, 210), rgb(255, 130, 24)), cs(rgb(255, 165, 32), rgb(225, 42, 12)), 0.7, 2.2, 0.36, 7)
@@ -124,7 +113,6 @@ local function fxFlame(pos: Vector3, u: Vector3)
 	end
 	scorchDummies(pos, u)
 end
-
 local function fxFreeze(pos: Vector3, u: Vector3, extra: any?)
 	local endP = if typeof(extra) == "Vector3" then extra else pos + u * 42
 	local _, pB = ToyFxSpawner.spawnBeamPair(pos, endP, cs(rgb(235, 254, 255), rgb(130, 240, 255)), cs(rgb(95, 228, 255), rgb(48, 175, 255)), 0.3, 1.05, 0.55, 5)
@@ -136,7 +124,6 @@ local function fxFreeze(pos: Vector3, u: Vector3, extra: any?)
 	ToyFxSpawner.spawnRing(endP, 1.2, 8.5, rgb(115, 235, 255), 0.42)
 	if typeof(extra) == "Vector3" then encaseFrozenDummy(endP, true); task.delay(0.08, function() encaseFrozenDummy(endP, false) end) end
 end
-
 local function fxShatter(pos: Vector3)
 	local dummies = Workspace:FindFirstChild("Dummies")
 	if dummies then for _, d in dummies:GetChildren() do local sh = d:FindFirstChild("ClientIceShell"); if sh and sh:IsA("BasePart") and (sh.Position - pos).Magnitude < 12 then sh:Destroy() end end end
@@ -152,7 +139,6 @@ local function fxShatter(pos: Vector3)
 		tween(sh, 0.72, { CFrame = CFrame.new(pos + out * 9.5) * CFrame.Angles(a * 2.5, a * 1.4, 2.1), Size = v3(0.1, 0.15, 0.1), Transparency = 1 })
 	end
 end
-
 local function fxGravity(pos: Vector3, u: Vector3)
 	local muz = pos - u * 18
 	local char = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
@@ -167,7 +153,6 @@ local function fxGravity(pos: Vector3, u: Vector3)
 		playSfx(pB, "rbxasset://sounds/volume_slider.ogg", 0.68, 0.62, 80)
 	end
 end
-
 local function fxBoom(pos: Vector3, isInf: boolean)
 	local sc = if isInf then 1.35 else 1.0
 	local fire = ToyFxSpawner.makePart(Enum.PartType.Ball, v3(3.2, 3.2, 3.2), CFrame.new(pos), rgb(255, 244, 150), Enum.Material.Neon, 0.04, 1.15)
@@ -188,7 +173,19 @@ function ToyFxSpawner.spawn(kind: string, pos: Vector3, dir: Vector3?, extra: an
 	elseif kind == "FreezeBeam" then fxFreeze(pos, u, extra)
 	elseif kind == "IceShatter" then fxShatter(pos)
 	elseif kind == "GravityBlast" then fxGravity(pos, u)
-	elseif kind == "RocketBoom" or kind == "OilInferno" or kind == "Explosion" then fxBoom(pos, kind == "OilInferno")
+	elseif kind == "OilInferno" then
+		fxBoom(pos,true)
+		if typeof(extra)=="table" then
+			for i,center in extra do
+				if i>5 then break end
+				task.delay(i*0.07,function()
+					ToyFxSpawner.spawnRing(center,1,13,rgb(255,164,42),0.34)
+					local flash = ToyFxSpawner.makePart(Enum.PartType.Ball,v3(4,1,4),CFrame.new(center),rgb(255,218,83),Enum.Material.Neon,0.12,0.4)
+					tween(flash,0.34,{Size=v3(9,12,9),Transparency=1})
+				end)
+			end
+		end
+	elseif kind == "RocketBoom" or kind == "Explosion" then fxBoom(pos,false)
 	elseif kind == "SizeBeam" or kind == "SizePulse" then
 		local tP = if type(extra) == "table" and typeof(extra.TargetPos) == "Vector3" then extra.TargetPos else pos + u * 36
 		local isGrow = extra == "Grow" or extra == true or (type(extra) == "table" and type(extra.Scale) == "number" and extra.Scale > 1)

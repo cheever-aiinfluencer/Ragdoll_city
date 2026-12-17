@@ -195,6 +195,8 @@ local function handleThrow(player: Player, dir: unknown)
 	if isDummy and targetModel then
 		ToyPhysicsUtil.EnterRagdoll(deps, targetModel, 7.0)
 		targetModel:SetAttribute("_PendingHitKind", "Impact")
+		targetModel:SetAttribute("ThrowOwner", player.UserId)
+		targetModel:SetAttribute("ThrownAt", os.clock())
 		targetModel:SetAttribute("_PendingHitPos", startPos)
 		targetModel:SetAttribute("_PendingHitNormal", -launchDir)
 		ToyPhysicsUtil.ApplyDamage(deps, targetModel, targetPart, 10, launchDir * THROW_SPEED, player)
@@ -243,6 +245,7 @@ local function handleTie(player: Player, targetPartB: unknown, worldPosB: unknow
 	end
 	for _, inst in bundle do Debris:AddItem(inst, TIE_LIFETIME_SEC) end
 	local dummyB = findDummyModel(partB)
+	require(script.Parent.StreetDrag)(player,partA,partB,rope)
 	if dummyB then ToyPhysicsUtil.EnterRagdoll(deps, dummyB, 6.0) end
 	if cashBurstRemote then cashBurstRemote:FireAllClients(partB.Position, 20, "TIED UP!") end
 	if deps.OnStuntEvent then deps.OnStuntEvent(player, "LanyardTie", { Position = partB.Position }) end

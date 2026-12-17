@@ -201,6 +201,7 @@ export type BreachId = "ZeroGOutage" | "GiantMutantBreach" | "SwarmOutbreak" | "
 export type CoopModeId = "FreeRoam" | "FactionWars" | "ScoreAttack"
 
 export type BreachStateSnapshot = {
+	NextBreachInSec: number,
 	ChaosMeter: number,
 	ActiveBreach: BreachId?,
 	TimeRemainingSec: number,

@@ -98,22 +98,39 @@ local function pickTrialToy(player: Player): string?
 	return if #pool > 0 then pool[math.random(1, #pool)] else nil
 end
 
+local function grantTrial(player: Player, trialToy: string?, source: string)
+	if trialToy then
+		local entry = CATALOG[trialToy]
+		local prior = trialsByPlayer[player]
+		local previous = equippedByPlayer[player]
+		if prior and previous == prior.ToyId then previous = prior.Previous end
+		trialsByPlayer[player] = { ToyId = trialToy, ExpiresAt = os.clock() + CRATE_TRIAL_SEC, Previous = previous }
+		equippedByPlayer[player] = trialToy; equipVisual(player, trialToy)
+		sendToast(player, string.format("%s: %s (%ds Trial)!", source, entry.Name, CRATE_TRIAL_SEC), "Reward")
+	else
+		setSyncedCash(player, getSyncedCash(player) + CRATE_BONUS_CASH)
+		sendToast(player, string.format("%s Bonus: +$%d Cash!", source, CRATE_BONUS_CASH), "Reward")
+	end
+	notifyChanged(player)
+end
+
+function ProgressionAndCrates.GrantGiftTrial(player: Player): boolean
+	if getActiveTrial(player) then
+		sendToast(player, "Finish your current trial, then claim your gift!", "Info")
+		return false
+	end
+	local toy = pickTrialToy(player)
+	grantTrial(player, if toy and CATALOG[toy].Cost >= HIGH_TIER_COST then toy else nil, "Session Gift")
+	return true
+end
+
 local function claimCrate(player: Player, crateId: string)
 	local starter=player:GetAttribute("StarterCrateId")==crateId
 	if not SupplyCrateBuilder.Consume(player, crateId, CRATE_CLAIM_RANGE) then return end
 	ensureProfile(player)
 	local trialToy = if starter and not isOwned(player,"GravityGun") then "GravityGun" else pickTrialToy(player)
 	if starter then player:SetAttribute("StarterCrateId",nil) end
-	if trialToy then
-		local entry = CATALOG[trialToy]
-		trialsByPlayer[player] = { ToyId = trialToy, ExpiresAt = os.clock() + CRATE_TRIAL_SEC, Previous = equippedByPlayer[player] }
-		equippedByPlayer[player] = trialToy; equipVisual(player, trialToy)
-		sendToast(player, string.format("Supply Crate: %s (%ds Trial)!", entry.Name, CRATE_TRIAL_SEC), "Reward")
-	else
-		setSyncedCash(player, getSyncedCash(player) + CRATE_BONUS_CASH)
-		sendToast(player, string.format("Supply Crate Bonus: +$%d Cash!", CRATE_BONUS_CASH), "Reward")
-	end
-	notifyChanged(player)
+	grantTrial(player, trialToy, "Supply Crate")
 end
 
 local function onRequestBuyToy(player: Player, toyId: unknown)
@@ -249,7 +266,7 @@ function ProgressionAndCrates.Init(serviceDeps: ProgressionDeps)
 						equippedByPlayer[player] = if prior and isOwned(player,prior) then prior else "TetherRope"
 						equipVisual(player,equippedByPlayer[player])
 					end
-					if player.Parent then sendToast(player, "Supply Crate trial ended!", "Info"); notifyChanged(player) end
+					if player.Parent then sendToast(player, "Toy trial ended!", "Info"); notifyChanged(player) end
 				end
 			end
 			if syncTick % 5 == 0 then for _, p in Players:GetPlayers() do syncStuntCashToProfile(p) end end

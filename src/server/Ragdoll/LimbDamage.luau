@@ -194,6 +194,10 @@ function LimbDamage.ApplyLimbDamage(
 			if d.OnStuntEvent then d.OnStuntEvent("BoneCrack", attacker, { Model = model, Limb = limbId }) end
 		end
 		if justKO then
+			if model:GetAttribute("GangLeader") and not model:GetAttribute("DroppedGold") then
+				model:SetAttribute("DroppedGold", true)
+				task.spawn(require(script.Parent.Parent.World.Briefcase), model:GetPivot().Position)
+			end
 			if d.OnDummyKnockedOut then d.OnDummyKnockedOut(model, attacker) end
 			if d.OnStuntEvent then d.OnStuntEvent("DummyKO", attacker, { Model = model, Limb = limbId }) end
 		end

@@ -100,9 +100,9 @@ local function applyWantedStars(stars: number)
 	local wallet = topLeft.CashLabel.Parent
 	local status = wallet and wallet.Parent
 	if status and status:IsA("Frame") then
-		status.Size = UDim2.fromOffset(158, if count > 0 then 64 else 42)
+		status.Size = UDim2.fromOffset(158, if count > 0 or (Players.LocalPlayer:GetAttribute("WantedHeat") or 0)>0 then 76 else 42)
 		local row = status:FindFirstChild("WantedRow")
-		if row and row:IsA("Frame") then row.Visible = count > 0 end
+		if row and row:IsA("Frame") then row.Visible = count > 0 or (Players.LocalPlayer:GetAttribute("WantedHeat") or 0)>0 end
 	end
 	for i, star in topLeft.StarLabels do
 		Feedback.star(star, i <= count)

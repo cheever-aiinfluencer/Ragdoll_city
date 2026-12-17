@@ -31,6 +31,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 	local tasks = Theme.makeButton(gui, "TASKS", Theme.Colors.PanelBg, UDim2.fromOffset(100, 42), 15, 13)
 	tasks.Name, tasks.AnchorPoint, tasks.TextColor3 = "TasksToggle", Vector2.new(1, 0), Theme.Colors.TextMain
 	Theme.addStroke(tasks, Theme.Colors.AccentGold, 2, 0.1)
+	local renderSession = require(script.Parent.SessionHud)(gui,tasks,connections)
 	local function refresh()
 		if not gui.Parent then
 			return
@@ -85,7 +86,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		show("TouchArc", not driving and not open and not modal)
 		show("MissionAndArmorStack", open)
 		show("TopRightClipboard", open)
-		tasks.Visible = not modal and (all or phase >= 3 or open)
+		tasks.Visible = not modal and (all or phase >= 3 or open or (player:GetAttribute("SessionStarted") ~= nil and workspace:GetServerTimeNow()-player:GetAttribute("SessionStarted")>=120))
 		tasks.Text = if open then "CLOSE  ×" else "TASKS  ›"
 		local active = refs.OnboardingMissionCard and refs.OnboardingMissionCard.Visible
 		tasks.Position = if short
@@ -99,6 +100,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		if refs.QuickSlotBar then
 			refs.QuickSlotBar.Position = UDim2.new(0.5, if touch then -42 else 0, 1, -10)
 		end
+		renderSession()
 		local car = refs.SpeedometerCard
 		if car and car.Parent and car.Parent:IsA("ScreenGui") then
 			car.Parent.Enabled = not modal and not open

@@ -299,6 +299,43 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	return model
 end
 
+-- One session delivery. The permanent garage unlock still belongs to Mission 6.
+function VehicleFactory.DeliverGift(player: Player): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not humanoid or humanoid.Health <= 0 then return false end
+	if #activeList >= GameConfig.Limits.MaxActiveVehicles then
+		local available = false
+		for _, rec in activeList do
+			if not isPlayerSeated(rec.Seat) then available = true; break end
+		end
+		if not available then return false end
+	end
+
+	local flat = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	local forward = if flat.Magnitude > 0.05 then flat.Unit else -Vector3.zAxis
+	local ray = RaycastParams.new()
+	ray.RespectCanCollide = true
+	local bounds = OverlapParams.new()
+	bounds.RespectCanCollide = true
+	bounds.MaxParts = 1
+	for _, angle in { 0, 90, -90, 180, 45, -45, 135, -135 } do
+		local offset = CFrame.Angles(0, math.rad(angle), 0):VectorToWorldSpace(forward) * 18
+		local hit = workspace:Raycast(root.Position + offset + Vector3.yAxis * 5, -Vector3.yAxis * 16, ray)
+		if not hit or hit.Normal.Y < 0.96 or not hit.Instance.Anchored then continue end
+		if math.abs(hit.Position.Y - (root.Position.Y - 3)) > 4 then continue end
+		local cf = CFrame.lookAlong(hit.Position + Vector3.yAxis * 3.2, forward)
+		if #workspace:GetPartBoundsInBox(cf, Vector3.new(9, 5.5, 16), bounds) > 0 then continue end
+		local model = VehicleFactory.SpawnVehicle("SuperCar", cf, false)
+		model:SetAttribute("PersonalOwnerUserId", player.UserId)
+		model:SetAttribute("OwnerUserId", player.UserId)
+		model:SetAttribute("CalledAt", workspace:GetServerTimeNow())
+		return true
+	end
+	return false
+end
+
 function VehicleFactory.GetActiveVehicles(): { Model }
 	local out: { Model } = {}; for _, r in activeList do if r.Model.Parent then table.insert(out, r.Model) end end; return out
 end

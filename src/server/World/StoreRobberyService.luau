@@ -166,6 +166,7 @@ local function handleRobbery(player: Player, regPart: BasePart, prompt: Proximit
 	Remotes.get(Remotes.Names.RobberyEvent):FireAllClients(player.Name, storeName, payout, pos)
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, string.format("%s robbed! +$%d Cash!", storeName, payout), "Reward")
 	triggerAlarm(regPart)
+	if isVault then task.spawn(require(script.Parent.Briefcase), pos) end
 	task.spawn(require(script.Parent.Parent.AI.CityLife).react,"Robbery",pos,player)
 
 	if depsRef.WantedEscalationService and type(depsRef.WantedEscalationService.AddHeat) == "function" then

@@ -1,20 +1,19 @@
 --!strict
 -- Systemic elemental weapon effects: OilThrower puddles/slips, Flamethrower + OilInferno combo, FreezeRay encase/shatter.
-
 local Debris = game:GetService("Debris")
-
 local Util = require(script.Parent:WaitForChild("ToyPhysicsUtil") :: ModuleScript)
 
 type FreezeRecord = { Ice: BasePart, Conn: RBXScriptConnection?, Token: number }
-
 local MAX_OIL_PUDDLES, OIL_LIFE, FREEZE_LIFE = 10, 16, 8
 local OIL_RADIUS = 5.6
-
+local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 local ElementalEffects = {}
+local function combo(player: Player, label: string)
+	if player.Parent then Remotes.get(Remotes.Names.ToastEvent):FireClient(player,"Combo x2 • "..label,"Reward") end
+end
 local oilPuddles: { BasePart } = {}
 local frozenMap: { [Model]: FreezeRecord } = {}
 local freezeSeq = 0
-
 local function clearFreeze(dummy: Model)
 	local rec = frozenMap[dummy]
 	if not rec then return end
@@ -23,7 +22,6 @@ local function clearFreeze(dummy: Model)
 	if rec.Ice.Parent then rec.Ice:Destroy() end
 	if dummy.Parent then dummy:SetAttribute("IsFrozen", false) end
 end
-
 local function shatterDummy(deps: Util.ToyDeps, fireFx: (string, Vector3, Vector3?, any?) -> (), dummy: Model, hitPart: BasePart?, attacker: Player?)
 	if not frozenMap[dummy] then return end
 	local root = hitPart or Util.GetRoot(dummy)
@@ -35,6 +33,12 @@ local function shatterDummy(deps: Util.ToyDeps, fireFx: (string, Vector3, Vector
 	Util.ApplyDamage(deps, dummy, "Torso", 30, nil, attacker)
 	fireFx("IceShatter", pos, nil, nil)
 	if deps.OnStuntEvent then deps.OnStuntEvent(attacker, "IceShatter", { Position = pos }) end
+end
+
+function ElementalEffects.ShatterMelee(deps: Util.ToyDeps, fireFx: (string, Vector3, Vector3?, any?) -> (), d:Model, part:BasePart, player:Player)
+	if not frozenMap[d] then return end
+	shatterDummy(deps, fireFx, d, part, player)
+	combo(player,"Ice shatter!")
 end
 
 function ElementalEffects.UseOilThrower(
@@ -67,12 +71,12 @@ function ElementalEffects.UseOilThrower(
 	end)
 	fireFx("OilSplash", gPos, dir, nil)
 end
-
 local function triggerOilInferno(deps: Util.ToyDeps, fireFx: (string, Vector3, Vector3?, any?) -> (), folder: Folder, player: Player, boomPos: Vector3)
+	local chain = {}
 	for i = #oilPuddles, 1, -1 do
 		local p = oilPuddles[i]
 		if not p.Parent or (p.Position - boomPos).Magnitude <= 18 then
-			if p.Parent then p:Destroy() end
+			if p.Parent then table.insert(chain,p.Position); p:Destroy() end
 			table.remove(oilPuddles, i)
 		end
 	end
@@ -96,8 +100,21 @@ local function triggerOilInferno(deps: Util.ToyDeps, fireFx: (string, Vector3, V
 		end
 	end
 	Util.AlertNearby(deps, boomPos, 52, "Explosion", player)
-	fireFx("OilInferno", boomPos, nil, nil)
+	fireFx("OilInferno", boomPos, nil, chain)
+	require(script.Parent.Parent.AI.CityLife).react("Explosion",boomPos,player)
+	combo(player,"Oil flash!")
 	if deps.OnStuntEvent then deps.OnStuntEvent(player, "OilFireCombo", { Position = boomPos, HitCount = hits }) end
+end
+
+function ElementalEffects.Ignite(deps: Util.ToyDeps, fireFx: (string, Vector3, Vector3?, any?) -> (), folder:Folder, player:Player, pos:Vector3, radius:number)
+	require(script.Parent.Parent.AI.CityLife).react("Explosion",pos,player)
+	for _,p in oilPuddles do
+		if p.Parent and (p.Position-pos).Magnitude<=radius then triggerOilInferno(deps,fireFx,folder,player,p.Position);return end
+	end
+	for _,d in Util.GetDummies() do
+		local body=Util.GetRoot(d)
+		if body and d:GetAttribute("IsOiled") and (body.Position-pos).Magnitude<=radius then triggerOilInferno(deps,fireFx,folder,player,body.Position);return end
+	end
 end
 
 function ElementalEffects.UseFlamethrower(

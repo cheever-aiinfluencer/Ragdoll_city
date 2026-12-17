@@ -45,6 +45,29 @@ local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, titl
 		end
 	end
 	prompt.Triggered:Connect(function() setOpen(not isOpen) end)
+	-- Keep the entry interaction. Let players leave without turning back to aim at the prompt.
+	if trigger.Name == "DoorTrigger" then
+		local inside = math.sign(trigger.Position.Z)
+		task.spawn(function()
+			while trigger.Parent do
+				if not isOpen then
+					for _, player in game:GetService("Players"):GetPlayers() do
+						local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+						if root then
+							local delta = root.Position - trigger.Position
+							local depth = delta.Z * inside
+							if depth > 0 and depth < 7 and math.abs(delta.X) < 3.6 and math.abs(delta.Y) < 5
+								and root.AssemblyLinearVelocity.Z * inside < -1 then
+								setOpen(true)
+								break
+							end
+						end
+					end
+				end
+				task.wait(0.15)
+			end
+		end)
+	end
 end
 
 local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, facing: number, title: string)

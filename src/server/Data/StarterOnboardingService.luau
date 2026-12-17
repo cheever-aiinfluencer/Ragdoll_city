@@ -113,7 +113,7 @@ function StarterOnboardingService.NotifyEvent(player: Player?, stepId: string, c
 	local bonus = def.BonusCash
 	local profile = depsRef.ProfileService and depsRef.ProfileService.GetProfile(player)
 	if stepId=="StreetWelcome" and profile and profile.Cash>=60 then bonus=0 end
-	if bonus>0 then awardCash(player, bonus, "Starter Mission: " .. def.Id) end
+	if bonus>0 then awardCash(player, bonus, "Mission bonus • " .. (def.Title:gsub("^%d+/%d+%s*", ""):gsub("%s*%+%$%d+", ""))) end
 
 	if fresh(player) and stepId=="CallCar" then
 		player:SetAttribute("IntroCarCalled",true)

@@ -82,6 +82,7 @@ local function launchPad(p: Kit.Plot, x: number, height: number, accent: Color3)
 		root:SetNetworkOwner(nil)
 		hum:ChangeState(Enum.HumanoidStateType.Freefall)
 		root.AssemblyLinearVelocity = Vector3.new(velocity.X, math.sqrt(2 * workspace.Gravity * height), velocity.Z)
+		require(script.Parent.Parent.World.LaunchTrail)(root)
 		task.delay(0.25, function()
 			if root.Parent and root:CanSetNetworkOwnership() then
 				root:SetNetworkOwnershipAuto()

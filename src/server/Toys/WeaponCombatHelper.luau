@@ -10,6 +10,7 @@ type FxFn = (kind: string, pos: Vector3, dir: Vector3?, extra: any?) -> ()
 type WeaponSpec = { Name: string, Category: string, Kind: string, Cost: number, Cooldown: number, Range: number, Damage: number, Impulse: number }
 type BlackHoleEntry = { Model: Model, Pos: Vector3, Player: Player, FxFolder: Folder, Elapsed: number, PulseAccum: number, Damage: number, Impulse: number }
 
+local Elemental = require(script.Parent.ElementalEffects)
 local WeaponCombatHelper = {}
 
 local BH_DURATION, BH_RADIUS, MAX_BH = 3.2, 30, 2
@@ -67,6 +68,7 @@ local function detonateBlast(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: Folder,
 	Util.AlertNearby(deps, pos, radius + 36, "Explosion", player)
 	if deps.OnStuntEvent then deps.OnStuntEvent(player, "Explosion", { ToyId = toyId, Hits = hits, Position = pos }) end
 	fireFx("Explosion", pos, Vector3.yAxis, toyId)
+	Elemental.Ignite(deps,fireFx,fxFolder,player,pos,radius)
 end
 
 function WeaponCombatHelper.UseMelee(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: Folder, player: Player, toyId: string, origin: Vector3, dir: Vector3, spec: WeaponSpec)
@@ -85,6 +87,12 @@ function WeaponCombatHelper.UseMelee(deps: Util.ToyDeps, fireFx: FxFn, fxFolder:
 			local upper = d:FindFirstChild("UpperTorso")
 			local strikePart: BasePart = if upper and upper:IsA("BasePart") then upper else root
 			local hitPos = strikePart.Position - swingDir * (math.min(strikePart.Size.X, strikePart.Size.Z) * 0.35)
+			if d:GetAttribute("IsFrozen") then
+				Elemental.ShatterMelee(deps,fireFx,d,strikePart,player)
+				cash += if cracked then 14 else 9
+				anyCrack = true
+				continue
+			end
 			d:SetAttribute("_PendingHitKind", "Impact")
 			d:SetAttribute("_PendingHitPos", hitPos)
 			d:SetAttribute("_PendingHitNormal", -swingDir)
