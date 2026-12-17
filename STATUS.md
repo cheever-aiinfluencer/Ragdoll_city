@@ -1,6 +1,8 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Growth Master Plan — Wave 3 implemented locally, Wave 4 pending
+## Growth Master Plan — visual and town pass after Wave 3, Wave 4 pending
+- **Dec 16 local pass** City mode selector, opt-in melee, reserved Solo routing, crate badge and trial reel, brighter daylight, larger Arsenal cards, black hole and hammer effects, Harbor Heights south of Coastal Blvd. See HARBOR.md.
+- **Studio** Selected Solo preview and public PvP in separate runs. Clinic 55 to 100 HP. Center trampoline reached Y 24.82. Staged car drove from Z 268 to 422. Trial confirmed and visual effects staged. Studio returned to Edit. Live reservations, multiplayer and physical devices unverified.
 - **Wave 3 (Dec 16)** Five audio groups, street bed, layered fracture, vehicle audio, ducking, one FOV owner, shoulder aim, Reduced Motion, cash and star feedback, receipt queue, modal motion and compact Arsenal. See WAVE3.md for test findings. No push or publish.
 - **Wave 3 checks** Rojo build, Selene clean, Lune 12/12. Studio 75418939513887, phone and desktop captures. Full audio calibration, physical controls, doorway clearance and multiplayer remain open.
 - **Growth plan Wave 2 (Dec 16)** Local only. Street greeting, optional friend clothing and names, progressive HUD, fresh 7-step route, $60 street bonus and 45s starter trial. Fresh unlock bonus split $20 now + $80 at register, normal $120 register payout unchanged.

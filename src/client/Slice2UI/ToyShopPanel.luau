@@ -70,14 +70,25 @@ local function makeTag(parent: Instance, text: string, sz: UDim2, pos: UDim2, mi
 end
 
 local function buildIconBadge(parent: Frame, toyId: string, spec: ToySpec)
-	local badge = UiTheme.makePanel(parent, UDim2.fromOffset(38, 38), UDim2.fromOffset(10, 8), C.PillBg, 0.05, 8)
-	UiTheme.addStroke(badge, spec.Color, 1.5, 0.15)
+	local tint = CATEGORY_COLORS[spec.Category] or C.SlowMoCyan
+	local swatch = UiTheme.makePanel(parent, UDim2.fromOffset(82, 82), UDim2.fromOffset(9, 8), Color3.new(1,1,1), 0, 10)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, tint:Lerp(Color3.new(1,1,1),0.68)),
+		ColorSequenceKeypoint.new(0.56, tint),
+		ColorSequenceKeypoint.new(1, tint:Lerp(C.PanelBg,0.48)),
+	})
+	gradient.Rotation, gradient.Parent = 55, swatch
+	UiTheme.addStroke(swatch, tint, 1.5, 0.15)
 	local customIcon = CustomAssetIds.GetIcon("Weapons", toyId)
 	if customIcon then
-		local img = UiTheme.makeIcon(badge, customIcon, UDim2.fromOffset(34, 34), UDim2.fromOffset(2, 2))
+		local img = UiTheme.makeIcon(swatch, customIcon, UDim2.fromOffset(88, 88), UDim2.fromOffset(-3, -3))
 		img.Name = "WeaponIcon"
 		return
 	end
+	local badge = UiTheme.makePanel(swatch, UDim2.fromOffset(38, 38), UDim2.fromOffset(3,3), nil, 1)
+	local scale = Instance.new("UIScale")
+	scale.Scale, scale.Parent = 2, badge
 	if spec.Category == "Melee" then
 		makeBox(badge, UDim2.fromOffset(22, 6), UDim2.fromOffset(8, 16), spec.Color, -38, 3)
 		makeBox(badge, UDim2.fromOffset(8, 4), UDim2.fromOffset(6, 24), C.TextMain, -38, 2)
@@ -99,28 +110,30 @@ local function buildIconBadge(parent: Frame, toyId: string, spec: ToySpec)
 end
 
 local function buildCard(gridHost: ScrollingFrame, toyId: string, idx: number, spec: ToySpec): ToyCardRefs
-	local card = UiTheme.makePanel(gridHost, UDim2.fromOffset(226, 124), nil, C.PanelLight, 0.08, 10)
+	local card = UiTheme.makePanel(gridHost, UDim2.fromOffset(226, 174), nil, Color3.fromHex("222F4B"), 0, 12)
 	card.Name, card.LayoutOrder = toyId, idx
 	local stroke = Instance.new("UIStroke")
 	stroke.Color, stroke.Thickness, stroke.Transparency, stroke.ApplyStrokeMode = C.PanelStroke, 1.3, 0.3, Enum.ApplyStrokeMode.Border
 	stroke.Parent = card
 
-	makeBox(card, UDim2.new(0, 4, 1, -16), UDim2.fromOffset(0, 8), CATEGORY_COLORS[spec.Category] or C.SlowMoCyan, 0, 2)
 	buildIconBadge(card, toyId, spec)
 
 	local tInfo = TIERS[spec.Tier] or TIERS[1]
-	makeTag(card, tInfo.Text, UDim2.fromOffset(36, 16), UDim2.new(1, -44, 0, 8), 8, 10, tInfo.Color, C.PanelBg, 4)
-	makeText(card, spec.Name, UDim2.new(1, -101, 0, 18), UDim2.fromOffset(54, 7), 9, 13, true, C.TextMain)
-	makeText(card, string.format("DMG %d  ·  RNG %d", spec.Damage, spec.Range), UDim2.new(1, -64, 0, 16), UDim2.fromOffset(54, 27), 9, 11, true, C.SlowMoCyan)
-	local desc = makeText(card, spec.Desc, UDim2.new(1, -20, 0, 26), UDim2.fromOffset(10, 50), 9, 11, false, C.TextMuted)
-	desc.TextWrapped = true
+	local tier = if spec.Tier == 1 then tInfo.Text else "TIER " .. spec.Tier
+	makeTag(card, tier, UDim2.fromOffset(59, 19), UDim2.fromOffset(101, 8), 11, 13, tInfo.Color, C.PanelBg, 5)
+	local name = makeText(card, spec.Name, UDim2.new(1,-109,0,35), UDim2.fromOffset(101,30), 10,21,true,C.TextMain)
+	name.Font, name.TextTruncate = Enum.Font.GothamBlack, Enum.TextTruncate.None
+	local stats = string.format("%g DMG   %g RNG", spec.Damage,spec.Range)
+	makeText(card,stats,UDim2.new(1,-109,0,22),UDim2.fromOffset(101,66),10,15,true,C.SlowMoCyan)
+	local desc = makeText(card, spec.Desc, UDim2.new(1,-20,0,32), UDim2.fromOffset(10,94),9,14,false,Color3.fromHex("DDE7FF"))
+	desc.TextWrapped, desc.TextTruncate = true, Enum.TextTruncate.None
 
-	local btn = UiTheme.makeButton(card, "", C.PillBg, UDim2.new(1, -20, 0, 30), 12, 7)
-	btn.Position, btn.ClipsDescendants = UDim2.new(0, 10, 1, -38), true
+	local btn = UiTheme.makeButton(card, "", C.PillBg, UDim2.new(1, -18, 0, 38), 15, 9)
+	btn.Position, btn.ClipsDescendants = UDim2.new(0, 9, 1, -46), true
 	local fill = makeBox(btn, UDim2.fromScale(0, 1), UDim2.new(), C.AccentGold, 0, 6)
 	fill.BackgroundTransparency, fill.ZIndex, fill.Visible = 0.65, 1, false
-	local actionLbl = makeText(btn, "$" .. tostring(spec.Cost), UDim2.fromScale(1, 1), UDim2.new(), 10, 13, true, C.TextMain, true)
-	actionLbl.ZIndex = 2
+	local actionLbl = makeText(btn, "$" .. tostring(spec.Cost), UDim2.fromScale(1, 1), UDim2.new(), 12, 18, true, C.TextMain, true)
+	actionLbl.ZIndex, actionLbl.Font = 2, Enum.Font.GothamBlack
 
 	return { ToyId = toyId, Category = spec.Category, Root = card, Stroke = stroke, ActionBtn = btn, ActionLabel = actionLbl, ProgressFill = fill }
 end
@@ -137,22 +150,23 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	modal.Name, modal.AnchorPoint, modal.Visible, modal.SelectionGroup, modal.ZIndex = "ArsenalModal", Vector2.new(0.5, 0.5), false, true, 20
 	modal.SelectionBehaviorUp, modal.SelectionBehaviorDown = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
 	modal.SelectionBehaviorLeft, modal.SelectionBehaviorRight = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
-	UiTheme.addStroke(modal, C.PanelStroke, 1.5, 0.15)
+	UiTheme.addStroke(modal, C.PanelStroke, 3, 0.05)
 	UiTheme.attachResponsiveScale(modal, conns)
 
-	makeBox(modal, UDim2.fromOffset(4, 24), UDim2.fromOffset(16, 14), C.AccentGold, 0, 2)
-	local unlockedLbl = makeText(modal, "Arsenal · 4/21", UDim2.fromOffset(210, 28), UDim2.fromOffset(28, 12), 13, 17, true, C.TextMain)
-	local garageBtn = UiTheme.makeButton(modal, "GARAGE [N]", C.AccentGold, UDim2.fromOffset(102, 28), 11, 8)
-	garageBtn.Name, garageBtn.Position, garageBtn.TextColor3 = "ArsenalGarageBtn", UDim2.fromOffset(244, 12), C.PanelBg
-	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 15)
-	local carBtn = UiTheme.makeButton(modal, "+ CAR", C.AccentOrange, UDim2.fromOffset(72, 28), 11, 8)
-	carBtn.Name, carBtn.Position = "SpawnCarModalBtn", UDim2.fromOffset(352, 12)
+	local bag = CustomAssetIds.GetIcon("HudIcons", "ArsenalBag")
+	if bag then UiTheme.makeIcon(modal,bag,UDim2.fromOffset(42,42),UDim2.fromOffset(9,5)) end
+	local unlockedLbl = makeText(modal, "Arsenal · 4/21", UDim2.fromOffset(182, 34), UDim2.fromOffset(54, 9), 15, 23, true, C.TextMain)
+	unlockedLbl.Font = Enum.Font.GothamBlack
+	local garageBtn = UiTheme.makeButton(modal, "GARAGE [N]", C.AccentGold, UDim2.fromOffset(132, 36), 14, 9)
+	garageBtn.Name, garageBtn.Position, garageBtn.TextColor3 = "ArsenalGarageBtn", UDim2.fromOffset(247, 8), C.PanelBg
+	UiTheme.attachButtonIcon(garageBtn, CustomAssetIds.GetIcon("HudIcons", "GarageKey"), 20)
+	local carBtn = UiTheme.makeButton(modal, "+ CAR", C.AccentOrange, UDim2.fromOffset(94, 36), 16, 9)
+	carBtn.Name, carBtn.Position, carBtn.TextColor3 = "SpawnCarModalBtn", UDim2.fromOffset(388, 8), C.PanelBg
 	unlockedLbl.Name = "ArsenalCount"
-	local cashPill = UiTheme.makePill(modal, UDim2.fromOffset(102, 28), UDim2.new(1, -154, 0, 12), 8, 2)
-	local cashLbl = makeText(cashPill, "$0", UDim2.fromScale(1, 1), UDim2.new(), 10, 14, true, C.CashGreen, true)
-	local closeBtn = UiTheme.makeButton(modal, "X", C.AccentRed, UDim2.fromOffset(32, 30), 14, 8)
-	closeBtn.Position = UDim2.new(1, -44, 0, 11)
-	clampText(closeBtn, 11, 14)
+	local cashPill = UiTheme.makePill(modal, UDim2.fromOffset(125, 36), UDim2.new(1, -186, 0, 8), 8, 2)
+	local cashLbl = makeText(cashPill, "$0", UDim2.fromScale(1, 1), UDim2.new(), 12, 20, true, C.CashGreen, true)
+	local closeBtn = UiTheme.makeButton(modal, "X", C.AccentRed, UDim2.fromOffset(40, 36), 20, 9)
+	closeBtn.Position = UDim2.new(1, -52, 0, 8)
 
 	local tabRow = UiTheme.makePanel(modal, UDim2.new(1, -28, 0, 32), UDim2.fromOffset(14, 52), C.PanelBg, 1, 0)
 	local tabLayout = Instance.new("UIListLayout")
@@ -160,9 +174,9 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	tabLayout.Parent = tabRow
 	local tabs: { [string]: TextButton } = {}
 	for i, cat in CATEGORIES do
-		local tBtn = UiTheme.makeButton(tabRow, string.upper(cat), C.PanelLight, UDim2.new(1 / #CATEGORIES, -5, 1, 0), 11, 7)
+		local tBtn = UiTheme.makeButton(tabRow, if cat=="Experimental" then "EXOTIC" else string.upper(cat), C.PanelLight, UDim2.new(1 / #CATEGORIES, -5, 1, 0), 11, 7)
 		tBtn.LayoutOrder = i
-		clampText(tBtn, 9, 11)
+		clampText(tBtn, 10, 14)
 		tabs[cat] = tBtn
 	end
 
@@ -172,8 +186,13 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	scroll.CanvasSize, scroll.AutomaticCanvasSize = UDim2.new(), Enum.AutomaticSize.Y
 	scroll.ScrollBarThickness, scroll.ScrollBarImageColor3, scroll.Parent = 5, C.PanelStroke, modal
 	local grid = Instance.new("UIGridLayout")
-	grid.CellSize, grid.CellPadding, grid.SortOrder, grid.Parent = UDim2.fromOffset(226, 124), UDim2.fromOffset(10, 10), Enum.SortOrder.LayoutOrder, scroll
+	grid.CellPadding, grid.SortOrder, grid.Parent = UDim2.fromOffset(10, 10), Enum.SortOrder.LayoutOrder, scroll
 
+	local function columns()
+		grid.CellSize = if gui.AbsoluteSize.X < 900 or gui.AbsoluteSize.Y < 480 then UDim2.fromOffset(344,174) else UDim2.fromOffset(226,174)
+	end
+	table.insert(conns,gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(columns))
+	columns()
 	local cards: { [string]: ToyCardRefs } = {}
 	local catalog = GameConfig.Toys.Catalog :: { [string]: ToySpec }
 	for idx, toyId in GameConfig.Toys.Order do
@@ -187,8 +206,8 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	UiTheme.attachResponsiveScale(quickBar, conns, 0.84)
 
 	-- Slim floating active-weapon caption cleanly above the 4 icon tiles
-	local activeKind = makeTag(quickBar, "GADGET", UDim2.fromOffset(58, 16), UDim2.fromOffset(4, -20), 8, 9, C.SlowMoCyan, C.PanelBg, 5)
-	local activeName = makeText(quickBar, "Lanyard Rope", UDim2.fromOffset(146, 18), UDim2.fromOffset(66, -21), 9, 11, true, C.TextMain)
+	local activeKind = makeTag(quickBar, "GADGET", UDim2.fromOffset(78, 16), UDim2.fromOffset(4, -20), 8, 9, C.SlowMoCyan, C.PanelBg, 5)
+	local activeName = makeText(quickBar, "Lanyard Rope", UDim2.fromOffset(106, 18), UDim2.fromOffset(86, -21), 9, 11, true, C.TextMain)
 	activeName.BackgroundTransparency = 0.04
 	activeName.BackgroundColor3 = C.PanelBg
 	activeName.TextXAlignment = Enum.TextXAlignment.Center

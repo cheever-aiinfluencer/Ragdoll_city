@@ -7,18 +7,18 @@ local MaterialService = game:GetService("MaterialService")
 local WorldLightingBuilder = {}
 
 function WorldLightingBuilder.ConfigureCityLighting()
-	Lighting.ClockTime = 15.2
+	Lighting.ClockTime = 14.1
 	Lighting.GeographicLatitude = 34
-	Lighting.Brightness = 2.25
+	Lighting.Brightness = 2.08
 	Lighting.GlobalShadows = true
-	Lighting.ShadowSoftness = 0.32
+	Lighting.ShadowSoftness = 0.42
 	Lighting.EnvironmentDiffuseScale = 0.7
-	Lighting.EnvironmentSpecularScale = 0.85
-	Lighting.Ambient = Color3.fromRGB(58, 64, 74)
-	Lighting.OutdoorAmbient = Color3.fromRGB(92, 96, 106)
-	Lighting.ColorShift_Top = Color3.fromRGB(255, 226, 192)
-	Lighting.ColorShift_Bottom = Color3.fromRGB(56, 66, 82)
-	Lighting.ExposureCompensation = -0.18
+	Lighting.EnvironmentSpecularScale = 0.62
+	Lighting.Ambient = Color3.fromRGB(73, 84, 110)
+	Lighting.OutdoorAmbient = Color3.fromRGB(108, 125, 158)
+	Lighting.ColorShift_Top = Color3.fromRGB(128, 113, 96)
+	Lighting.ColorShift_Bottom = Color3.fromRGB(40, 54, 84)
+	Lighting.ExposureCompensation = -0.09
 
 	local sky = Lighting:FindFirstChildOfClass("Sky") or Instance.new("Sky")
 	sky.Name = "CityAfternoonSky"
@@ -28,41 +28,41 @@ function WorldLightingBuilder.ConfigureCityLighting()
 	sky.StarCount = 0
 	sky.Parent = Lighting
 
-	-- Grounded late-afternoon volumetric cloud cover over the city
+	-- Break up the cloud cover so the blue sky separates rooftop silhouettes.
 	local terrain = workspace.Terrain
 	if terrain then
 		local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
 		clouds.Name = "CityAfternoonClouds"
 		clouds.Enabled = true
-		clouds.Cover = 0.56
-		clouds.Density = 0.62
-		clouds.Color = Color3.fromRGB(228, 232, 238)
+		clouds.Cover = 0.40
+		clouds.Density = 0.49
+		clouds.Color = Color3.fromRGB(250, 252, 255)
 		clouds.Parent = terrain
 	end
 
 	local atmo = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmo.Name = "CityUrbanAtmosphere"
-	atmo.Density = 0.18
+	atmo.Density = 0.24
 	atmo.Offset = 0.18
-	atmo.Color = Color3.fromRGB(196, 206, 218)
-	atmo.Decay = Color3.fromRGB(132, 146, 166)
-	atmo.Glare = 0.10
-	atmo.Haze = 0.45
+	atmo.Color = Color3.fromRGB(170, 209, 255)
+	atmo.Decay = Color3.fromRGB(91, 145, 211)
+	atmo.Glare = 0.04
+	atmo.Haze = 0.68
 	atmo.Parent = Lighting
 
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect") or Instance.new("ColorCorrectionEffect")
 	cc.Name = "CityColorCorrection"
 	cc.Enabled = true
-	cc.Saturation = 0.02
-	cc.Contrast = 0.06
+	cc.Saturation = 0.13
+	cc.Contrast = 0.035
 	cc.Brightness = 0
-	cc.TintColor = Color3.fromRGB(255, 249, 240)
+	cc.TintColor = Color3.fromRGB(251, 253, 255)
 	cc.Parent = Lighting
 
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect") or Instance.new("BloomEffect")
 	bloom.Name = "CityBloom"
 	bloom.Enabled = true
-	bloom.Intensity = 0.05
+	bloom.Intensity = 0.035
 	bloom.Size = 8
 	bloom.Threshold = 2.2
 	bloom.Parent = Lighting
@@ -70,7 +70,7 @@ function WorldLightingBuilder.ConfigureCityLighting()
 	local rays = Lighting:FindFirstChildOfClass("SunRaysEffect") or Instance.new("SunRaysEffect")
 	rays.Name = "CitySunRays"
 	rays.Enabled = true
-	rays.Intensity = 0.035
+	rays.Intensity = 0.018
 	rays.Spread = 0.65
 	rays.Parent = Lighting
 

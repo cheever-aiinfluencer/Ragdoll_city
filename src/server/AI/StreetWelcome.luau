@@ -18,6 +18,8 @@ local function available(m: Instance): boolean
 		and not m:GetAttribute("GangId")
 end
 local function stage(p: Player)
+	while p.Parent and not p:GetAttribute("CityMode") do task.wait(0.1) end
+	if not p.Parent then return end
 	local start = os.clock()
 	while
 		p.Parent

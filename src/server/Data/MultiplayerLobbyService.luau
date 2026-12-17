@@ -1,9 +1,9 @@
 --!strict
 -- Pass B Multiplayer Lobby Service: Public/Private 6-char code rooms, Passive-default PvP & 3-min Safe Shield.
 
+local Session = require(script.Parent.SessionChoice)
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
@@ -25,7 +25,6 @@ local privateLobbies: { [string]: PrivateLobby } = {}
 local rateLimits: { [Player]: number } = {}
 local rng = Random.new()
 local initialized = false
-
 local function toast(p: Player, msg: string, accent: "Info" | "Reward" | "Alert")
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(p, msg, accent)
 end
@@ -128,6 +127,7 @@ local function handleLobbyAction(player: Player, action: unknown, payload: unkno
 		rateLimits[player] = now
 	end
 	local state = ensureState(player)
+	if Session.handle(player, action, state, applyAttributes, syncPlayer) then return end
 	local data = (if type(payload) == "table" then payload else {}) :: { [string]: any }
 
 	if action == "Sync" then
@@ -170,6 +170,7 @@ local function handleLobbyAction(player: Player, action: unknown, payload: unkno
 			applyAttributes(player, state)
 			toast(player, if hadShield then "PvP ON — Safe Shield opted out." else "PvP ON — You can duel other PvP players.", "Alert")
 		end
+		player:SetAttribute("CityMode", if state.PvPEnabled then "PvP" else "Passive")
 		syncPlayer(player)
 	end
 end
@@ -183,9 +184,9 @@ function MultiplayerLobbyService.CanDamagePlayer(attacker: Player, victim: Playe
 end
 
 function MultiplayerLobbyService.OnPlayerAdded(player: Player)
-	ensureState(player); task.defer(function() syncPlayer(player) end)
+	Session.arrive(player)
+	ensureState(player); task.defer(syncPlayer, player)
 end
-
 function MultiplayerLobbyService.OnPlayerRemoving(player: Player)
 	rateLimits[player] = nil; leavePrivateLobby(player, false); playerStates[player.UserId] = nil
 end
@@ -194,6 +195,7 @@ function MultiplayerLobbyService.Init(deps: LobbyDeps?)
 	depsRef = deps or {}
 	if initialized then return end
 	initialized = true
+	Session.init()
 	Remotes.get(Remotes.Names.RequestLobbyAction).OnServerEvent:Connect(handleLobbyAction)
 	Players.PlayerAdded:Connect(MultiplayerLobbyService.OnPlayerAdded)
 	Players.PlayerRemoving:Connect(MultiplayerLobbyService.OnPlayerRemoving)
@@ -214,5 +216,4 @@ function MultiplayerLobbyService.Init(deps: LobbyDeps?)
 		end
 	end)
 end
-
 return MultiplayerLobbyService

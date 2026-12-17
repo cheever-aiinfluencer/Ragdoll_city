@@ -180,7 +180,7 @@ local function furnishDonuts(m: Model, s: EnterableSpec, innerD: number, frontZ:
 	buildTiledFloor(m, s.x, s.z, s.w - 2, innerD, 6, 8, Color3.fromRGB(246, 232, 234), Color3.fromRGB(218, 236, 230), Enum.Material.SmoothPlastic)
 	for _, dz in { -7.5, 6.5 } do
 		for _, dx in { -6, 6 } do
-			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 232, 218), 28, 1.55)
+			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 232, 218), 21, 0.85)
 		end
 	end
 	-- Front pastel bakery café lounge with 4 bistro seating tables & stools
@@ -234,7 +234,7 @@ local function furnishCityBank(m: Model, s: EnterableSpec, innerD: number)
 	for _, cz in { -37.5, -45.0 } do
 		mk(m, "ChandelierRod", Vector3.new(0.28, 1.4, 0.28), CFrame.new(s.x, 11.1, cz), Color3.fromRGB(196, 162, 76), Enum.Material.Metal, true)
 		mk(m, "ChandelierRing", Vector3.new(4.4, 0.28, 4.4), CFrame.new(s.x, 10.3, cz), Color3.fromRGB(196, 162, 76), Enum.Material.Metal, true)
-		addCeilingLight(m, Vector3.new(s.x, 10.05, cz), Color3.fromRGB(255, 236, 188), 32, 1.75)
+		addCeilingLight(m, Vector3.new(s.x, 10.05, cz), Color3.fromRGB(255, 236, 188), 24, 1.10)
 	end
 	addCeilingLight(m, Vector3.new(s.x, 11.45, -55.4), Color3.fromRGB(255, 224, 148), 26, 1.55)
 
@@ -281,7 +281,7 @@ local function furnishAutoShop(m: Model, s: EnterableSpec, innerD: number, front
 	mk(m, "GarageFloor", Vector3.new(s.w - 2, FLOOR_TOP, innerD), CFrame.new(s.x, FLOOR_TOP * 0.5, s.z), Color3.fromRGB(108, 112, 116), Enum.Material.Concrete)
 	for _, dz in { -7.5, 6.5 } do
 		for _, dx in { -5.8, 5.8 } do
-			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(232, 242, 255), 30, 1.55)
+			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(232, 242, 255), 22, 0.88)
 		end
 	end
 	-- Double-length hydraulic lift bay with parallel floor rails (top = FLOOR_TOP + 0.22 = 0.87, zero Z-fighting)
@@ -323,7 +323,7 @@ local function furnishPawnLoans(m: Model, s: EnterableSpec, innerD: number, fron
 	buildTiledFloor(m, s.x, s.z, s.w - 2, innerD, 6, 6, Color3.fromRGB(118, 84, 56), Color3.fromRGB(104, 74, 48), Enum.Material.WoodPlanks)
 	for _, dz in { -5.5, 5.5 } do
 		for _, dx in { -6.5, 6.5 } do
-			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 226, 178), 28, 1.50)
+			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(255, 226, 178), 21, 0.82)
 		end
 	end
 
@@ -394,7 +394,7 @@ local function furnishMetroGym(m: Model, s: EnterableSpec, innerD: number, front
 	buildTiledFloor(m, s.x, s.z, s.w - 2, innerD, 6, 6, Color3.fromRGB(44, 48, 54), Color3.fromRGB(52, 56, 64), Enum.Material.Rubber)
 	for _, dz in { -5.5, 5.5 } do
 		for _, dx in { -6.0, 6.0 } do
-			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(232, 244, 255), 30, 1.55)
+			addCeilingLight(m, Vector3.new(s.x + dx, 11.55, s.z + dz), Color3.fromRGB(232, 244, 255), 22, 0.88)
 		end
 	end
 

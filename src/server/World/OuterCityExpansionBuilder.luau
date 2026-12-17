@@ -298,7 +298,7 @@ local function buildBoulevardsAndConnectors(root: Folder)
 		{ "NorthBlvdSW_SW1", -395, -374, -203, -195 }, { "NorthBlvdSW_SW2", -255, -163, -203, -195 }, { "NorthBlvdSW_SM", -133, 133, -203, -195 },
 		{ "NorthBlvdSW_SE1", 163, 255, -203, -195 }, { "NorthBlvdSW_SE2", 374, 395, -203, -195 },
 		-- South Coastal Blvd outer & inner sidewalks (inner gapped at SW/SE On-Ramps X[±374,±300] and Cedar/Birch Streets X[±264,±240])
-		{ "SouthBlvdSW_SW", -445, -236, 327, 335 }, { "SouthBlvdSW_SE", -204, 445, 327, 335 },
+		{ "SouthBlvdSW_SW", -445, -236, 327, 335 }, { "SouthBlvdSW_SE", -204, -14, 327, 335 }, { "SouthBlvdSW_Harbor", 14, 445, 327, 335 },
 		{ "SouthBlvdSW_NW1", -395, -374, 285, 293 }, { "SouthBlvdSW_NW2", -240, -20, 285, 293 },
 		{ "SouthBlvdSW_NE1", 20, 240, 285, 293 }, { "SouthBlvdSW_NE2", 374, 395, 285, 293 },
 		-- West Industrial Ave outer & inner sidewalks (inner gapped at Skyline Blvd Z[-144,-116], West Connector Z[-23,23], Maple Lane Z[100,124], Oakwood Dr Z[238,262])
@@ -368,7 +368,7 @@ local function buildBoulevardsAndConnectors(root: Folder)
 	-- 4. Boulevard Streetlights, Buffer Trees & 4 Grand Outer-Loop Stunt Ramps
 	for _, x in { -384, -220, -100, 0, 100, 220, 384 } do
 		addStreetlight(roads, "NorthLamp_" .. x, Vector3.new(x, SW_Y, -198.5), Vector3.new(0, 0, -1))
-		addStreetlight(roads, "SouthLamp_" .. x, Vector3.new(x, SW_Y, 288.5), Vector3.new(0, 0, 1))
+		addStreetlight(roads, "SouthLamp_" .. x, Vector3.new(if x == 0 then 17 else x, SW_Y, 288.5), Vector3.new(0, 0, 1))
 	end
 	for _, z in { -168, -80, 80, 210 } do
 		addStreetlight(roads, "WestLamp_" .. z, Vector3.new(-398.5, SW_Y, z), Vector3.new(-1, 0, 0))

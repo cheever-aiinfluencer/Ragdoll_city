@@ -183,7 +183,7 @@ function SupplyCrateBuilder.Spawn(onTriggered: (Player, string) -> (), owner: Pl
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText, prompt.ObjectText = "Open Supply Crate", "Supply Crate"
 	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0.35, 14, false
-	if owner then prompt.ActionText="Try for 45s"; prompt.ObjectText=owner.DisplayName.."'s starter crate" end
+	if owner then prompt.Enabled=false end
 	prompt.Triggered:Connect(function(player: Player) onTriggered(player, crateId) end)
 	prompt.Parent = body
 

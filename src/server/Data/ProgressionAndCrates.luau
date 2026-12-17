@@ -184,7 +184,10 @@ function ProgressionAndCrates.OnPlayerAdded(player: Player)
 	local profile = ensureProfile(player)
 	if player:GetAttribute("CityNewVisitor") and not player:GetAttribute("StarterDropQueued") then
 		player:SetAttribute("StarterDropQueued",true)
-		task.delay(STARTER_CRATE_DELAY, function()
+		task.spawn(function()
+			while player.Parent and not player:GetAttribute("CityMode") do task.wait(0.25) end
+			if not player.Parent then return end
+			task.wait(STARTER_CRATE_DELAY)
 			require(script.Parent.StarterDrop)(player, SupplyCrateBuilder, claimCrate)
 		end)
 	end

@@ -8,7 +8,7 @@ local Progression = require((ServerRoot:WaitForChild("Data") :: Instance):WaitFo
 
 type FxFn = (kind: string, pos: Vector3, dir: Vector3?, extra: any?) -> ()
 type WeaponSpec = { Name: string, Category: string, Kind: string, Cost: number, Cooldown: number, Range: number, Damage: number, Impulse: number }
-type BlackHoleEntry = { Model: Model, RingA: BasePart, RingB: BasePart, Pos: Vector3, Player: Player, FxFolder: Folder, Elapsed: number, PulseAccum: number, Damage: number, Impulse: number }
+type BlackHoleEntry = { Model: Model, Pos: Vector3, Player: Player, FxFolder: Folder, Elapsed: number, PulseAccum: number, Damage: number, Impulse: number }
 
 local WeaponCombatHelper = {}
 
@@ -293,11 +293,11 @@ function WeaponCombatHelper.UseBlackHole(_deps: Util.ToyDeps, fireFx: FxFn, fxFo
 	end
 	local m = Instance.new("Model"); m.Name = "BlackHoleSingularity"
 	local core = makeBhPart("Core", Enum.PartType.Ball, Vector3.new(4.2, 4.2, 4.2), Color3.fromRGB(14, 8, 22), Enum.Material.SmoothPlastic, CFrame.new(center), 0, m)
-	local ringA = makeBhPart("RingA", Enum.PartType.Cylinder, Vector3.new(0.32, 7.8, 7.8), Color3.fromRGB(146, 56, 255), Enum.Material.Neon, CFrame.new(center) * CFrame.Angles(0, 0, math.rad(90)), 0.22, m)
-	local ringB = makeBhPart("RingB", Enum.PartType.Cylinder, Vector3.new(0.24, 6.2, 6.2), Color3.fromRGB(196, 108, 255), Enum.Material.Neon, CFrame.new(center) * CFrame.Angles(math.rad(55), 0, math.rad(35)), 0.3, m)
-	local pl = Instance.new("PointLight"); pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(164, 72, 255), 28, 3.2, core
+	-- Only replicate the static center. Orbit geometry is client-local.
+	core.CastShadow = false
+	local pl = Instance.new("PointLight"); pl.Color, pl.Range, pl.Brightness, pl.Parent = Color3.fromRGB(164, 72, 255), 17, 1.7, core
 	m.Parent = fxFolder; Debris:AddItem(m, BH_DURATION + 0.6)
-	table.insert(activeBlackHoles, { Model = m, RingA = ringA, RingB = ringB, Pos = center, Player = player, FxFolder = fxFolder, Elapsed = 0, PulseAccum = 0, Damage = spec.Damage, Impulse = spec.Impulse })
+	table.insert(activeBlackHoles, { Model = m, Pos = center, Player = player, FxFolder = fxFolder, Elapsed = 0, PulseAccum = 0, Damage = spec.Damage, Impulse = spec.Impulse })
 	fireFx("BlackHoleSpawn", center, dir, "BlackHoleCannon")
 end
 
@@ -309,7 +309,6 @@ function WeaponCombatHelper.StepBlackHoles(dt: number, deps: Util.ToyDeps, fireF
 			table.remove(activeBlackHoles, i)
 			if bh.Model.Parent then bh.Model:Destroy(); detonateBlast(deps, fireFx, bh.FxFolder, bh.Player, bh.Pos, 32, bh.Impulse, bh.Damage, "BlackHoleCannon") end
 		else
-			bh.RingA.CFrame *= CFrame.Angles(0, dt * 6, dt * 2.5); bh.RingB.CFrame *= CFrame.Angles(dt * 4.5, -dt * 5, 0)
 			bh.PulseAccum += dt
 			if bh.PulseAccum >= 0.16 then
 				bh.PulseAccum = 0

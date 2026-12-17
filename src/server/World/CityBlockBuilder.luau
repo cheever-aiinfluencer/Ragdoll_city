@@ -89,13 +89,13 @@ local function buildRoadAndSidewalks(root: Folder)
 	-- Flush multi-strip weathered asphalt road across X[-140, 140] at RoadTop = 0.2
 	local roadStrips = {
 		{ name = "NorthGutter", w = 1.6, z = -16.2, c = Color3.fromRGB(68, 70, 72), m = Enum.Material.Concrete },
-		{ name = "MainRoadWestOuter", w = 4.6, z = -13.1, c = Color3.fromRGB(48, 50, 54), m = Enum.Material.Asphalt },
-		{ name = "MainRoadWestTrack", w = 6.2, z = -7.7, c = Color3.fromRGB(39, 41, 45), m = Enum.Material.Asphalt },
-		{ name = "MainRoadWestInner", w = 3.6, z = -2.8, c = Color3.fromRGB(48, 50, 54), m = Enum.Material.Asphalt },
-		{ name = "MainRoad", w = 2.0, z = 0.0, c = Color3.fromRGB(52, 54, 58), m = Enum.Material.Asphalt },
-		{ name = "MainRoadEastInner", w = 3.6, z = 2.8, c = Color3.fromRGB(48, 50, 54), m = Enum.Material.Asphalt },
-		{ name = "MainRoadEastTrack", w = 6.2, z = 7.7, c = Color3.fromRGB(39, 41, 45), m = Enum.Material.Asphalt },
-		{ name = "MainRoadEastOuter", w = 4.6, z = 13.1, c = Color3.fromRGB(48, 50, 54), m = Enum.Material.Asphalt },
+		{ name = "MainRoadWestOuter", w = 4.6, z = -13.1, c = Color3.fromRGB(52, 61, 79), m = Enum.Material.Asphalt },
+		{ name = "MainRoadWestTrack", w = 6.2, z = -7.7, c = Color3.fromRGB(46, 54, 70), m = Enum.Material.Asphalt },
+		{ name = "MainRoadWestInner", w = 3.6, z = -2.8, c = Color3.fromRGB(52, 61, 79), m = Enum.Material.Asphalt },
+		{ name = "MainRoad", w = 2.0, z = 0.0, c = Color3.fromRGB(55, 64, 82), m = Enum.Material.Asphalt },
+		{ name = "MainRoadEastInner", w = 3.6, z = 2.8, c = Color3.fromRGB(52, 61, 79), m = Enum.Material.Asphalt },
+		{ name = "MainRoadEastTrack", w = 6.2, z = 7.7, c = Color3.fromRGB(46, 54, 70), m = Enum.Material.Asphalt },
+		{ name = "MainRoadEastOuter", w = 4.6, z = 13.1, c = Color3.fromRGB(52, 61, 79), m = Enum.Material.Asphalt },
 		{ name = "SouthGutter", w = 1.6, z = 16.2, c = Color3.fromRGB(68, 70, 72), m = Enum.Material.Concrete },
 	}
 	for _, s in roadStrips do
@@ -103,7 +103,7 @@ local function buildRoadAndSidewalks(root: Folder)
 	end
 
 	-- Raised concrete sidewalks (top = 0.6); North trimmed to X[-130, 130] for Twin North Connector slip-lanes, South splits around South Avenue X[-14, 14]
-	local swCol = Color3.fromRGB(142, 140, 134)
+	local swCol = Color3.fromRGB(147, 155, 171)
 	PartUtil.MakePart({ Name = "NorthSidewalk", Size = Vector3.new(260, 0.6, st.SidewalkWidthZ), CFrame = CFrame.new(0, swY - 0.3, st.NorthSidewalkZ), Color = swCol, Material = Enum.Material.Concrete, Parent = root })
 	PartUtil.MakePart({ Name = "NorthLabApron", Size = Vector3.new(260, 0.6, 2), CFrame = CFrame.new(0, swY - 0.3, -30), Color = Color3.fromRGB(128, 128, 124), Material = Enum.Material.Concrete, Parent = root })
 	for _, cx in { -135, 135 } do
@@ -167,9 +167,9 @@ local function spawnProp(parent: Folder, kind: string, pos: Vector3, extra: numb
 		PartUtil.WeldTo(PartUtil.MakePart({ Name = "LampBase", Size = Vector3.new(1.3, 0.9, 1.3), CFrame = CFrame.new(pos + Vector3.new(0, 0.45, 0)), Color = Color3.fromRGB(32, 36, 42), Material = Enum.Material.Metal, Anchored = false, Parent = m }), pole)
 		PartUtil.WeldTo(PartUtil.MakePart({ Name = "LampArm", Size = Vector3.new(0.45, 0.45, 3.6), CFrame = CFrame.new(pos + Vector3.new(0, 12.8, dirZ * 1.8)), Color = steelC, Material = Enum.Material.Metal, Anchored = false, Parent = m }), pole)
 		PartUtil.WeldTo(PartUtil.MakePart({ Name = "LampHood", Size = Vector3.new(1.4, 0.3, 2.0), CFrame = CFrame.new(pos + Vector3.new(0, 12.75, dirZ * 3.3)), Color = steelC, Material = Enum.Material.Metal, Anchored = false, Parent = m }), pole)
-		local head = PartUtil.MakePart({ Name = "LampHead", Size = Vector3.new(1.1, 0.35, 1.6), CFrame = CFrame.new(pos + Vector3.new(0, 12.42, dirZ * 3.3)), Color = Color3.fromRGB(246, 222, 168), Material = Enum.Material.Neon, Anchored = false, Parent = m })
+		local head = PartUtil.MakePart({ Name = "LampHead", Size = Vector3.new(1.1, 0.35, 1.6), CFrame = CFrame.new(pos + Vector3.new(0, 12.42, dirZ * 3.3)), Color = Color3.fromRGB(172, 158, 131), Material = Enum.Material.SmoothPlastic, Anchored = false, Parent = m })
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Brightness, pl.Range, pl.Shadows = Color3.fromRGB(255, 220, 162), 0.55, 24, false
+		pl.Color, pl.Brightness, pl.Range, pl.Shadows = Color3.fromRGB(255, 230, 186), 0.25, 17, false
 		pl.Parent = head
 		PartUtil.WeldTo(head, pole)
 		m.PrimaryPart = pole
@@ -225,6 +225,14 @@ function CityBlockBuilder.Build(): Folder
 	StorefrontBuilder.Build(root)
 	CityDecorBuilder.Build(root)
 	OuterCityExpansionBuilder.Build(root)
+	require(script.Parent.Parent.Town.Neighborhood).Build(root)
+	local route = Color3.fromRGB(15, 74, 99)
+	for _, z in { 42, 186 } do
+		local pole = PartUtil.MakePart({Name="HarborSignPost",Size=Vector3.new(.5,13,.5),CFrame=CFrame.new(15,7.1,z),Color=Color3.fromRGB(53,66,90),Material=Enum.Material.Metal,Parent=root})
+		local sign = PartUtil.MakePart({Name="HarborGuide",Size=Vector3.new(18,4,.4),CFrame=CFrame.new(7,13.8,z),Color=route,Material=Enum.Material.Metal,Parent=root})
+		pole.CanCollide,sign.CanCollide=false,false
+		PartUtil.AddSign(sign,"↑  HARBOR HEIGHTS",Enum.NormalId.Front,route,Color3.fromRGB(210,255,241),0.15,2)
+	end
 	CityBlockBuilder.RebuildDestructibles()
 	return root
 end

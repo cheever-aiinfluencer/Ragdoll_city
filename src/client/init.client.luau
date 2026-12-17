@@ -182,3 +182,4 @@ game:GetService("Lighting").ChildAdded:Connect(refreshRays)
 refreshRays()
 
 task.spawn(require(script.UI.StreetFriends))
+require(script.UI.CityEntry)()

@@ -50,14 +50,14 @@ function DockTile.decorate(btn: TextButton, image: string?, key: string, title: 
 	local base = colors[key] or accent
 	local gradient = Instance.new("UIGradient")
 	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, base:Lerp(Color3.new(1, 1, 1), 0.68)),
+		ColorSequenceKeypoint.new(0, base:Lerp(Color3.new(1, 1, 1), 0.38)),
 		ColorSequenceKeypoint.new(0.65, base),
 		ColorSequenceKeypoint.new(1, base:Lerp(ink, 0.36)),
 	})
 	gradient.Rotation, gradient.Parent = 90, face
 	local icon = Instance.new("ImageLabel")
 	icon.Name, icon.BackgroundTransparency, icon.Image = "CustomIcon", 1, image or ""
-	icon.Size, icon.Position = UDim2.fromOffset(58, 58), UDim2.fromOffset(10, 1)
+	icon.Size, icon.Position = UDim2.fromOffset(64, 64), UDim2.fromOffset(7, -2)
 	icon.ScaleType, icon.Parent = Enum.ScaleType.Fit, face
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency, label.Size = 1, UDim2.new(1, -4, 0, 20)

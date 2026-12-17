@@ -7,12 +7,33 @@ local Theme = require(script.Parent.UiTheme)
 local View = require(script.Parent.Parent.Physics.PresentationView)
 return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	local c = Theme.Colors
-	local btn = Theme.makeButton(gui, "", c.AccentGold, UDim2.fromOffset(170, 44), 13, 12)
+	local modal = require(script.Parent.ModalManager)
+	local btn = Theme.makeButton(gui, "", c.AccentGold, UDim2.fromOffset(58, 58), 13, 13)
+	Theme.addStroke(btn, c.PanelBg, 3, 0)
+	local icon = Instance.new("ImageLabel")
+	icon.Size, icon.Position = UDim2.fromOffset(54, 54), UDim2.fromOffset(2, 2)
+	icon.BackgroundTransparency, icon.Image, icon.Parent =
+		1, require(game.ReplicatedStorage.Shared.CustomAssetIds).HudIcons.DailyGift, btn
+	local tag = Theme.makeLabel(btn, "OPEN CRATE", 15, true, Color3.new(1, 1, 1))
+	tag.Name, tag.Font = "CrateCue", Enum.Font.GothamBlack
+	tag.Size, tag.Position = UDim2.fromOffset(152, 34), UDim2.fromOffset(69, 12)
+	tag.TextXAlignment, tag.TextStrokeColor3, tag.TextStrokeTransparency = Enum.TextXAlignment.Left, c.PanelBg, 0
+	tag.Active = false
+	local badge = Theme.makeLabel(btn, "1", 17, true, Color3.new(1, 1, 1))
+	badge.Name, badge.BackgroundTransparency, badge.BackgroundColor3 = "ReadyCount", 0, Color3.fromRGB(245, 40, 66)
+	badge.TextXAlignment = Enum.TextXAlignment.Center
+	badge.Size, badge.Position = UDim2.fromOffset(26, 26), UDim2.fromOffset(40, -8)
+	local round = Instance.new("UICorner")
+	round.CornerRadius, round.Parent = UDim.new(1, 0), badge
+	Theme.addStroke(badge, c.PanelBg, 2, 0)
+	local scale = Instance.new("UIScale")
+	scale.Parent = btn
+	local ready = false
 	btn.Name, btn.TextColor3, btn.Visible = "ClaimStarterCrate", c.PanelBg, false
-	btn.Position, btn.AnchorPoint = UDim2.new(0.5, 0, 1, -91), Vector2.new(0.5, 1)
+	btn.AnchorPoint = Vector2.new(0, 0.5)
 	local function claim()
 		local id = player:GetAttribute("StarterCrateId")
-		if id and btn.Visible and not View.blocked() then
+		if id and ready and btn.Visible and not View.blocked() then
 			Remotes.get(Remotes.Names.RequestClaimCrate):FireServer(id)
 		end
 	end
@@ -20,7 +41,7 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	table.insert(
 		connections,
 		Input.InputBegan:Connect(function(i, processed)
-			if not processed and i.KeyCode == Enum.KeyCode.U then
+			if not processed and (i.KeyCode == Enum.KeyCode.U or i.KeyCode == Enum.KeyCode.DPadRight) then
 				claim()
 			end
 		end)
@@ -38,13 +59,41 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 				local char = player.Character
 				local root = char and char.PrimaryPart
 				local part = crate and crate:IsA("Model") and crate.PrimaryPart
-				btn.Visible = part ~= nil
-					and root ~= nil
-					and (root.Position - part.Position).Magnitude <= 14
-					and not View.blocked()
-				btn.Text = if Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-					then "OPEN CRATE  [U]"
-					else "OPEN CRATE • 45s"
+				local hum = char and char:FindFirstChildOfClass("Humanoid")
+				local driving = hum and hum.SeatPart ~= nil
+				local dist = if part and root then (root.Position - part.Position).Magnitude else math.huge
+				local compact = gui.AbsoluteSize.Y < 480
+				local phase = player:GetAttribute("CityIntroStep") or 0
+				local dock = not driving and phase ~= 1
+				local ratio = math.clamp(gui.AbsoluteSize.Y / 680, 0.72, 1)
+				local x = if dock then (if phase == 2 then 92 else 184) * ratio else 0
+				btn.Position = UDim2.fromOffset(16 + x, 12 + 134 * ratio)
+				ready = dist <= 14 and not driving
+				btn.Visible = not modal.IsAnyOpen() and part ~= nil and root ~= nil
+				btn.Active, btn.Selectable = ready, ready
+				local key = if Input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+					then " [U]"
+					elseif Input.PreferredInput == Enum.PreferredInput.Gamepad then " [→]"
+					else ""
+				tag.Text = if ready
+					then "◀ OPEN CRATE" .. key
+					else "◀ CRATE  " .. math.floor(math.min(dist, 999)) .. " st"
+				tag.Visible = not (compact and dock and phase ~= 2 and not ready)
+				local target = if compact then 0.83 else 1
+				if btn.Visible and btn:GetAttribute("Shown") ~= id then
+					btn:SetAttribute("Shown", id)
+					scale.Scale = if View.allowMotion(true) then target * 0.62 else target
+					game:GetService("TweenService")
+						:Create(
+							scale,
+							TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+							{ Scale = target }
+						)
+						:Play()
+				elseif scale:GetAttribute("Target") ~= target then
+					scale.Scale = target
+				end
+				scale:SetAttribute("Target", target)
 				task.wait(0.15)
 			end
 		end)

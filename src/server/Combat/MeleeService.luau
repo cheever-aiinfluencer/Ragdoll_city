@@ -1,11 +1,11 @@
 --!strict
--- Server-authoritative player melee (Punch / Shove) against dummies & destructible props.
+-- Server melee against dummies, breakables and consenting duel opponents.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
-
+local DuelHit = require(script.Parent.DuelHit)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -23,11 +23,9 @@ export type MeleeDeps = {
 }
 
 local MeleeService = {}
-
 local deps: MeleeDeps = {}
 local initialized = false
-local lastPunchAt: { [Player]: number } = {}
-local lastShoveAt: { [Player]: number } = {}
+local lastPunchAt: { [Player]: number }, lastShoveAt: { [Player]: number } = {}, {}
 local activeDebris: { BasePart } = {}
 
 local LIMB_MAP: { [string]: Types.LimbId } = {
@@ -37,10 +35,6 @@ local LIMB_MAP: { [string]: Types.LimbId } = {
 	LeftLeg = "LeftLeg", ["Left Leg"] = "LeftLeg", LeftUpperLeg = "LeftLeg", LeftLowerLeg = "LeftLeg", LeftFoot = "LeftLeg",
 	RightLeg = "RightLeg", ["Right Leg"] = "RightLeg", RightUpperLeg = "RightLeg", RightLowerLeg = "RightLeg", RightFoot = "RightLeg",
 }
-
-local function isFiniteVector(v: Vector3): boolean
-	return v.X == v.X and v.Y == v.Y and v.Z == v.Z and v.Magnitude < 1e6
-end
 
 local function findDummyModel(part: BasePart): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
@@ -176,14 +170,14 @@ local function onRequestMelee(player: Player, action: unknown, lookDir: unknown)
 	local cd = if action == "Punch" then GameConfig.Melee.PunchCooldownSec else GameConfig.Melee.ShoveCooldownSec
 	if now - (cdTable[player] or 0) < cd then return end
 	cdTable[player] = now
-
 	local char = player.Character
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not (char and hrp and hrp:IsA("BasePart") and hum and hum.Health > 0) then return end
 
-	local aimDir = if typeof(lookDir) == "Vector3" and isFiniteVector(lookDir) and lookDir.Magnitude > 0.01 then lookDir.Unit else hrp.CFrame.LookVector
+	local aimDir = if typeof(lookDir) == "Vector3" and lookDir.Magnitude < 1e6 and lookDir.Magnitude > 0.01 then lookDir.Unit else hrp.CFrame.LookVector
 	local range = if action == "Shove" then GameConfig.Melee.ShoveRangeStuds else GameConfig.Melee.PunchRangeStuds
+	if not hum.Sit and DuelHit(player, char, hrp, aimDir, range, action == "Shove") then return end
 	local force = if action == "Shove" then GameConfig.Melee.ShoveImpulse else GameConfig.Melee.PunchImpulse
 	local origin = hrp.Position + aimDir * (range * 0.5)
 	local params = OverlapParams.new()
@@ -222,5 +216,4 @@ function MeleeService.Init(serviceDeps: MeleeDeps?)
 		lastShoveAt[player] = nil
 	end)
 end
-
 return MeleeService

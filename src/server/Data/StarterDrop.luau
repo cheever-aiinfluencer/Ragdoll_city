@@ -1,5 +1,4 @@
 --!strict
-local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 local function point(char: Model, root: BasePart): Vector3?
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = { char }
@@ -41,7 +40,6 @@ return function(p: Player, builder: any, claim: (Player, string) -> ())
 						end
 					end)
 				end)
-				Remotes.get(Remotes.Names.ToastEvent):FireClient(p, "Starter crate nearby • 45s free trial", "Info")
 				return
 			end
 		end

@@ -56,6 +56,10 @@ local function closeLocal()
 end
 
 function MultiplayerLobbyUi.SetOpen(open: boolean)
+	if open and game.Players.LocalPlayer:GetAttribute("CityMode")=="Solo" then
+		require(script.Parent.Parent.UI.HudController).ShowToast("Solo sandbox • Rejoin to play public", "Info")
+		return
+	end
 	if open then
 		if modalOpen then return end
 		modalOpen = true; refreshOpenState(); ModalManager.Open(MODAL_ID)

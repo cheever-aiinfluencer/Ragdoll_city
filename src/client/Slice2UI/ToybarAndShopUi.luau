@@ -185,6 +185,9 @@ local function applySnapshot(snapshot: Types.HudSnapshot)
 		equippedToy = snapshot.EquippedToy :: any
 		if equippedToy then putInQuickSlot(equippedToy) end
 	end
+	if snapshot.TrialToy and snapshot.TrialToy ~= trialToy and (snapshot.TrialRemainingSec or 0)>0 then
+		require(script.Parent.Parent.UI.TrialReveal)(snapshot.TrialToy,snapshot.TrialRemainingSec)
+	end
 	trialToy, trialRemainingSec = snapshot.TrialToy :: any, snapshot.TrialRemainingSec or 0
 	syncAutoAimContext(); refreshUi()
 	local refs = uiRefs

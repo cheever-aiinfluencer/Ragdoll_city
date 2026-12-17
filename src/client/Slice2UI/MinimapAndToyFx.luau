@@ -114,6 +114,7 @@ local function updateRadarFrame()
 end
 
 local function handleToyFxEvent(kind: string, pos: Vector3, dir: Vector3?, extra: any?)
+	if require(script.Parent.Parent.Effects.GravityBurst).play(kind,pos,dir,extra) then return end
 	local uid = if Players.LocalPlayer then Players.LocalPlayer.UserId else -1
 	local ownerId = if type(extra) == "table" and type(extra.OwnerUserId) == "number" then extra.OwnerUserId else nil
 	local action = if type(extra) == "table" and type(extra.Action) == "string" then extra.Action else kind
