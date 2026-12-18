@@ -72,6 +72,11 @@ local function setSyncedCash(player: Player, amount: number)
 end
 local function notifyChanged(player: Player) if deps.OnProfileChanged then deps.OnProfileChanged(player) end end
 local function equipVisual(player: Player, toyId: string?)
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	if seat and seat:IsA("VehicleSeat") and not (toyId and CATALOG[toyId] and CATALOG[toyId].Category == "Guns") then
+		toyId = "Pistol9mm"
+	end
 	if toyId and toyId ~= "" then WeaponModelFactory.EquipModel(player, toyId) else WeaponModelFactory.ClearModel(player) end
 end
 local function getActiveTrial(player: Player): TrialState?
@@ -225,6 +230,9 @@ function ProgressionAndCrates.OnPlayerAdded(player: Player)
 		if not hum or not hum:IsA("Humanoid") then return end
 		local limb = if hum.RigType == Enum.HumanoidRigType.R15 then "RightHand" else "Right Arm"
 		if not character:WaitForChild(limb, 8) or player.Character ~= character or not charConns[player] or hum.Health <= 0 then return end
+		hum:GetPropertyChangedSignal("SeatPart"):Connect(function()
+			if player.Character == character and hum.Health > 0 then equipVisual(player, equippedByPlayer[player]) end
+		end)
 		equipVisual(player, equippedByPlayer[player])
 		notifyChanged(player)
 	end

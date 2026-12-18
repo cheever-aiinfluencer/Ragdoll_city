@@ -9,6 +9,7 @@ local catalog = require(Shared.GameConfig).Toys.Catalog
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.Parent.UI.UiTheme)
 local View = require(script.Parent.Parent.Physics.PresentationView)
+local GunAim = require(script.Parent.Parent.Physics.GunAim)
 local Toys = require(script.Parent.ToybarAndShopUi)
 
 local function aim(camera: Camera, car: Model, char: Model, range: number, pointer: boolean)
@@ -16,8 +17,10 @@ local function aim(camera: Camera, car: Model, char: Model, range: number, point
 	params.FilterDescendantsInstances = { car, char }
 	local xy = if pointer then Input:GetMouseLocation() else camera.ViewportSize * Vector2.new(0.5, 0.32)
 	local ray = camera:ViewportPointToRay(xy.X, xy.Y)
-	local hit = workspace:Raycast(ray.Origin, ray.Direction * (range + 30), params)
-	local point = if hit then hit.Position else ray.Origin + ray.Direction * range
+	local depth = (char:GetPivot().Position-ray.Origin):Dot(camera.CFrame.LookVector)
+	local start = ray.Origin + ray.Direction * math.max(0,depth/math.max(.01,ray.Direction:Dot(camera.CFrame.LookVector))-.35)
+	local hit = workspace:Raycast(start, ray.Direction * range, params)
+	local point = if hit then hit.Position else start + ray.Direction * range
 	if not pointer and player:GetAttribute("AutoAimEnabled") ~= false then
 		local dummies = workspace:FindFirstChild("Dummies")
 		local closest = math.min(52, camera.ViewportSize.Y * 0.11)
@@ -30,7 +33,7 @@ local function aim(camera: Camera, car: Model, char: Model, range: number, point
 				local screen, visible = camera:WorldToViewportPoint(body.Position)
 				local distance = (Vector2.new(screen.X, screen.Y) - xy).Magnitude
 				if visible and distance < closest and (body.Position - char:GetPivot().Position).Magnitude < range then
-					local block = workspace:Raycast(ray.Origin, body.Position - ray.Origin, params)
+					local block = workspace:Raycast(start, body.Position - start, params)
 					if not block or block.Instance:IsDescendantOf(actor) then
 						point, closest = body.Position, distance
 					end
@@ -77,6 +80,7 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 		local car = context()
 		local char, camera = player.Character, workspace.CurrentCamera
 		if not car or not char or not camera then
+			GunAim.drive(nil)
 			fire.Visible, dot.Visible, held = false, false, nil
 			return
 		end
@@ -90,6 +94,7 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 		local spec = catalog[gun]
 		local pointer = not fromButton and not touch and not pad and held ~= nil and held.UserInputType == Enum.UserInputType.MouseButton1
 		local point, xy = aim(camera, car, char, spec.Range, pointer)
+		GunAim.drive(point)
 		dot.Visible = not pointer
 		if dot.Visible then
 			local screen = camera:WorldToViewportPoint(point)

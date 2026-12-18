@@ -130,12 +130,12 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 	if toyId == "RpgLauncher" then
 		local hit = Util.RaycastAim(player, origin, dir, spec.Range, { fxFolder })
 		local hitPos = if hit then hit.Position else origin + dir * spec.Range
-		fireFx("GunShot", origin, hitPos, toyId)
+		fireFx("GunShot", origin, hitPos, {OwnerUserId=player.UserId, ToyId=toyId})
 		detonateBlast(deps, fireFx, fxFolder, player, hitPos, 24, spec.Impulse, spec.Damage, toyId)
 		return
 	end
 	local pellets = if toyId == "Shotgun" then 6 else 1
-	local spread = if toyId == "Shotgun" then 0.085 elseif toyId == "SubmachineGun" then 0.025 else 0.008
+	local spread = if toyId == "Shotgun" then 0.085 elseif toyId == "SubmachineGun" then 0.025 else 0
 	local perDmg = if toyId == "Shotgun" then math.max(12, math.floor(spec.Damage / 3.2)) else spec.Damage
 	local propImp = if toyId == "Shotgun" then 26 elseif toyId == "HeavyPistol45" then 32 else 18
 	local dummyHits, cash, anyHead, anyKo, anyCop, lastHitPos = 0, 0, false, false, false, origin + dir * 24
@@ -147,7 +147,7 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 		local rayDir = spreadDir(dir, spread)
 		local hit = Util.RaycastAim(player, origin, rayDir, spec.Range, { fxFolder })
 		local hitPos = if hit then hit.Position else origin + rayDir * spec.Range
-		fireFx("GunShot", origin, hitPos, toyId)
+		fireFx("GunShot", origin, hitPos, {OwnerUserId=player.UserId, ToyId=toyId})
 		local inst = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
 		if inst then
 			local dummy = Util.FindTagged(inst, "IsDummy")

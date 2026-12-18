@@ -14,6 +14,7 @@ local Types = require(Shared:WaitForChild("Types"))
 local ToyShopPanel = require(script.Parent:WaitForChild("ToyShopPanel"))
 local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
 local ModalManager = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("ModalManager"))
+local GunAim = require(script.Parent.Parent.Physics.GunAim)
 local AutoAimController = require(script.Parent.Parent:WaitForChild("Physics"):WaitForChild("AutoAimController") :: ModuleScript)
 
 export type ToybarDeps = { BindKeys: boolean? }
@@ -161,6 +162,14 @@ function ToybarAndShopUi.UseEquippedToy()
 	if not equippedToy then return end
 	local spec, now = CATALOG[equippedToy], os.clock()
 	if not spec or (now - lastUseAt) < math.min(spec.Cooldown * 0.65, 0.25) then return end
+	if spec.Category == "Guns" then
+		if now-lastUseAt < spec.Cooldown then return end
+		local target, start = GunAim.sample()
+		if not target or not start then return end
+		lastUseAt = now
+		Remotes.get(Remotes.Names.RequestUseToy):FireServer(equippedToy, start, (target-start).Unit)
+		return
+	end
 	lastUseAt = now
 	local origin, lookDir, hitPos, hitPart = computeAimRaycast(spec.Range)
 	local aimPos, aimPart = AutoAimController.GetAimTarget(spec.Range, nil)

@@ -138,6 +138,7 @@ end
 local View = require(script.Parent.PresentationView)
 local Director = require(script.Parent.CameraDirector)
 
+local GunAim = require(script.Parent.GunAim)
 local function updateReticleVisual(dt: number)
 	local gui, root, cam = reticleGui, reticleRoot, Workspace.CurrentCamera
 	if not gui or not root then return end
@@ -179,6 +180,7 @@ function AutoAimController.SetEnabled(nextEnabled: boolean)
 end
 function AutoAimController.IsEnabled(): boolean return enabled end
 function AutoAimController.SetToolContext(toolId: string?, rangeOverride: number?)
+	GunAim.set(toolId)
 	Director.setTool(toolId)
 	_activeToolId, activeRange, scanAccum = toolId, if type(rangeOverride) == "number" and rangeOverride > 2 then rangeOverride else DEFAULT_RANGE, SCAN_INTERVAL_SEC
 end
@@ -222,7 +224,7 @@ function AutoAimController.Init(_deps: any?)
 	end
 	buildReticleGui()
 	renderConn = RunService.PreRender:Connect(function(dt: number)
-		if not enabled or View.blocked() then
+		if GunAim.active() or not enabled or View.blocked() then
 			if reticleGui then reticleGui.Enabled = false end
 			lockedTarget, lastLockedInst, hasScreenPos = nil, nil, false
 			scanAccum = SCAN_INTERVAL_SEC

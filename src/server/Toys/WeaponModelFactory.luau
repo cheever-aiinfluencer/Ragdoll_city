@@ -202,6 +202,11 @@ function WeaponModelFactory.EquipModel(player: Player, toyId: string): Model?
 
 	local gripCF = hand.CFrame * CFrame.new(0, if hand.Name == "Right Arm" then -0.95 else -0.18, -0.18)
 
+	local specInfo = require(game.ReplicatedStorage.Shared.GameConfig).Toys.Catalog[toyId]
+	if specInfo and specInfo.Category == "Guns" then
+		local length = if hand.Name == "Right Arm" then .95 else .12
+		gripCF = hand.CFrame * CFrame.new(0,-length,0) * CFrame.Angles(-math.pi/2,0,0)
+	end
 	local customModel = CustomAssetLoader.CloneWeaponVisual(toyId)
 	if customModel and customModel.PrimaryPart then
 		customModel.Name = MODEL_NAME

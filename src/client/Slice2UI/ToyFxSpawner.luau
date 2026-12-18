@@ -169,7 +169,21 @@ end
 function ToyFxSpawner.spawn(kind: string, pos: Vector3, dir: Vector3?, extra: any?)
 	if typeof(pos) ~= "Vector3" then return end
 	local u = if typeof(dir) == "Vector3" and dir.Magnitude > 0.01 then dir.Unit else v3(0, 0, -1)
-	if kind == "FlameJet" or kind == "FlameCone" then fxFlame(pos, u)
+	if kind == "GunShot" and dir and type(extra) == "table" then
+		local shooter = game.Players:GetPlayerByUserId(extra.OwnerUserId)
+		local weapon = shooter and shooter.Character and shooter.Character:FindFirstChild("EquippedWeaponModel")
+		if shooter == game.Players.LocalPlayer then require(script.Parent.Parent.Physics.GunAim).kick() end
+		local tip = pos
+		if weapon and weapon:IsA("Model") and weapon.PrimaryPart then
+			local lengths = {Pistol9mm=1, HeavyPistol45=1.33, Shotgun=2.4, SubmachineGun=1.6, RpgLauncher=2}
+			tip = weapon.PrimaryPart.CFrame:PointToWorldSpace(v3(0,.36,-(lengths[extra.ToyId] or 1)))
+		end
+		local gold = Color3.fromRGB(255,195,61)
+		ToyFxSpawner.makePart(Enum.PartType.Ball,v3(.34,.34,.34),CFrame.new(tip),gold,Enum.Material.Neon,.08,.055)
+		if (dir-tip).Magnitude > .1 then
+			ToyFxSpawner.spawnBeamPair(tip,dir,ColorSequence.new(Color3.new(1,1,.82)),ColorSequence.new(gold),.032,.09,.085,0)
+		end
+	elseif kind == "FlameJet" or kind == "FlameCone" then fxFlame(pos, u)
 	elseif kind == "FreezeBeam" then fxFreeze(pos, u, extra)
 	elseif kind == "IceShatter" then fxShatter(pos)
 	elseif kind == "GravityBlast" then fxGravity(pos, u)

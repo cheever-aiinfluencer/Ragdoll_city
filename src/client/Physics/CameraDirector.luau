@@ -11,13 +11,14 @@ local camera: Camera? = nil
 local base, lastWritten = 70, 70
 local slowActive, slowFrom, slowDepth, slowStart = false, 0, 0, 0
 local pulseStart, amplitude, side = -math.huge, 0, 0
-local shoulder, ranged = 0, false
+local shoulder, ranged, gun = 0, false, false
 local held: InputObject? = nil
 local params = RaycastParams.new()
 params.RespectCanCollide = true
 
 function Director.setTool(id: string?)
 	local spec = if id then catalog[id] else nil
+	gun = spec ~= nil and spec.Category == "Guns"
 	ranged = spec ~= nil and (spec.Category == "Guns" or spec.Category == "Experimental")
 	if not ranged then held = nil end
 end
@@ -99,7 +100,7 @@ local function render(dt: number)
 		lastWritten = cam.FieldOfView
 	end
 	if (cam.CFrame.Position - cam.Focus.Position).Magnitude < 2 then shoulder = 0; return end
-	local target = if held and ranged and allowed then 1.45 else 0
+	local target = if (gun or held) and ranged and allowed then 1.65 else 0
 	shoulder += (target - shoulder) * (1 - math.exp(-dt * 21))
 	local kick = if amplitude == 2 and age < 0.11 then side * 0.11 * math.sin(math.pi * age / 0.11) else 0
 	translate(cam, shoulder + kick)

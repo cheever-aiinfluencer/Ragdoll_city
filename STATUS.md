@@ -1,6 +1,7 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Post-9bfcaac Master Plan — A through D local. Phase E gated.
+## Local gun aim fix after 87d7529 · Phase E gated
+- **Shooting** Cursor targeting, steady shoulder camera, arm pose and shot VFX. Studio R15 AnimationConstraint, staged near/far NPC clicks, driver F. Build, Selene clean, Lune 13/13. R6, multiplayer pose visibility, real devices and moving car accuracy unverified.
 - **Checks** Build, Selene clean, Lune 13/13. Staged Air Park paid $35 once and stayed at $35 after 26s bouncing. Leave the pad to reset. Studio back in Edit.
 - **C** Vehicle shooting, spray bay, gym power bag, gold handoff, Air Park hoops, launch trails, elemental combos, street drag. Shop exits open from inside. Studio gym 960, service applied, F returned GunShot. Car placement staged.
 - **D** Session gifts, breach timer, heat, chains, vault, showcase, prestige, bounty and creator event tools. Accelerated Studio gifts rejected early/repeated claims and retried SuperCar outdoors. Accelerated 10s warning reached ZeroGOutage. Saturday window assumed 18–19 UTC, server-local only.
