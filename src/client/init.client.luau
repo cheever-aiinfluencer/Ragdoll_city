@@ -177,15 +177,20 @@ end
 
 -- Automatic quality (0) lets the engine choose.
 local graphics = UserSettings():GetService("UserGameSettings")
+local reduceRays = false
 local function refreshRays()
 	local rays = game:GetService("Lighting"):FindFirstChild("CitySunRays")
 	local level = graphics.SavedQualityLevel.Value
-	if rays and rays:IsA("SunRaysEffect") then rays.Enabled = level == 0 or level > 3 end
+	if rays and rays:IsA("SunRaysEffect") then rays.Enabled = not reduceRays and (level == 0 or level > 3) end
 end
 graphics:GetPropertyChangedSignal("SavedQualityLevel"):Connect(refreshRays)
 game:GetService("Lighting").ChildAdded:Connect(refreshRays)
 refreshRays()
 require(script.Audio.CoastalDay)()
+require(script.Physics.CityDetail)(function(limited: boolean)
+	reduceRays = limited
+	refreshRays()
+end)
 
 task.spawn(require(script.UI.StreetFriends))
 require(script.UI.CityEntry)()

@@ -1,6 +1,7 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
 
-## Local gun aim fix after 87d7529 · Phase E gated
+## Local Freeze Ray and graphics pass · Phase E gated
+- **Studio** Staged freeze and re-hit shatter, single cursor, adaptive shadows and sun rays. UHD 620 same street ~28–32 FPS initially, ~40 with emergency shadows off, bloom retained. Recovery and physical devices unverified. Selene clean, build and Lune 13/13 passed. Edit mode.
 - **Shooting** Cursor targeting, steady shoulder camera, arm pose and shot VFX. Studio R15 AnimationConstraint, staged near/far NPC clicks, driver F. Build, Selene clean, Lune 13/13. R6, multiplayer pose visibility, real devices and moving car accuracy unverified.
 - **Checks** Build, Selene clean, Lune 13/13. Staged Air Park paid $35 once and stayed at $35 after 26s bouncing. Leave the pad to reset. Studio back in Edit.
 - **C** Vehicle shooting, spray bay, gym power bag, gold handoff, Air Park hoops, launch trails, elemental combos, street drag. Shop exits open from inside. Studio gym 960, service applied, F returned GunShot. Car placement staged.

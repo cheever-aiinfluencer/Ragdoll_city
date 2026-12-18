@@ -162,7 +162,7 @@ function ToybarAndShopUi.UseEquippedToy()
 	if not equippedToy then return end
 	local spec, now = CATALOG[equippedToy], os.clock()
 	if not spec or (now - lastUseAt) < math.min(spec.Cooldown * 0.65, 0.25) then return end
-	if spec.Category == "Guns" then
+	if spec.Category == "Guns" or equippedToy == "FreezeRay" then
 		if now-lastUseAt < spec.Cooldown then return end
 		local target, start = GunAim.sample()
 		if not target or not start then return end

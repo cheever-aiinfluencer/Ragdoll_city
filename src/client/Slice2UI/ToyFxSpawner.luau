@@ -78,24 +78,6 @@ local function scorchDummies(origin: Vector3, unit: Vector3)
 		end
 	end
 end
-local function encaseFrozenDummy(hitPos: Vector3, allowProx: boolean)
-	local dummies = Workspace:FindFirstChild("Dummies"); if not dummies then return end
-	local best: Model?, bestD = nil, if allowProx then 8.5 else 6.0
-	for _, d in dummies:GetChildren() do
-		if not d:IsA("Model") then continue end
-		local t = d:FindFirstChild("Torso") or d:FindFirstChild("UpperTorso") or d.PrimaryPart or d:FindFirstChild("HumanoidRootPart")
-		if t and t:IsA("BasePart") then local dist = (t.Position - hitPos).Magnitude; if dist < bestD and (d:GetAttribute("IsFrozen") == true or (allowProx and dist < 4.8)) then best, bestD = d, dist end end
-	end
-	if not best or best:FindFirstChild("ClientIceShell") then return end
-	local target = best; local torso = target:FindFirstChild("Torso") or target:FindFirstChild("UpperTorso") or target.PrimaryPart or target:FindFirstChild("HumanoidRootPart")
-	if not torso or not torso:IsA("BasePart") then return end
-	local shell: Part = mk("Part", { Name = "ClientIceShell", Size = v3(4.1, 6.0, 3.2), CFrame = torso.CFrame, Material = Enum.Material.Glass, Transparency = 0.42, Color = rgb(115, 235, 255), CanCollide = false, CanQuery = false, CanTouch = false, Massless = true, CastShadow = false }, target)
-	mk("WeldConstraint", { Part0 = torso, Part1 = shell }, shell); mk("PointLight", { Color = rgb(115, 235, 255), Brightness = 2.2, Range = 14 }, shell)
-	emitBurst(shell, cs(rgb(220, 252, 255), rgb(95, 225, 255)), 16, nr(3, 9), ns(0.8, 0), nr(0.35, 0.7), 0.9, v2(180, 180))
-	local conn: RBXScriptConnection? = nil
-	conn = target:GetAttributeChangedSignal("IsFrozen"):Connect(function() if target:GetAttribute("IsFrozen") ~= true then if conn then conn:Disconnect(); conn = nil end; if shell.Parent then shell:Destroy() end end end)
-	Debris:AddItem(shell, 8.2); task.delay(8.25, function() if conn then conn:Disconnect(); conn = nil end end)
-end
 local function fxFlame(pos: Vector3, u: Vector3)
 	local noz = ToyFxSpawner.makePart(Enum.PartType.Ball, v3(1.6, 1.6, 1.6), CFrame.lookAt(pos, pos + u), rgb(255, 240, 140), Enum.Material.Neon, 0.15, 0.75)
 	ToyFxSpawner.spawnBeamPair(pos, pos + u * 20, cs(rgb(255, 252, 210), rgb(255, 130, 24)), cs(rgb(255, 165, 32), rgb(225, 42, 12)), 0.7, 2.2, 0.36, 7)
@@ -122,11 +104,10 @@ local function fxFreeze(pos: Vector3, u: Vector3, extra: any?)
 		playSfx(pB, "rbxasset://sounds/impact_water.mp3", 0.55, 1.95, 75)
 	end
 	ToyFxSpawner.spawnRing(endP, 1.2, 8.5, rgb(115, 235, 255), 0.42)
-	if typeof(extra) == "Vector3" then encaseFrozenDummy(endP, true); task.delay(0.08, function() encaseFrozenDummy(endP, false) end) end
+
 end
 local function fxShatter(pos: Vector3)
-	local dummies = Workspace:FindFirstChild("Dummies")
-	if dummies then for _, d in dummies:GetChildren() do local sh = d:FindFirstChild("ClientIceShell"); if sh and sh:IsA("BasePart") and (sh.Position - pos).Magnitude < 12 then sh:Destroy() end end end
+
 	local fl = ToyFxSpawner.makePart(Enum.PartType.Ball, v3(2.6, 2.6, 2.6), CFrame.new(pos), rgb(150, 244, 255), Enum.Material.Neon, 0.15, 0.8)
 	if fl then
 		mk("PointLight", { Color = rgb(130, 240, 255), Brightness = 3.5, Range = 22 }, fl)

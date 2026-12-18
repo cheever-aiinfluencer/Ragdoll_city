@@ -4,6 +4,7 @@ local player = game.Players.LocalPlayer
 local catalog = require(game.ReplicatedStorage.Shared.GameConfig).Toys.Catalog
 local view = require(script.Parent.PresentationView)
 local Aim = {}
+local mouseOwned = false
 local gun: {Range: number}? = nil
 local carPoint: Vector3? = nil
 local fired = -math.huge
@@ -18,7 +19,7 @@ Instance.new("UIStroke",dot).Thickness = 2
 
 function Aim.set(id: string?)
 	local spec = id and catalog[id]
-	gun = if spec and spec.Category == "Guns" then spec else nil
+	gun = if spec and (spec.Category == "Guns" or id == "FreezeRay") then spec else nil
 end
 
 function Aim.active()
@@ -75,10 +76,31 @@ function Aim.sample()
 	if delta.Magnitude < .01 then return nil end
 	local block = workspace:Raycast(origin,delta.Unit*range,params)
 	local model = block and block.Instance:FindFirstAncestorOfClass("Model")
-	dot.Position = UDim2.fromOffset(xy.X,xy.Y)
+	if not mouse then dot.Position = UDim2.fromOffset(xy.X,xy.Y) end
 	dot.BackgroundColor3 = if model and model:GetAttribute("IsDummy") then Color3.fromRGB(255,90,54) else Color3.new(1,1,1)
 	return point,origin
 end
+
+-- One cursor only. Update the sight after input, independently of physics interpolation.
+game:GetService("RunService").RenderStepped:Connect(function()
+	local mouse = input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+	local aim = dot.Visible and mouse
+	if aim then
+		local xy = input:GetMouseLocation()
+		if xy.X >= 0 and xy.Y >= 0 then
+			dot.Position = UDim2.fromOffset(xy.X,xy.Y)
+		else
+			dot.Position = UDim2.fromScale(.5,.41)
+		end
+	end
+	if aim and not mouseOwned and input.MouseIconEnabled then
+		input.MouseIconEnabled = false
+		mouseOwned = true
+	elseif not aim and mouseOwned then
+		input.MouseIconEnabled = true
+		mouseOwned = false
+	end
+end)
 
 local pose = require(script.Parent.GunPose)
 game:GetService("RunService").PreSimulation:Connect(function(dt)

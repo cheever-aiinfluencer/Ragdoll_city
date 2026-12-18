@@ -153,29 +153,31 @@ function ElementalEffects.UseFreezeRay(
 )
 	local hit = Util.RaycastAim(player, origin, dir, range, { folder })
 	local dummy = if hit then Util.FindTagged(hit.Instance, "IsDummy") else nil
-	local targetPart: BasePart? = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
-	if not dummy then dummy, targetPart = Util.FindAimDummy(origin, dir, range) end
-	fireFx("FreezeBeam", origin, dir, if hit then hit.Position elseif targetPart then targetPart.Position else origin + dir * range)
+	-- Only freeze the first server-visible target. A second shot may hit any face of the ice.
+	fireFx("FreezeBeam", origin, dir, if hit then hit.Position else origin + dir * range)
 	if not dummy then return end
-	if dummy:GetAttribute("IsFrozen") == true then shatterDummy(deps, fireFx, dummy, targetPart, player); return end
+	if frozenMap[dummy] then
+		shatterDummy(deps, fireFx, dummy, Util.GetRoot(dummy), player)
+		return
+	end
 
 	local torso = (dummy:FindFirstChild("Torso") or Util.GetRoot(dummy)) :: BasePart?
 	if not torso then return end
-	local ice = Util.MakePart("FreezeBlock", Enum.PartType.Block, Vector3.new(3.6, 5.6, 2.8), Color3.fromRGB(115, 225, 255), Enum.Material.Ice, torso.CFrame, folder)
-	ice.Transparency, ice.CanCollide = 0.42, true
+	local ice = Util.MakePart("FreezeBlock", Enum.PartType.Block, Vector3.new(3.6, 5.6, 2.8), Color3.fromRGB(115, 225, 255), Enum.Material.Ice, torso.CFrame, dummy)
+	ice.Transparency, ice.CanCollide, ice.CastShadow = 0.32, true, false
 	ice.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.01, 0.25, 100, 1)
 	Util.WeldTo(ice, torso)
 
 	freezeSeq += 1
 	local token, createdAt = freezeSeq, os.clock()
 	local conn = ice.Touched:Connect(function(other: BasePart)
-		if os.clock() - createdAt < 0.35 or other:IsDescendantOf(dummy) then return end
+		if os.clock() - createdAt < 0.8 or not other.CanCollide or other:IsDescendantOf(dummy) then return end
 		local rel = (ice.AssemblyLinearVelocity - other.AssemblyLinearVelocity).Magnitude
-		if ice.AssemblyLinearVelocity.Magnitude > 38 or rel > 38 then shatterDummy(deps, fireFx, dummy, torso, player) end
+		if rel > 48 then shatterDummy(deps, fireFx, dummy, torso, player) end
 	end)
 	frozenMap[dummy] = { Ice = ice, Conn = conn, Token = token }
 	dummy:SetAttribute("IsFrozen", true)
-	Util.EnterRagdoll(deps, dummy, 7.0, dir * 36, torso)
+	Util.EnterRagdoll(deps, dummy, FREEZE_LIFE, dir * 15, torso)
 	Debris:AddItem(ice, FREEZE_LIFE + 0.5)
 	task.delay(FREEZE_LIFE, function()
 		local rec = frozenMap[dummy]
