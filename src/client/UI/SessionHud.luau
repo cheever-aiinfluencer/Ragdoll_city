@@ -53,11 +53,37 @@ return function(gui:ScreenGui,tasks:TextButton,connections:{RBXScriptConnection}
 	local chain=Theme.makeLabel(gui,"",18,true,color.AccentGold)
 	chain.Name,chain.Font,chain.Visible="ChainRecap",Enum.Font.GothamBlack,false
 	chain.AnchorPoint,chain.TextXAlignment=Vector2.new(.5,0),Enum.TextXAlignment.Center
-	chain.BackgroundColor3,chain.BackgroundTransparency,chain.TextScaled=color.PanelBg,.1,true
+	chain.BackgroundTransparency,chain.TextScaled,chain.TextWrapped=1,true,false
+	chain.TextStrokeColor3,chain.TextStrokeTransparency=color.PanelBg,.08
+	chain.ZIndex=12
 	local limit=Instance.new("UITextSizeConstraint")
-	limit.MaxTextSize,limit.MinTextSize,limit.Parent=18,10,chain
-	Theme.addCorner(chain,12)
-	Theme.addStroke(chain,color.AccentOrange,2,0)
+	limit.MaxTextSize,limit.MinTextSize,limit.Parent=22,10,chain
+	local scale=Instance.new("UIScale")
+	scale.Parent=chain
+	local previous,previousWidth="",0
+	local motion: {Tween} = {}
+	local function floatRecap(text:string,compact:boolean,width:number)
+		if text==previous and width==previousWidth then return end
+		previous,previousWidth=text,width
+		for _,animation in motion do animation:Cancel() end
+		table.clear(motion)
+		chain.Visible=text~=""
+		if not chain.Visible then return end
+		local animate=View.allowMotion(true)
+		local narrow=compact and width<900
+		local center=if narrow then .405 else .5
+		local top=if compact then (if narrow then 48 else 3) else 49
+		chain.Size=UDim2.fromOffset(math.min(width*(if narrow then .36 else .48),if compact and width>=900 then width-520 else 460),if compact then 22 else 28)
+		chain.Text,chain.TextTransparency,chain.TextStrokeTransparency=text,0,.08
+		chain.Position=UDim2.new(center,0,0,top+(if animate then (if compact then 19 else 38) else 0))
+		scale.Scale=if animate then .76 else 1
+		if animate then
+			table.insert(motion,Tween:Create(scale,TweenInfo.new(.2,Enum.EasingStyle.Back),{Scale=1}))
+			table.insert(motion,Tween:Create(chain,TweenInfo.new(1.42,Enum.EasingStyle.Quad),{Position=UDim2.new(center,0,0,top)}))
+		end
+		table.insert(motion,Tween:Create(chain,TweenInfo.new(.4,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,.99),{TextTransparency=1,TextStrokeTransparency=1}))
+		for _,animation in motion do animation:Play() end
+	end
 	local ready=false
 	local nextClick=0
 	table.insert(connections,claim.Activated:Connect(function()
@@ -86,10 +112,7 @@ return function(gui:ScreenGui,tasks:TextButton,connections:{RBXScriptConnection}
 		event.TextSize=if compact then 11 else 14
 		event.TextColor3=if urgency or bounty>0 then Color3.fromRGB(255,141,112) else color.AccentGold
 		event.Text=if bounty>0 and not urgency then "⚑ "..clock(bounty).." $250" else "⚡ EVENT "..clock(deadline-now)
-		chain.Visible=recap~="" and not state
-		chain.Position=UDim2.new(.5,0,0,if compact then 98 else 105)
-		chain.Size=UDim2.fromOffset(math.min(size.X*.5,410),32)
-		chain.Text=recap
+		floatRecap(if state then "" else recap,compact,size.X)
 		local index=player:GetAttribute("GiftIndex") or 1
 		local start=player:GetAttribute("SessionStarted")
 		local goal=times[index]

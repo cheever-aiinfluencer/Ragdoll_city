@@ -225,7 +225,7 @@ function AutoAimController.Init(_deps: any?)
 	buildReticleGui()
 	renderConn = RunService.PreRender:Connect(function(dt: number)
 		if GunAim.active() or not enabled or View.blocked() then
-			if reticleGui then reticleGui.Enabled = false end
+			if reticleGui and reticleGui.Enabled then reticleGui.Enabled = false end
 			lockedTarget, lastLockedInst, hasScreenPos = nil, nil, false
 			scanAccum = SCAN_INTERVAL_SEC
 			return

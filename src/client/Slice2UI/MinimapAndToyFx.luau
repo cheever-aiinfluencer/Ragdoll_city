@@ -71,7 +71,11 @@ local function startTetherPreview(pos: Vector3, extra: any)
 	task.delay(TETHER_TIMEOUT, function() if tetherPreview and tetherPreview.Token == tok then clearTetherPreview() end end)
 end
 
-local function updateRadarFrame()
+local radarElapsed = 0
+local function updateRadarFrame(dt: number)
+	radarElapsed += dt
+	if radarElapsed < 1/24 and not tetherPreview then return end
+	radarElapsed %= 1/24
 	local refs = uiRefs; if not refs then return end
 	local char = if Players.LocalPlayer then Players.LocalPlayer.Character else nil
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil

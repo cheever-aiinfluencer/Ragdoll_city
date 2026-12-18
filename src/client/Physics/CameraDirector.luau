@@ -18,7 +18,7 @@ params.RespectCanCollide = true
 
 function Director.setTool(id: string?)
 	local spec = if id then catalog[id] else nil
-	gun = spec ~= nil and (spec.Category == "Guns" or id == "FreezeRay")
+	gun = spec ~= nil and (spec.Category == "Guns" or spec.Category == "Experimental")
 	ranged = spec ~= nil and (spec.Category == "Guns" or spec.Category == "Experimental")
 	if not ranged then held = nil end
 end

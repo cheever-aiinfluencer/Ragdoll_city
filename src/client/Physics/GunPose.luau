@@ -3,7 +3,8 @@
 type Joint = {motor: Motor6D | AnimationConstraint, Part0: BasePart, C0: CFrame, C1: CFrame}
 local touched: {[Motor6D | AnimationConstraint]: CFrame} = {}
 local weight = 0
-local function joint(char: Model, name: string): Joint?
+local cached: {[string]: Joint} = {}
+local function lookup(char: Model, name: string): Joint?
 	local m = char:FindFirstChild(name,true)
 	if m and m:IsA("Motor6D") and m.Part0 and m.Part1 then
 		return {motor=m,Part0=m.Part0,C0=m.C0,C1=m.C1}
@@ -15,6 +16,15 @@ local function joint(char: Model, name: string): Joint?
 	end
 	return nil
 end
+
+local function joint(char: Model, name: string): Joint?
+	local value = cached[name]
+	if value and value.motor:IsDescendantOf(char) and value.Part0.Parent then return value end
+	value = lookup(char,name)
+	cached[name] = value
+	return value
+end
+game.Players.LocalPlayer.CharacterRemoving:Connect(function() table.clear(cached) end)
 
 local function orient(m: Joint, parent: CFrame, rotation: CFrame): CFrame
 	local anchor = parent*m.C0

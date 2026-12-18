@@ -49,10 +49,6 @@ local function useGravityGun(player: Player, origin: Vector3, dir: Vector3, rang
 	local targetPart: BasePart? = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
 	local dummy = if targetPart then Util.FindTagged(targetPart, "IsDummy") else nil
 	local veh = if targetPart and not dummy then Util.FindTagged(targetPart, "IsVehicle") else nil
-	if not dummy and not veh then
-		local nearD, nearR = Util.FindAimDummy(origin, dir, range)
-		if nearD and nearR then dummy, targetPart = nearD, nearR end
-	end
 
 	local launch = (dir * 0.82 + Vector3.new(0, 0.57, 0)).Unit
 	local fxPos = if hit then hit.Position elseif targetPart then targetPart.Position else origin + dir * 24
@@ -78,7 +74,6 @@ local function useSizeRay(player: Player, origin: Vector3, dir: Vector3, range: 
 	local hit = Util.RaycastAim(player, origin, dir, range, { getFolder() })
 	local dummy = if hit then Util.FindTagged(hit.Instance, "IsDummy") else nil
 	local targetPart: BasePart? = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil
-	if not dummy then dummy, targetPart = Util.FindAimDummy(origin, dir, range) end
 	if not dummy then fireFx("SizeBeam", origin, dir, nil); return end
 
 	local cur = (dummy:GetAttribute("SizeScale") :: number?) or 1.0

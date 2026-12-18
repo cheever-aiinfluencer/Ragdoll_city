@@ -28,7 +28,8 @@ local QUICK_KEYS: { [Enum.KeyCode]: number } = {
 local initialized, shopOpen = false, false
 local screenGui: ScreenGui?, uiRefs: ToyShopPanel.ToyboxUiRefs?, tickThread: thread? = nil, nil, nil
 local connections: { RBXScriptConnection } = {}
-local cash, trialRemainingSec, lastCarSpawnAt, lastUseAt = 0, 0, 0, 0
+local cash, trialRemainingSec, lastCarSpawnAt = 0, 0, 0
+local nextUse: {[string]: number} = {}
 local unlockedSet: { [string]: boolean } = {}
 local quickSlots: { string } = { "TetherRope", "BaseballBat", "Pistol9mm", "Balloon" }
 local activeSlotIndex, activeCategory = 1, "All"
@@ -161,16 +162,23 @@ end
 function ToybarAndShopUi.UseEquippedToy()
 	if not equippedToy then return end
 	local spec, now = CATALOG[equippedToy], os.clock()
-	if not spec or (now - lastUseAt) < math.min(spec.Cooldown * 0.65, 0.25) then return end
-	if spec.Category == "Guns" or equippedToy == "FreezeRay" then
-		if now-lastUseAt < spec.Cooldown then return end
+	if not spec or now < (nextUse[equippedToy] or 0) then return end
+	if GunAim.active() then
 		local target, start = GunAim.sample()
 		if not target or not start then return end
-		lastUseAt = now
+		nextUse[equippedToy] = now + spec.Cooldown
 		Remotes.get(Remotes.Names.RequestUseToy):FireServer(equippedToy, start, (target-start).Unit)
 		return
 	end
-	lastUseAt = now
+	if spec.Category == "Melee" then
+		require(script.Parent.Parent.Physics.PlayerMeleeAnim).PlayPunch()
+	end
+	nextUse[equippedToy] = now + spec.Cooldown
+	if (spec.Category == "Gadgets" or spec.Category == "Throwables") and UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
+		local target, start = GunAim.sample(spec.Range)
+		if target and start then Remotes.get(Remotes.Names.RequestUseToy):FireServer(equippedToy,start,(target-start).Unit) end
+		return
+	end
 	local origin, lookDir, hitPos, hitPart = computeAimRaycast(spec.Range)
 	local aimPos, aimPart = AutoAimController.GetAimTarget(spec.Range, nil)
 	if aimPos and aimPart then

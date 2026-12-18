@@ -162,7 +162,17 @@ function Reactions.init()
 			end
 		end
 	end)
+	-- Keep active poses at the display rate. Only poll idle actors for new states.
+	local idleElapsed = 0
 	RunService.PreSimulation:Connect(function(dt)
+		idleElapsed += dt
+		if idleElapsed < .1 then
+			for model in poses do
+				if model.Parent then update(model,dt) end
+			end
+			return
+		end
+		idleElapsed = 0
 		local folder = workspace:FindFirstChild("Dummies")
 		if not folder then
 			return
