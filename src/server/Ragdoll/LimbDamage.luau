@@ -21,11 +21,12 @@ export type LimbDamageDeps = {
 }
 export type LimbStateSnapshot = {
 	HP: { [Types.LimbId]: number }, Fractured: { [Types.LimbId]: boolean },
+	Injured: { [Types.LimbId]: boolean },
 	IsLimping: boolean, IsCrawling: boolean, IsKnockedOut: boolean, FracturedCount: number,
 }
 type InternalState = {
 	model: Model, humanoid: Humanoid, baseWalkSpeed: number,
-	hp: { [Types.LimbId]: number }, fractured: { [Types.LimbId]: boolean },
+	hp: { [Types.LimbId]: number }, fractured: { [Types.LimbId]: boolean }, injured: { [Types.LimbId]: boolean },
 	isLimping: boolean, isCrawling: boolean, isKnockedOut: boolean, fracturedCount: number,
 	destroyingConn: RBXScriptConnection?,
 }
@@ -58,15 +59,16 @@ function LimbDamage.SetMovementSpeed(model: Model, speed: number): boolean
 	if not state then return false end
 	state.baseWalkSpeed = speed
 	state.humanoid.WalkSpeed = if state.isCrawling then math.min(speed, math.max(3, speed * 0.35))
-		elseif state.isLimping then math.min(speed, math.max(6, speed * 0.65))
+		elseif state.isLimping then math.min(speed, math.max(5.5, speed * 0.58))
 		else speed
 	return true
 end
 
 local function syncMobility(state: InternalState)
 	local lLeg, rLeg = state.fractured.LeftLeg, state.fractured.RightLeg
+	local lInj, rInj = state.injured.LeftLeg, state.injured.RightLeg
 	state.isCrawling = lLeg and rLeg
-	state.isLimping = (lLeg or rLeg) and not state.isCrawling
+	state.isLimping = (lLeg or rLeg or lInj or rInj) and not state.isCrawling
 	LimbDamage.SetMovementSpeed(state.model, state.baseWalkSpeed)
 	state.model:SetAttribute("IsLimping", state.isLimping)
 	state.model:SetAttribute("IsCrawling", state.isCrawling)
@@ -86,17 +88,18 @@ function LimbDamage.RegisterDummy(model: Model)
 	if not humanoid then return end
 
 	local baseHp = GameConfig.Ragdoll.BaseLimbHP
-	local hpMap: { [Types.LimbId]: number }, fracMap: { [Types.LimbId]: boolean } = {}, {}
+	local hpMap: { [Types.LimbId]: number }, fracMap: { [Types.LimbId]: boolean }, injMap: { [Types.LimbId]: boolean } = {}, {}, {}
 	for _, limb in ALL_LIMBS do
-		hpMap[limb], fracMap[limb] = baseHp, false
+		hpMap[limb], fracMap[limb], injMap[limb] = baseHp, false, false
 		model:SetAttribute("LimbHP_" .. limb, baseHp)
 		model:SetAttribute("LimbFractured_" .. limb, false)
+		model:SetAttribute("LimbInjured_" .. limb, false)
 	end
 
 	local state: InternalState = {
 		model = model, humanoid = humanoid,
 		baseWalkSpeed = if humanoid.WalkSpeed > 0 then humanoid.WalkSpeed else 16,
-		hp = hpMap, fractured = fracMap,
+		hp = hpMap, fractured = fracMap, injured = injMap,
 		isLimping = false, isCrawling = false, isKnockedOut = false, fracturedCount = 0,
 		destroyingConn = model.Destroying:Connect(function() LimbDamage.Cleanup(model) end),
 	}
@@ -133,6 +136,10 @@ function LimbDamage.ApplyLimbDamage(
 	local newHp = math.max(0, state.hp[limbId] - dmg)
 	state.hp[limbId] = newHp
 	model:SetAttribute("LimbHP_" .. limbId, newHp)
+	if (limbId == "LeftLeg" or limbId == "RightLeg") and dmg >= 10 and not state.injured[limbId] then
+		state.injured[limbId] = true
+		model:SetAttribute("LimbInjured_" .. limbId, true)
+	end
 
 	local impMag = if impulse and impulse == impulse then impulse.Magnitude else 0
 	local justFractured = false
@@ -152,14 +159,14 @@ function LimbDamage.ApplyLimbDamage(
 	if not state.isKnockedOut and (state.hp.Head <= 0 or state.hp.Torso <= 0 or state.fracturedCount >= 4 or state.humanoid.Health <= 1) then
 		state.isKnockedOut, justKO = true, true
 		state.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+		state.humanoid.Health = 0
 	end
 	syncMobility(state)
 
 	local d = deps
-	if d and (justFractured or justKO or state.isKnockedOut or impMag >= GameConfig.Ragdoll.ImpactForceToRagdoll or dmg >= 25) then
-		local dur = if state.isKnockedOut then 0
-			elseif justFractured then GameConfig.Ragdoll.RecoveryDelaySec + 1.1
-			else GameConfig.Ragdoll.RecoveryDelaySec
+	local isNonLethalGun = hitKind == "Gun" and not justKO and not state.isKnockedOut and not justFractured
+	if d and not isNonLethalGun and not state.isKnockedOut and (justFractured or impMag >= GameConfig.Ragdoll.ImpactForceToRagdoll or dmg >= 25) then
+		local dur = if justFractured then GameConfig.Ragdoll.RecoveryDelaySec + 1.1 else GameConfig.Ragdoll.RecoveryDelaySec
 		d.RagdollRig.EnterRagdoll(model, dur, impulse, hitPart)
 	end
 
@@ -209,9 +216,10 @@ function LimbDamage.HealDummy(model: Model)
 	if not state or not model.Parent then return end
 	local baseHp = GameConfig.Ragdoll.BaseLimbHP
 	for _, limb in ALL_LIMBS do
-		state.hp[limb], state.fractured[limb] = baseHp, false
+		state.hp[limb], state.fractured[limb], state.injured[limb] = baseHp, false, false
 		model:SetAttribute("LimbHP_" .. limb, baseHp)
 		model:SetAttribute("LimbFractured_" .. limb, false)
+		model:SetAttribute("LimbInjured_" .. limb, false)
 	end
 	state.isKnockedOut, state.fracturedCount = false, 0
 	model:SetAttribute("LastHitKind", nil)
@@ -226,6 +234,7 @@ function LimbDamage.GetLimbState(model: Model): LimbStateSnapshot?
 	if not state then return nil end
 	return {
 		HP = table.clone(state.hp), Fractured = table.clone(state.fractured),
+		Injured = table.clone(state.injured),
 		IsLimping = state.isLimping, IsCrawling = state.isCrawling,
 		IsKnockedOut = state.isKnockedOut, FracturedCount = state.fracturedCount,
 	}

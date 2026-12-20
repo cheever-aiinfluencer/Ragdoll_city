@@ -145,7 +145,7 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 		if not hitPart.Anchored then
 			hitPart:ApplyImpulseAtPosition(impulseVec * 0.65 * math.clamp(hitPart.AssemblyMass, 0.8, 14), hitPos)
 		end
-		local torso = dummy:FindFirstChild("UpperTorso") or dummy.PrimaryPart
+		local torso = dummy:FindFirstChild("UpperTorso") or dummy:FindFirstChild("Torso") or dummy.PrimaryPart
 		if torso and torso:IsA("BasePart") and not torso.Anchored then
 			torso:ApplyImpulse(impulseVec * 0.35 * math.clamp(torso.AssemblyMass, 1.5, 18))
 		end

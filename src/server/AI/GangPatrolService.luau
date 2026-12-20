@@ -23,8 +23,38 @@ type MemberRec = {
 
 local TICK_SEC, STARTUP_DELAY_SEC, ALERT_RADIUS, RIVAL_RADIUS, BRAWL_RANGE = 0.8, 1.5, 36, 26, 8.5
 local BARK_CD, SHOVE_CD, ALERT_CD = 4.2, 1.5, 3.0
-local SHADE_LENS, SHADE_FRAME, GOLD_CHAIN = Color3.fromRGB(16, 18, 22), Color3.fromRGB(22, 24, 28), Color3.fromRGB(238, 192, 54)
 local CAR_BODY_PARTS = { BodyShell = true, Hood = true, TrunkDeck = true }
+local PURE_WHITE = Color3.fromRGB(245, 245, 245)
+
+local function weldAcc(
+	model: Model,
+	anchor: BasePart,
+	name: string,
+	size: Vector3,
+	color: Color3,
+	relCF: CFrame,
+	mat: Enum.Material?,
+	trans: number?,
+	refl: number?,
+	meshScale: Vector3?
+)
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color = name, size, color
+	p.Material, p.Transparency = mat or Enum.Material.SmoothPlastic, trans or 0
+	if refl then p.Reflectance = refl end
+	p.Anchored, p.CanCollide, p.Massless, p.CanQuery, p.CanTouch, p.CastShadow = false, false, true, false, false, false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p:SetAttribute("IsDecorative", true)
+	p:SetAttribute("NpcAccessory", true)
+	p:SetAttribute("GangGear", true)
+	if meshScale then
+		local m = Instance.new("SpecialMesh")
+		m.MeshType, m.Scale, m.Parent = Enum.MeshType.Head, meshScale, p
+	end
+	p.CFrame, p.Parent = anchor.CFrame * relCF, model
+	local w = Instance.new("WeldConstraint")
+	w.Part0, w.Part1, w.Parent = anchor, p, p
+end
 
 -- Spread rival gang turf out across East Docks & West Industrial with 1 scout each on East/West Main
 local GANGS: { GangSpec } = {
@@ -53,36 +83,37 @@ local depsRef: GangPatrolDeps, members: { MemberRec }, vehicles: { Model } = {},
 local spawnGen, loopRunning = 0, false
 
 local function getRoot(model: Model?): BasePart?
-	local p = if model and model.Parent then (model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso")) else nil
+	local p = if model and model.Parent then (model.PrimaryPart or model:FindFirstChild("HumanoidRootPart") or model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")) else nil
 	return if p and p:IsA("BasePart") then p else nil
 end
 local function isRagdolled(model: Model): boolean return model:GetAttribute("IsRagdolled") == true or model:GetAttribute("Ragdolled") == true end
 
-local function weldGear(model: Model, anchor: BasePart, name: string, size: Vector3, color: Color3, relCF: CFrame, mat: Enum.Material?, trans: number?, refl: number?)
-	local p = Instance.new("Part")
-	p.Name, p.Size, p.Color, p.Material, p.Transparency = name, size, color, mat or Enum.Material.SmoothPlastic, trans or 0
-	if refl then p.Reflectance = refl end
-	p.Anchored, p.CanCollide, p.Massless, p.CanQuery, p.CanTouch = false, false, true, false, false
-	p.CastShadow, p.TopSurface, p.BottomSurface = (trans or 0) < 0.7 and math.max(size.X, size.Y, size.Z) >= 3 and size.X * size.Y * size.Z >= 6, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
-	p:SetAttribute("IsDecorative", true); p:SetAttribute("NpcGear", true); p:SetAttribute("GangGear", true)
-	p.CFrame, p.Parent = anchor.CFrame * relCF, model
-	local w = Instance.new("WeldConstraint"); w.Part0, w.Part1, w.Parent = anchor, p, p
-end
-
 local function dressGangMember(model: Model, gang: GangSpec)
-	-- Strip default Hothead decorative gear only; NEVER touch Head, Neck Motor6D, Face, or R15 limbs.
-	for _, d in model:GetDescendants() do if d:IsA("BasePart") and d:GetAttribute("NpcGear") == true then d:Destroy() end end
-	local head, upper = model:FindFirstChild("Head"), model:FindFirstChild("UpperTorso")
+	-- Keep bare pure-white smooth R15 mannequin body; add only 2 minimal role/gang accessories + floating tag.
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") and (d:GetAttribute("NpcGear") == true or d:GetAttribute("GangGear") == true or d:GetAttribute("NpcAccessory") == true) then
+			d:Destroy()
+		end
+	end
+	for _, d in model:GetChildren() do
+		if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+			d.Color = PURE_WHITE
+			d.Material = Enum.Material.SmoothPlastic
+			d.CastShadow = false
+		end
+	end
+	local head = model:FindFirstChild("Head")
+	local upper = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
 	if head and head:IsA("BasePart") then
 		local hs = head.Size
-		weldGear(model, head, "GangBandana", Vector3.new(hs.X * 0.99, hs.Y * 0.15, hs.Z * 0.99), gang.Color, CFrame.new(0, hs.Y * 0.36 + 0.12, 0), Enum.Material.Fabric)
-		weldGear(model, head, "GangKnot", Vector3.new(0.16, 0.14, 0.12), gang.Color, CFrame.new(0, hs.Y * 0.34 + 0.12, hs.Z * 0.51), Enum.Material.Fabric)
-		for _, sx in { -1, 1 } do
-			weldGear(model, head, "GangTail" .. sx, Vector3.new(0.08, 0.30, 0.05), gang.Color, CFrame.new(sx * 0.09, hs.Y * 0.18 + 0.12, hs.Z * 0.53) * CFrame.Angles(math.rad(16), 0, sx * math.rad(18)), Enum.Material.Fabric)
-			weldGear(model, head, "GangLens" .. sx, Vector3.new(hs.X * 0.30, hs.Y * 0.17, 0.04), SHADE_LENS, CFrame.new(sx * hs.X * 0.21, hs.Y * 0.04, -hs.Z * 0.535), Enum.Material.Glass, 0.22, 0.35)
-			weldGear(model, head, "GangRim" .. sx, Vector3.new(hs.X * 0.32, 0.03, 0.045), SHADE_FRAME, CFrame.new(sx * hs.X * 0.21, hs.Y * 0.12, -hs.Z * 0.535))
+		if gang.Id == "CrimsonVipers" then
+			weldAcc(model, head, "GangBeanie", Vector3.new(hs.X * 1.04, hs.Y * 0.28, hs.Z * 1.04), gang.Color, CFrame.new(0, hs.Y * 0.37, 0), Enum.Material.Fabric, 0, 0, Vector3.new(1.04, 1.05, 1.04))
+			weldAcc(model, head, "GangShades", Vector3.new(hs.X * 0.88, hs.Y * 0.18, 0.05), Color3.fromRGB(18, 20, 26), CFrame.new(0, hs.Y * 0.08, -hs.Z * 0.505), Enum.Material.Glass, 0.2, 0.35, nil)
+		else
+			weldAcc(model, head, "GangBandana", Vector3.new(hs.X * 1.05, hs.Y * 0.15, hs.Z * 1.05), gang.Color, CFrame.new(0, hs.Y * 0.25, 0), Enum.Material.Fabric, 0, 0, Vector3.new(1.03, 1.0, 1.03))
 		end
-		weldGear(model, head, "GangBridge", Vector3.new(hs.X * 0.14, 0.035, 0.045), SHADE_FRAME, CFrame.new(0, hs.Y * 0.07, -hs.Z * 0.535))
+		local existingTag = head:FindFirstChild("GangTag")
+		if existingTag then existingTag:Destroy() end
 		local bb = Instance.new("BillboardGui")
 		bb.Name, bb.Adornee, bb.MaxDistance, bb.AlwaysOnTop, bb.LightInfluence = "GangTag", head, 42, false, 0
 		bb.Size, bb.StudsOffset = UDim2.fromOffset(108, 18), Vector3.new(0, 1.55, 0)
@@ -94,11 +125,9 @@ local function dressGangMember(model: Model, gang: GangSpec)
 		lbl.Size, lbl.BackgroundTransparency, lbl.Text, lbl.Font, lbl.TextSize, lbl.TextColor3, lbl.Parent = UDim2.fromScale(1, 1), 1, gang.PillText, Enum.Font.GothamBlack, 11, gang.TextColor, pill
 		pill.Parent, bb.Parent = bb, head
 	end
-	if upper and upper:IsA("BasePart") then
+	if gang.Id ~= "CrimsonVipers" and upper and upper:IsA("BasePart") then
 		local ts = upper.Size
-		for _, sx in { -1, 1 } do weldGear(model, upper, "GoldChain" .. sx, Vector3.new(0.075, ts.Y * 0.42, 0.055), GOLD_CHAIN, CFrame.new(sx * ts.X * 0.13, ts.Y * 0.18, -ts.Z * 0.52) * CFrame.Angles(0, 0, sx * math.rad(-26)), Enum.Material.Metal, 0, 0.44) end
-		weldGear(model, upper, "GoldPendant", Vector3.new(0.20, 0.22, 0.065), GOLD_CHAIN, CFrame.new(0, 0, -ts.Z * 0.53), Enum.Material.Metal, 0, 0.48)
-		weldGear(model, upper, "GoldGem", Vector3.new(0.10, 0.10, 0.075), gang.Color, CFrame.new(0, 0, -ts.Z * 0.535), nil, 0, 0.25)
+		weldAcc(model, upper, "GoldChain", Vector3.new(0.68, 0.20, 0.08), Color3.fromRGB(238, 192, 54), CFrame.new(0, ts.Y * 0.20, -ts.Z * 0.51), Enum.Material.Metal, 0, 0.45, nil)
 	end
 	model:SetAttribute("IsGangMember", true); model:SetAttribute("GangId", gang.Id)
 	model:SetAttribute("GangName", gang.Name)

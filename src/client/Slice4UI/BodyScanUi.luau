@@ -56,7 +56,7 @@ local function findNearestDummy(maxDist: number): Model?
 	local best: Model?, bestDist = nil, maxDist
 	for _, ch in dummies:GetChildren() do
 		if ch:IsA("Model") and ch:GetAttribute("IsDummy") == true then
-			local root = ch.PrimaryPart or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso")
+			local root = ch.PrimaryPart or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
 			if root and root:IsA("BasePart") then
 				local d = (root.Position - origin).Magnitude
 				if d < bestDist then best, bestDist = ch, d end
@@ -72,7 +72,7 @@ local function findDummyNearPos(pos: Vector3, maxDist: number): Model?
 	local best: Model?, bestDist = nil, maxDist
 	for _, ch in dummies:GetChildren() do
 		if ch:IsA("Model") and ch:GetAttribute("IsDummy") == true then
-			local root = ch.PrimaryPart or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso")
+			local root = ch.PrimaryPart or ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso")
 			if root and root:IsA("BasePart") then
 				local d = (root.Position - pos).Magnitude
 				if d < bestDist then best, bestDist = ch, d end

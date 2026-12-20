@@ -2,6 +2,9 @@
 -- Server-authoritative combat for Melee, Guns, Throwables, and BlackHoleCannon.
 
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local RagdollHandler = require(Shared:WaitForChild("RagdollHandler") :: ModuleScript)
 local ServerRoot = script.Parent.Parent :: Instance
 local Util = require(script.Parent:WaitForChild("ToyPhysicsUtil") :: ModuleScript)
 local Progression = require((ServerRoot:WaitForChild("Data") :: Instance):WaitForChild("ProgressionAndCrates") :: ModuleScript)
@@ -17,11 +20,13 @@ local BH_DURATION, BH_RADIUS, MAX_BH = 3.2, 30, 2
 local activeBlackHoles: { BlackHoleEntry } = {}
 
 local LEG_PARTS: { [string]: boolean } = {
+	["Left Leg"] = true, ["Right Leg"] = true,
 	LeftUpperLeg = true, RightUpperLeg = true,
 	LeftLowerLeg = true, RightLowerLeg = true,
 	LeftFoot = true, RightFoot = true,
 }
 local ARM_PARTS: { [string]: boolean } = {
+	["Left Arm"] = true, ["Right Arm"] = true,
 	LeftUpperArm = true, RightUpperArm = true,
 	LeftLowerArm = true, RightLowerArm = true,
 	LeftHand = true, RightHand = true,
@@ -84,7 +89,7 @@ function WeaponCombatHelper.UseMelee(deps: Util.ToyDeps, fireFx: FxFn, fxFolder:
 			local cracked = toyId == "Sledgehammer" or (toyId == "Crowbar" and math.random() < 0.75) or (toyId == "BaseballBat" and math.random() < 0.4)
 			local dmg = if cracked then math.max(spec.Damage, 58) else spec.Damage
 			local launch = (swingDir + Vector3.new(0, 0.18, 0)).Unit * math.max(spec.Impulse, if cracked then 82 else spec.Impulse)
-			local upper = d:FindFirstChild("UpperTorso")
+			local upper = d:FindFirstChild("UpperTorso") or d:FindFirstChild("Torso")
 			local strikePart: BasePart = if upper and upper:IsA("BasePart") then upper else root
 			local hitPos = strikePart.Position - swingDir * (math.min(strikePart.Size.X, strikePart.Size.Z) * 0.35)
 			if d:GetAttribute("IsFrozen") then
@@ -141,7 +146,6 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 	local dummyHits, cash, anyHead, anyKo, anyCop, lastHitPos = 0, 0, false, false, false, origin + dir * 24
 	local lastDummy: Model? = nil
 	local shotgunImpulseUsed: { [Model]: number } = {}
-	local now = os.clock()
 
 	-- Share the driver's car exclusion across this shot only. Seats can change between shots.
 	local aimParams = Util.AimParams(player, { fxFolder })
@@ -167,10 +171,6 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 				local hum = dummy:FindFirstChildOfClass("Humanoid")
 				local wasUp = (not hum or hum.Health > 0) and dummy:GetAttribute("IsKnockedOut") ~= true and dummy:GetAttribute("Downed") ~= true
 				local curHp = if hum then hum.Health else 100
-				local isAlreadyRagdolled = dummy:GetAttribute("IsRagdolled") == true
-				local lastStagger = dummy:GetAttribute("BallisticStaggerAt")
-				local alreadyStaggered = typeof(lastStagger) == "number" and (now - lastStagger) < 2.2
-
 				local ballisticSpeed: number
 				if toyId == "Pistol9mm" then
 					ballisticSpeed = 18
@@ -188,50 +188,32 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 					ballisticSpeed = math.clamp(spec.Impulse * 0.45, 16, 36)
 				end
 
-				local shouldRagdoll = true
-				if toyId == "Pistol9mm" then
-					shouldRagdoll = isHead or isLeg or isAlreadyRagdolled or alreadyStaggered or curHp < 65
-				elseif toyId == "SubmachineGun" then
-					shouldRagdoll = isHead or isLeg or isAlreadyRagdolled or alreadyStaggered or curHp < 75
-				end
+				RagdollHandler.RecordHit(dummy, inst, flatDir)
+				dummy:SetAttribute("_PendingHitKind", "Gun")
+				dummy:SetAttribute("_PendingHitPos", hitPos)
+				dummy:SetAttribute("_PendingHitNormal", -rayDir)
+				Util.ApplyDamage(deps, dummy, inst, if curHp > 0 then dmg else 0, flatDir * 0.5, player)
 
-				if not shouldRagdoll then
-					dummy:SetAttribute("BallisticStaggerAt", now)
-					dummy:SetAttribute("LastHitAt", now)
-					if not inst.Anchored then
-						inst:ApplyImpulseAtPosition(flatDir * (ballisticSpeed * 0.45) * math.clamp(inst.AssemblyMass, 0.8, 10), hitPos)
-					end
-					dummy:SetAttribute("_PendingHitKind", "Gun")
-					dummy:SetAttribute("_PendingHitPos", hitPos)
-					dummy:SetAttribute("_PendingHitNormal", -rayDir)
-					Util.ApplyDamage(deps, dummy, inst, math.min(dmg, 24), flatDir * 0.5, player)
+				local isDeadOrKo = (hum ~= nil and hum.Health <= 0) or dummy:GetAttribute("IsKnockedOut") == true
+				if isDeadOrKo then
+					RagdollHandler.TriggerDeathRagdoll(dummy, flatDir, inst)
 				else
-					dummy:SetAttribute("_PendingHitKind", "Gun")
-					dummy:SetAttribute("_PendingHitPos", hitPos)
-					dummy:SetAttribute("_PendingHitNormal", -rayDir)
-					Util.ApplyDamage(deps, dummy, inst, dmg, flatDir * 0.5, player)
-					local isDeadOrKo = (hum ~= nil and hum.Health <= 0) or dummy:GetAttribute("IsKnockedOut") == true
-					local ballisticVec: Vector3
-					local ragDur: number
-					if isHead then
-						ballisticVec = flatDir * (ballisticSpeed * 0.75)
-						ragDur = 4.2
-					elseif isLeg then
-						ballisticVec = flatDir * (ballisticSpeed * 0.9)
-						ragDur = 3.2
-					elseif isArm then
+					local isHeavy = toyId == "Shotgun" or toyId == "HeavyPistol45"
+					local reactionDir = flatDir
+					local reactionDur = 0.6
+					if isArm then
 						local sideSign = if string.sub(inst.Name, 1, 4) == "Left" then -1 else 1
 						local lateral = flatDir:Cross(Vector3.yAxis)
-						local armDir = if lateral.Magnitude > 0.01 then (flatDir + lateral.Unit * (sideSign * 0.25)).Unit else flatDir
-						ballisticVec = armDir * (ballisticSpeed * 0.85)
-						ragDur = if toyId == "Shotgun" or toyId == "HeavyPistol45" then 3.6 else 2.6
-					else
-						ballisticVec = flatDir * ballisticSpeed
-						ragDur = if toyId == "Shotgun" or toyId == "HeavyPistol45" then 3.8 else 2.6
+						reactionDir = if lateral.Magnitude > 0.01 then (flatDir + lateral.Unit * (sideSign * 0.25)).Unit else flatDir
 					end
-					Util.EnterRagdoll(deps, dummy, if isDeadOrKo then 0 else ragDur, ballisticVec, inst, hitPos)
+					if isHead then
+						reactionDur = if isHeavy then 1.4 else 0.9
+					elseif isHeavy then
+						reactionDur = 1.8
+					end
+					RagdollHandler.ApplyHitReaction(dummy, inst, reactionDir, ballisticSpeed, reactionDur)
 					if isLeg and ballisticSpeed > 0.1 then
-						local upper = dummy:FindFirstChild("UpperTorso") or Util.GetRoot(dummy)
+						local upper = dummy:FindFirstChild("UpperTorso") or dummy:FindFirstChild("Torso") or Util.GetRoot(dummy)
 						if upper and upper:IsA("BasePart") and not upper.Anchored then
 							upper:ApplyImpulse(Vector3.new(0, -0.12 * ballisticSpeed * math.clamp(upper.AssemblyMass, 1.5, 16), 0))
 						end

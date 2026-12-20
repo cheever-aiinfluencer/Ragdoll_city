@@ -1,5 +1,6 @@
 --!strict
--- Lightweight server-side R15 Animator controller for NPCs (official Idle/Walk/Run blended by velocity).
+-- Lightweight server-side Animator controller for NPCs (official R6 & R15 Idle/Walk/Run blended by velocity,
+-- with weight/speed caching to avoid redundant replication calls).
 
 export type AnimRecord = {
 	Humanoid: Humanoid,
@@ -8,22 +9,34 @@ export type AnimRecord = {
 	IdleTrack: AnimationTrack?,
 	WalkTrack: AnimationTrack?,
 	RunTrack: AnimationTrack?,
+	IdleW: number,
+	WalkW: number,
+	RunW: number,
+	WalkSpd: number,
+	RunSpd: number,
 	Paused: boolean,
 	LastMode: string,
 }
 
-local IDLE_ANIM_ID = "rbxassetid://507766388"
-local WALK_ANIM_ID = "rbxassetid://507777826"
-local RUN_ANIM_ID = "rbxassetid://507767714"
+local R6_IDLE_ID = "rbxassetid://180435571"
+local R6_WALK_ID = "rbxassetid://180426354"
+local R6_RUN_ID = "rbxassetid://180426354"
+local R15_IDLE_ID = "rbxassetid://507766388"
+local R15_WALK_ID = "rbxassetid://507777826"
+local R15_RUN_ID = "rbxassetid://507767714"
 
-local idleAnim = Instance.new("Animation")
-idleAnim.Name, idleAnim.AnimationId = "R15Idle", IDLE_ANIM_ID
+local function makeAnim(name: string, id: string): Animation
+	local a = Instance.new("Animation")
+	a.Name, a.AnimationId = name, id
+	return a
+end
 
-local walkAnim = Instance.new("Animation")
-walkAnim.Name, walkAnim.AnimationId = "R15Walk", WALK_ANIM_ID
-
-local runAnim = Instance.new("Animation")
-runAnim.Name, runAnim.AnimationId = "R15Run", RUN_ANIM_ID
+local r6Idle = makeAnim("R6Idle", R6_IDLE_ID)
+local r6Walk = makeAnim("R6Walk", R6_WALK_ID)
+local r6Run = makeAnim("R6Run", R6_RUN_ID)
+local r15Idle = makeAnim("R15Idle", R15_IDLE_ID)
+local r15Walk = makeAnim("R15Walk", R15_WALK_ID)
+local r15Run = makeAnim("R15Run", R15_RUN_ID)
 
 local NpcAnimator = {}
 local records: { [Model]: AnimRecord } = {}
@@ -38,20 +51,37 @@ local function loadTrack(animator: Animator, anim: Animation, priority: Enum.Ani
 	return if ok and track then track :: AnimationTrack else nil
 end
 
-local function applyTrack(track: AnimationTrack?, weight: number, speed: number, fadeTime: number)
-	if not track then return end
+local function applyTrack(
+	track: AnimationTrack?,
+	weight: number,
+	speed: number,
+	prevW: number,
+	prevSpd: number,
+	fadeTime: number
+): (number, number)
+	if not track then
+		return 0, 1
+	end
 	if weight <= 0.02 then
 		if track.IsPlaying then
 			track:Stop(fadeTime)
 		end
-	else
-		if not track.IsPlaying then
-			track:Play(fadeTime, weight, speed)
-		else
-			track:AdjustWeight(weight, fadeTime)
-			track:AdjustSpeed(speed)
-		end
+		return 0, 1
 	end
+	if not track.IsPlaying then
+		track:Play(fadeTime, weight, speed)
+		return weight, speed
+	end
+	local outW, outSpd = prevW, prevSpd
+	if math.abs(weight - prevW) > 0.02 then
+		track:AdjustWeight(weight, fadeTime)
+		outW = weight
+	end
+	if math.abs(speed - prevSpd) > 0.03 then
+		track:AdjustSpeed(speed)
+		outSpd = speed
+	end
+	return outW, outSpd
 end
 
 function NpcAnimator.Attach(model: Model): AnimRecord?
@@ -66,9 +96,10 @@ function NpcAnimator.Attach(model: Model): AnimRecord?
 		animator.Parent = hum
 	end
 
-	local idleTrack = loadTrack(animator, idleAnim, Enum.AnimationPriority.Idle)
-	local walkTrack = loadTrack(animator, walkAnim, Enum.AnimationPriority.Movement)
-	local runTrack = loadTrack(animator, runAnim, Enum.AnimationPriority.Movement)
+	local isR6 = hum.RigType == Enum.HumanoidRigType.R6
+	local idleTrack = loadTrack(animator, if isR6 then r6Idle else r15Idle, Enum.AnimationPriority.Idle)
+	local walkTrack = loadTrack(animator, if isR6 then r6Walk else r15Walk, Enum.AnimationPriority.Movement)
+	local runTrack = loadTrack(animator, if isR6 then r6Run else r15Run, Enum.AnimationPriority.Movement)
 	if idleTrack then
 		idleTrack:Play(0.15, 1, 1)
 	end
@@ -80,6 +111,11 @@ function NpcAnimator.Attach(model: Model): AnimRecord?
 		IdleTrack = idleTrack,
 		WalkTrack = walkTrack,
 		RunTrack = runTrack,
+		IdleW = if idleTrack then 1 else 0,
+		WalkW = 0,
+		RunW = 0,
+		WalkSpd = 1,
+		RunSpd = 1,
 		Paused = false,
 		LastMode = "Idle",
 	}
@@ -105,6 +141,8 @@ function NpcAnimator.Update(model: Model, isRagdolled: boolean)
 			if rec.IdleTrack and rec.IdleTrack.IsPlaying then rec.IdleTrack:Stop(0.15) end
 			if rec.WalkTrack and rec.WalkTrack.IsPlaying then rec.WalkTrack:Stop(0.15) end
 			if rec.RunTrack and rec.RunTrack.IsPlaying then rec.RunTrack:Stop(0.15) end
+			rec.IdleW, rec.WalkW, rec.RunW = 0, 0, 0
+			rec.WalkSpd, rec.RunSpd = 1, 1
 			rec.LastMode = "Paused"
 			model:SetAttribute("AnimState", "Paused")
 		end
@@ -135,9 +173,9 @@ function NpcAnimator.Update(model: Model, isRagdolled: boolean)
 		mode = "Walk"
 	end
 
-	applyTrack(rec.IdleTrack, idleW, 1, 0.2)
-	applyTrack(rec.WalkTrack, walkW, walkSpd, 0.2)
-	applyTrack(rec.RunTrack, runW, runSpd, 0.2)
+	rec.IdleW = select(1, applyTrack(rec.IdleTrack, idleW, 1, rec.IdleW, 1, 0.2))
+	rec.WalkW, rec.WalkSpd = applyTrack(rec.WalkTrack, walkW, walkSpd, rec.WalkW, rec.WalkSpd, 0.2)
+	rec.RunW, rec.RunSpd = applyTrack(rec.RunTrack, runW, runSpd, rec.RunW, rec.RunSpd, 0.2)
 
 	if mode ~= rec.LastMode then
 		rec.LastMode = mode

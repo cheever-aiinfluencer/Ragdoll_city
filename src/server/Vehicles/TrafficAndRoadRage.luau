@@ -168,6 +168,7 @@ local function detachSeatedDriver(rec: TrafficRec, targetCF: CFrame?): Model?
 	if hum then
 		hum.Sit = false
 		hum.Jump = false
+		hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
 	end
 	restoreDriverPhysics(driver, savedPhys)
 	if targetCF then
@@ -234,6 +235,7 @@ local function createSeatedDriver(vehicle: Model, chassis: Part, seat: VehicleSe
 		return nil, nil, saved
 	end
 
+	hum:SetStateEnabled(Enum.HumanoidStateType.Seated, true)
 	seat:Sit(hum)
 	vehicle:SetAttribute("IsTraffic", true)
 	pcall(function() chassis:SetNetworkOwner(nil) end)

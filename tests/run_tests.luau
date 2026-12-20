@@ -920,6 +920,159 @@ test("MannequinRigSetup strips clutter, aligns HumanoidRootPart, builds 15 R15 M
 	end
 end)
 
+test("RagdollHandler pre-builds disabled BallSocketConstraints, toggles stumble without allocating, and handles death ragdoll", function()
+	local function makeSig()
+		local fns = {}
+		local s = {}
+		function s:Connect(fn)
+			table.insert(fns, fn)
+			return { Disconnect = function() local i = table.find(fns, fn); if i then table.remove(fns, i) end end }
+		end
+		return s
+	end
+	local created = {}
+	local function makeInst(cls)
+		local o = { ClassName = cls, Enabled = true, Parent = nil, Name = "", CFrame = roblox.CFrame.new() }
+		function o:IsA(c) return c == cls end
+		function o:Destroy() self.Parent = nil end
+		table.insert(created, o)
+		return o
+	end
+	local disabledStates = {}
+	local lastState = nil
+	local netOwnerCalls = 0
+	local function makePart(name, canCollide)
+		local p = {
+			Name = name, CanCollide = canCollide, CanTouch = true, CanQuery = true, Anchored = false,
+			AssemblyMass = 2, AssemblyLinearVelocity = roblox.Vector3.zero, AssemblyAngularVelocity = roblox.Vector3.zero,
+			CFrame = roblox.CFrame.new(), Position = roblox.Vector3.zero, Transparency = 0,
+			CustomPhysicalProperties = nil,
+		}
+		function p:IsA(c) return c == "BasePart" or c == "Part" end
+		function p:GetAttribute() return nil end
+		function p:IsDescendantOf() return true end
+		function p:SetNetworkOwner(v) assertEq(v, nil); netOwnerCalls += 1 end
+		function p:ApplyImpulse() end
+		function p:ApplyImpulseAtPosition() end
+		function p:FindFirstChild(childName)
+			for _, o in created do
+				if o.Parent == p and o.Name == childName then return o end
+			end
+			return nil
+		end
+		return p
+	end
+	local hrp = makePart("HumanoidRootPart", false)
+	local upper = makePart("UpperTorso", true)
+	local lLeg = makePart("LeftUpperLeg", false)
+	local rLeg = makePart("RightUpperLeg", false)
+	local motor = {
+		ClassName = "Motor6D", Name = "LeftHip", Part0 = upper, Part1 = lLeg,
+		C0 = roblox.CFrame.new(), C1 = roblox.CFrame.new(), Enabled = true, Parent = lLeg,
+	}
+	function motor:IsA(c) return c == "Motor6D" end
+	local hum = {
+		RigType = roblox.Enum.HumanoidRigType.R15, BreakJointsOnDeath = true,
+		PlatformStand = false, AutoRotate = true, Health = 100, Died = makeSig(),
+	}
+	function hum:IsA(c) return c == "Humanoid" end
+	function hum:SetStateEnabled(st, val) disabledStates[tostring(st)] = val end
+	function hum:ChangeState(st) lastState = st end
+	local attrs = {}
+	local model = {
+		Parent = true, PrimaryPart = hrp, Destroying = makeSig(),
+		FindFirstChildOfClass = function(_, c) return if c == "Humanoid" then hum else nil end,
+		FindFirstChild = function(_, nm)
+			if nm == "HumanoidRootPart" then return hrp
+			elseif nm == "UpperTorso" then return upper
+			elseif nm == "LeftUpperLeg" then return lLeg
+			elseif nm == "RightUpperLeg" then return rLeg end
+			return nil
+		end,
+		GetDescendants = function() return { hrp, upper, lLeg, rLeg, motor } end,
+		GetAttribute = function(_, k) return attrs[k] end,
+		SetAttribute = function(_, k, v) attrs[k] = v end,
+	}
+	local handler = loadModuleFromPath("src/shared/RagdollHandler.luau", {
+		game = {
+			GetService = function(_, nm)
+				if nm == "Players" then return { GetPlayerFromCharacter = function() return nil end } end
+				return { WaitForChild = function() return { WaitForChild = function() return {} end } end }
+			end,
+		},
+		require = function() return { Grab = { MaxThrowSpeed = 125 }, Ragdoll = { RecoveryDelaySec = 2.6, MaxRagdollDurationSec = 7.0 } } end,
+		Instance = { new = makeInst },
+		PhysicalProperties = { new = function(...) return { ... } end },
+		task = { delay = function() end, wait = function() end },
+	})
+	assertEq(handler.PreSetup(model), true)
+	local preCount = #created
+	-- Cross-cache idempotency: a second module instance calling PreSetup reuses existing constraints.
+	local handler2 = loadModuleFromPath("src/shared/RagdollHandler.luau", {
+		game = {
+			GetService = function(_, nm)
+				if nm == "Players" then return { GetPlayerFromCharacter = function() return nil end } end
+				return { WaitForChild = function() return { WaitForChild = function() return {} end } end }
+			end,
+		},
+		require = function() return { Grab = { MaxThrowSpeed = 125 }, Ragdoll = { RecoveryDelaySec = 2.6, MaxRagdollDurationSec = 7.0 } } end,
+		Instance = { new = makeInst },
+		PhysicalProperties = { new = function(...) return { ... } end },
+		task = { delay = function() end, wait = function() end },
+	})
+	assertEq(handler2.PreSetup(model), true)
+	assertEq(#created, preCount)
+	local sockets = 0
+	for _, o in created do
+		if o.ClassName == "BallSocketConstraint" then
+			sockets += 1
+			assertEq(o.Enabled, false)
+			assertEq(o.LimitsEnabled, true)
+			assertEq(o.UpperAngle, 45)
+			assertEq(o.TwistLimitsEnabled, true)
+		elseif o.ClassName == "NoCollisionConstraint" then
+			assertEq(o.Enabled, false)
+		end
+	end
+	assertEq(sockets, 1)
+	assertEq(disabledStates[tostring(roblox.Enum.HumanoidStateType.Swimming)], false)
+	assertEq(disabledStates[tostring(roblox.Enum.HumanoidStateType.Climbing)], false)
+	assertEq(disabledStates[tostring(roblox.Enum.HumanoidStateType.Seated)], false)
+	assertEq(disabledStates[tostring(roblox.Enum.HumanoidStateType.FallingDown)], false)
+	assert(netOwnerCalls >= 1)
+
+	handler.ApplyHitReaction(model, lLeg, roblox.Vector3.new(0, 0, -1), 16, 0.6)
+	assertEq(#created, preCount) -- zero runtime constraint allocations!
+	assertEq(motor.Enabled, false)
+	assertEq(attrs.IsRagdolled, true)
+	assertEq(lLeg.CanCollide, true)
+	assertEq(lLeg.CanTouch, false)
+	for _, o in created do
+		if o.ClassName == "BallSocketConstraint" or o.ClassName == "NoCollisionConstraint" then
+			assertEq(o.Enabled, true)
+		end
+	end
+
+	handler.ExitRagdoll(model)
+	assertEq(motor.Enabled, true)
+	assertEq(attrs.IsRagdolled, false)
+	assertEq(hrp.CanCollide, false)
+	assertEq(lastState, roblox.Enum.HumanoidStateType.GettingUp)
+	for _, o in created do
+		if o.ClassName == "BallSocketConstraint" or o.ClassName == "NoCollisionConstraint" then
+			assertEq(o.Enabled, false)
+		end
+	end
+
+	handler.TriggerDeathRagdoll(model, roblox.Vector3.new(0, 0, -1), lLeg)
+	assertEq(attrs.IsDeadRagdoll, true)
+	assertEq(lLeg.CanCollide, true)
+	assertEq(lLeg.CanTouch, false)
+	assertEq(lLeg.CanQuery, false)
+	assert(lLeg.AssemblyLinearVelocity.Z < -10)
+	handler.Cleanup(model)
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0

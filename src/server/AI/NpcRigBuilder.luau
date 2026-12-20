@@ -47,6 +47,7 @@ local FALLBACK_SPECS: { FallbackPartSpec } = {
 
 local NpcRigBuilder = {}
 NpcRigBuilder.MATTE_WHITE = MATTE_WHITE
+NpcRigBuilder.PURE_WHITE = MATTE_WHITE
 NpcRigBuilder.PART_TO_LIMB = PART_TO_LIMB
 
 local cachedTemplate: Model? = nil
@@ -293,6 +294,8 @@ function NpcRigBuilder.BuildR15Rig(dummyId: string, displayName: string, walkSpe
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	humanoid.NameDisplayDistance = 28
 	humanoid.HealthDisplayDistance = 24

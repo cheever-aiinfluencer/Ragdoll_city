@@ -1,27 +1,7 @@
 --!strict
--- Local-only cameos. Copy clothing onto the existing rig, never replace heads or joints.
+-- Local-only cameos. Keep pure white (245, 245, 245) SmoothPlastic R15 mannequins; show optional friend name tags only.
 local Players = game:GetService("Players")
 local lp = Players.LocalPlayer
-local function dress(m: Model, friend: any)
-	local desc = Players:GetHumanoidDescriptionFromUserIdAsync(friend.Id)
-	local clothes = Instance.new("HumanoidDescription")
-	clothes.Shirt, clothes.Pants = desc.Shirt, desc.Pants
-	desc:Destroy()
-	local sample = Players:CreateHumanoidModelFromDescriptionAsync(clothes, Enum.HumanoidRigType.R15)
-	clothes:Destroy()
-	if m.Parent then
-		for _, obj in sample:GetChildren() do
-			if obj:IsA("Shirt") or obj:IsA("Pants") then
-				local prev = m:FindFirstChildOfClass(obj.ClassName)
-				if prev then
-					prev:Destroy()
-				end
-				obj.Parent = m
-			end
-		end
-	end
-	sample:Destroy()
-end
 local function cameo(m: Model, friend: any)
 	local head = m:FindFirstChild("Head")
 	if not head or not head:IsA("BasePart") then
@@ -44,7 +24,6 @@ local function cameo(m: Model, friend: any)
 	text.Text = (friend.DisplayName or friend.Username) .. " • NPC"
 	text.Parent = tag
 	Instance.new("UICorner", text).CornerRadius = UDim.new(0, 9)
-	pcall(dress, m, friend)
 end
 return function()
 	local folder = workspace:WaitForChild("Dummies", 12)

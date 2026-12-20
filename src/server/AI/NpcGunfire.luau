@@ -4,6 +4,8 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RagdollHandler = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RagdollHandler") :: ModuleScript)
 
 export type FireProfile = {
 	Bursts: number,
@@ -110,10 +112,14 @@ local function fireSingleShot(
 			hrp:ApplyImpulse(dir * 12 * math.clamp(hrp.AssemblyMass, 1, 14))
 		end
 	elseif hitModel:GetAttribute("IsDummy") == true and onDummyHit then
+		RagdollHandler.RecordHit(hitModel, hit.Instance, dir)
 		hitModel:SetAttribute("_PendingHitKind", "Gun")
 		hitModel:SetAttribute("_PendingHitPos", hit.Position)
 		hitModel:SetAttribute("_PendingHitNormal", -dir)
 		onDummyHit(hitModel, hit.Instance, prof.Damage, dir * 22)
+		if hitHum.Health > 0 and hitModel:GetAttribute("IsKnockedOut") ~= true then
+			RagdollHandler.ApplyHitReaction(hitModel, hit.Instance, dir, 14, 0.6)
+		end
 	end
 end
 

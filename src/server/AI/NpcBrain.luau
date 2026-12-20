@@ -517,7 +517,6 @@ local function tickAll(now: number)
 		if model:GetAttribute("IsFrozen") then continue end
 		local dazedUntil = model:GetAttribute("SerumDazedUntil")
 		syncTransient(rec, typeof(dazedUntil) == "number" and dazedUntil > now, "SerumDazed")
-		NpcAppearanceBuilder.SetFaceMood(model, rec.State)
 		if (rec.State=="Idle" or rec.State=="Stroll") and CityLife.step(model,root,hum,now,faceLookAt) then continue end
 		if hostility == "Peaceful" and (rec.State == "Fighting" or rec.State == "Chasing") then
 			rec.Target = nil; setState(rec, "Stroll")

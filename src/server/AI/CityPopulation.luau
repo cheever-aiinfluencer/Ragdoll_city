@@ -28,13 +28,8 @@ local function safe(m:Model)
 		and not m:GetAttribute("IsTrafficDriver") and (mood=="Stroll" or mood=="Idle")
 end
 
-local function uniform(m:Model,key:string)
-	local color=({Burger="EA513E", Donuts="FC82B9",Pawn="429975", Medic="F1FAFF"})[key]
-	if not color then return end
-	for _,n in {"UpperTorso","LowerTorso","LeftUpperArm","RightUpperArm","LeftLowerArm","RightLowerArm"} do
-		local part=m:FindFirstChild(n)
-		if part and part:IsA("BasePart") then part.Color=Color3.fromHex(color) end
-	end
+local function uniform(_m:Model,_key:string)
+	-- Keep venue NPCs pure white (245, 245, 245) SmoothPlastic R15 mannequins.
 end
 
 local function place(spawner:any,key:string)

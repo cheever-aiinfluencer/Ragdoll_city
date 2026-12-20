@@ -26,13 +26,23 @@ local holds:{[Model]:{untilTime:number,point:Vector3}}=setmetatable({},{__mode="
 local cooldown:{[Model]:number}=setmetatable({},{__mode="k"}) :: any
 local function pose(m:Model,both:boolean)
 	local duration=if both then 3 else .7
-	for _,name in (if both then {"LeftShoulder","RightShoulder"} else {"RightShoulder"}) do
-		local joint=m:FindFirstChild(name,true)
+	local pairsList = if both
+		then { { "Left Shoulder", "LeftShoulder", false }, { "Right Shoulder", "RightShoulder", true } }
+		else { { "Right Shoulder", "RightShoulder", true } }
+	for _,entry in pairsList do
+		local r6Name, r15Name, isRight = entry[1], entry[2], entry[3]
+		local joint=m:FindFirstChild(r6Name,true)
+		local isR6 = joint ~= nil and joint:IsA("Motor6D")
+		if not isR6 then
+			joint=m:FindFirstChild(r15Name,true)
+		end
 		if not joint or not joint:IsA("Motor6D") or joint:GetAttribute("Gesturing") then continue end
 		local base=joint.C0
 		joint:SetAttribute("Gesturing",true)
-		local angle=if name=="RightShoulder" then 1 else -1
-		Tween:Create(joint,TweenInfo.new(.18),{C0=base*CFrame.Angles(2.35,0,angle*.43)}):Play()
+		local goal = if isR6
+			then base*CFrame.Angles(0,0,if isRight then 2.35 else -2.35)
+			else base*CFrame.Angles(2.35,0,(if isRight then 1 else -1)*.43)
+		Tween:Create(joint,TweenInfo.new(.18),{C0=goal}):Play()
 		task.delay(duration,function()
 			if joint.Parent then
 				Tween:Create(joint,TweenInfo.new(.2),{C0=base}):Play()

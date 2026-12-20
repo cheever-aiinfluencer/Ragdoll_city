@@ -1,5 +1,5 @@
 --!strict
--- Spawns Option A smooth matte-white R15 ragdoll NPCs, enforces entity caps, and wires RequestSpawnDummy.
+-- Spawns smooth rounded pure-white R15 mannequin NPCs, enforces entity caps, and wires RequestSpawnDummy.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

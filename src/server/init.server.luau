@@ -117,7 +117,22 @@ Players.PlayerRemoving:Connect(StuntClipboard.OnPlayerRemoving)
 for _, player in Players:GetPlayers() do StuntClipboard.OnPlayerAdded(player) end
 
 -- 6. Ragdoll & Physics Core (Agent 1)
-RagdollRig.Init()
+RagdollRig.Init({
+	OnCorpseCleanup = function(model: Model)
+		local zone = model:GetAttribute("Zone")
+		local arch = model:GetAttribute("Archetype")
+		local respawn = (zone == "Street" or zone == "Lab")
+			and not model:GetAttribute("IsGangMember")
+			and not model:GetAttribute("IsSwat")
+			and not model:GetAttribute("IsGiantBoss")
+			and not model:GetAttribute("IsTrafficDriver")
+			and typeof(arch) == "string"
+		DummySpawner.DespawnDummy(model)
+		if respawn and #DummySpawner.GetActiveDummies() < GameConfig.Limits.MaxActiveDummies then
+			DummySpawner.SpawnDummy(arch :: string, nil, zone :: string)
+		end
+	end,
+})
 LimbDamage.Init({
 	RagdollRig = RagdollRig,
 	OnStuntEvent = function(eventName: string, player: Player?, data: { [string]: any }?)

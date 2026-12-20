@@ -48,8 +48,18 @@ local function pose(r: Pose, model: Model, root: BasePart, dt: number)
 	local bend = -29 * brace + 18 * r.recoil.Z * flinch
 	local roll = -15 * r.recoil.X * flinch
 	local reach = brace * 40 + flinch * 14
+	local isR6 = r.joints["RootJoint"] ~= nil
 	if model:GetAttribute("IsCrawling") then
 		-- Alternate supporting hand and opposite knee, even on an idle animation track.
+		if isR6 then
+			offset(r, "RootJoint", CFrame.new(0, -1.35, 0) * tilt(47, 0), true)
+			offset(r, "Neck", tilt(-39, 0), true)
+			offset(r, "Left Shoulder", CFrame.Angles(0, 0, math.rad(-62 - wave * 20)), true)
+			offset(r, "Right Shoulder", CFrame.Angles(0, 0, math.rad(62 - wave * 20)), true)
+			offset(r, "Left Hip", CFrame.Angles(0, 0, math.rad(-47 + wave * 22)), true)
+			offset(r, "Right Hip", CFrame.Angles(0, 0, math.rad(47 + wave * 22)), true)
+			return
+		end
 		offset(r, "Root", CFrame.new(0, -1.35, 0) * tilt(-47, 0), true)
 		offset(r, "Waist", tilt(-18, 4 * wave), true)
 		offset(r, "Neck", tilt(39, 0), true)
@@ -62,8 +72,28 @@ local function pose(r: Pose, model: Model, root: BasePart, dt: number)
 		end
 		return
 	end
+	if isR6 then
+		if model:GetAttribute("IsLimping") then
+			local left = model:GetAttribute("LimbFractured_LeftLeg") == true
+			local sign = if left then 1 else -1
+			local load = math.max(0, wave * sign)
+			bend -= 8 + 6 * load
+			roll -= sign * (8 + 7 * load)
+			local hipName = if left then "Left Hip" else "Right Hip"
+			offset(r, hipName, CFrame.Angles(0, 0, math.rad((if left then -1 else 1) * (12 - 9 * wave * sign))))
+			reach += 10
+		end
+		if brace > 0 then
+			offset(r, "RootJoint", CFrame.new(0, 0, -0.24 * brace))
+		end
+		offset(r, "RootJoint", tilt(-bend * 0.5, roll * 0.5))
+		offset(r, "Neck", tilt(bend * 0.4, -roll * 0.3))
+		offset(r, "Left Shoulder", CFrame.Angles(0, 0, math.rad(-reach)))
+		offset(r, "Right Shoulder", CFrame.Angles(0, 0, math.rad(reach)))
+		return
+	end
 	if model:GetAttribute("IsLimping") then
-		local left = model:GetAttribute("LimbFractured_LeftLeg") == true
+		local left = model:GetAttribute("LimbFractured_LeftLeg") == true or model:GetAttribute("LimbInjured_LeftLeg") == true
 		local side = if left then "Left" else "Right"
 		local sign = if left then 1 else -1
 		local load = math.max(0, wave * sign)
@@ -72,6 +102,24 @@ local function pose(r: Pose, model: Model, root: BasePart, dt: number)
 		offset(r, side .. "Knee", tilt(-22 - 9 * load, 0))
 		offset(r, side .. "Hip", tilt(12 - 9 * wave * sign, 0))
 		reach += 10
+	end
+	local stumbleUntil = model:GetAttribute("StumbleUntil")
+	local stumbleLeft = if typeof(stumbleUntil) == "number" then math.max(0, stumbleUntil - os.clock()) else 0
+	if stumbleLeft > 0 then
+		local amt = math.clamp(stumbleLeft / 0.85, 0, 1)
+		local t = os.clock()
+		local sway = math.sin(t * 15) * 14 * amt
+		local pitch = math.cos(t * 11) * 12 * amt
+		offset(r, "Root", CFrame.new(math.sin(t * 12) * 0.14 * amt, -0.18 * amt, 0))
+		offset(r, "Waist", tilt(pitch + bend, sway + roll))
+		offset(r, "Neck", tilt(-(pitch + bend) * 0.55, -(sway + roll) * 0.65))
+		offset(r, "LeftShoulder", tilt(reach + 26 * amt + sway * 0.9, -reach * 0.48 - 22 * amt))
+		offset(r, "RightShoulder", tilt(reach + 22 * amt - sway * 0.9, reach * 0.48 + 22 * amt))
+		offset(r, "LeftElbow", tilt(24 * amt, 0))
+		offset(r, "RightElbow", tilt(24 * amt, 0))
+		offset(r, "LeftHip", tilt(-10 * math.sin(t * 12) * amt, 0))
+		offset(r, "RightHip", tilt(10 * math.sin(t * 12) * amt, 0))
+		return
 	end
 	if brace > 0 then
 		offset(r, "Root", CFrame.new(0, -0.24 * brace, 0))
@@ -96,11 +144,17 @@ local function update(model: Model, dt: number)
 	if age>=0 and age<1.2 and not fallen then
 		local rec=r or attach(model)
 		local t=math.sin(math.pi*age/1.2)
-		offset(rec,"RightShoulder",tilt(20*t,(135+14*math.sin(age*16))*t))
-		offset(rec,"RightElbow",tilt(30*t,0))
+		if rec.joints["Right Shoulder"] then
+			offset(rec, "Right Shoulder", CFrame.Angles(0, 0, math.rad((135 + 14 * math.sin(age * 16)) * t)))
+		else
+			offset(rec,"RightShoulder",tilt(20*t,(135+14*math.sin(age*16))*t))
+			offset(rec,"RightElbow",tilt(30*t,0))
+		end
 		return
 	end
-	if not r and not fallen and not model:GetAttribute("IsLimping") and not model:GetAttribute("IsCrawling") then
+	local stumbleUntil = model:GetAttribute("StumbleUntil")
+	local stumbling = typeof(stumbleUntil) == "number" and stumbleUntil > os.clock()
+	if not r and not fallen and not stumbling and not model:GetAttribute("IsLimping") and not model:GetAttribute("IsCrawling") then
 		return
 	end
 	local rec = r or attach(model)
@@ -122,7 +176,7 @@ local function update(model: Model, dt: number)
 	end
 	rec.rise = math.max(0, rec.rise - dt)
 	rec.hit = math.max(0, rec.hit - dt)
-	if rec.rise + rec.hit == 0 and not model:GetAttribute("IsLimping") and not model:GetAttribute("IsCrawling") then
+	if rec.rise + rec.hit == 0 and not stumbling and not model:GetAttribute("IsLimping") and not model:GetAttribute("IsCrawling") then
 		poses[model] = nil
 		return
 	end
@@ -152,6 +206,10 @@ local function disableUnusedHumanoidStates(model: Instance)
 		hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
 		hum:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
 		hum:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+		if model:GetAttribute("IsTrafficDriver") ~= true then
+			hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+		end
 	end
 	local existing = model:FindFirstChildOfClass("Humanoid")
 	if existing then

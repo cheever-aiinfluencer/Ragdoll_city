@@ -29,7 +29,7 @@ local ruleCooldowns: { [Player]: number }, doctorCooldowns: { [Player]: number }
 local state: Types.SandboxSettingsSnapshot = {
 	ViolenceStyle = "MildRed", RagdollCount = 18, Hostility = "Normal", WantedEnabled = true,
 	GravityPercent = 100, RunSpeed = 16, GangFriendlyFire = false,
-	NpcBody = "Mixed", NpcFace = "Mixed", OutfitAccent = "Default", BloodColor = "Red",
+	NpcBody = "Man", NpcFace = "Mixed", OutfitAccent = "Default", BloodColor = "Red",
 }
 
 local function mirrorWorkspaceAttrs()
@@ -61,11 +61,12 @@ end
 
 -- Regression guard: never destroys Head; guarantees intact Neck Motor6D & Head.face Decal after every NPC LOOK swap.
 local function guardDummyHeadIntegrity(dummy: Model): boolean
-	local headInst, upperInst = dummy:FindFirstChild("Head"), dummy:FindFirstChild("UpperTorso")
+	local headInst, upperInst = dummy:FindFirstChild("Head"), dummy:FindFirstChild("UpperTorso") or dummy:FindFirstChild("Torso")
 	if not headInst or not headInst:IsA("BasePart") or not upperInst or not upperInst:IsA("BasePart") then return false end
 	local head, upper = headInst :: BasePart, upperInst :: BasePart
+	local isR6 = upper.Name == "Torso"
 
-	local directNeck = head:FindFirstChild("Neck")
+	local directNeck = head:FindFirstChild("Neck") or upper:FindFirstChild("Neck")
 	local neck: Motor6D? = if directNeck and directNeck:IsA("Motor6D") then directNeck else nil
 	if not neck then
 		for _, desc in dummy:GetDescendants() do
@@ -75,12 +76,19 @@ local function guardDummyHeadIntegrity(dummy: Model): boolean
 
 	local isRagdolled = dummy:GetAttribute("IsRagdolled") == true
 	if not neck or neck.Part0 ~= upper or neck.Part1 ~= head then
-		local torsoAtt, headAtt = upper:FindFirstChild("NeckRigAttachment"), head:FindFirstChild("NeckRigAttachment")
-		local c0 = if torsoAtt and torsoAtt:IsA("Attachment") then torsoAtt.CFrame else CFrame.new(0, upper.Size.Y * 0.5, 0)
-		local c1 = if headAtt and headAtt:IsA("Attachment") then headAtt.CFrame else CFrame.new(0, -head.Size.Y * 0.5, 0)
+		local c0: CFrame
+		local c1: CFrame
+		if isR6 then
+			c0 = CFrame.new(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+			c1 = CFrame.new(0, -0.5, 0, -1, 0, 0, 0, 0, 1, 0, 1, 0)
+		else
+			local torsoAtt, headAtt = upper:FindFirstChild("NeckRigAttachment"), head:FindFirstChild("NeckRigAttachment")
+			c0 = if torsoAtt and torsoAtt:IsA("Attachment") then torsoAtt.CFrame else CFrame.new(0, upper.Size.Y * 0.5, 0)
+			c1 = if headAtt and headAtt:IsA("Attachment") then headAtt.CFrame else CFrame.new(0, -head.Size.Y * 0.5, 0)
+		end
 		local repaired = neck or Instance.new("Motor6D")
 		repaired.Name, repaired.Part0, repaired.Part1, repaired.C0, repaired.C1 = "Neck", upper, head, c0, c1
-		repaired.Enabled, repaired.Parent = not isRagdolled, head
+		repaired.Enabled, repaired.Parent = not isRagdolled, if isR6 then upper else head
 		if not isRagdolled then head.CFrame = upper.CFrame * c0 * c1:Inverse() end
 		neck = repaired
 	elseif not isRagdolled and not neck.Enabled then
