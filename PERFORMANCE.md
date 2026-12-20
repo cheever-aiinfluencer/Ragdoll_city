@@ -35,3 +35,23 @@ The first revised drive regressed in average FPS. It peaked at 214 ms per frame,
 4. For the VM, use the same local Rojo snapshot on both machines. Verify hardware acceleration, Studio version, viewport, quality, global shadows and clouds. Use client frame data rather than the remote desktop stream. A faster GPU may keep shadows and clouds enabled. Compare like states and repeat each route at least three times. A local file may differ from the cloud place in asset access and saved settings. Multiplayer, mobile, VM and standalone Roblox Player remain untested.
 
 Project checks passed via `run-tests.bat` including 15 Lune tests, Selene and Rojo build. Revised playtest recorded zero client errors and five server Studio API access denials for the profile store. No API access, data schema or publish settings changed.
+## VM replay · 20 December 2026 · stable 60 FPS still open
+
+Google Compute Engine, Xeon 2 GHz (8 cores / 16 logical), 60 GiB RAM, Tesla T4 15 GiB WDDM 597.30 pass-through. Studio 0.751.0.7511598 D3D11.1 log and NVIDIA process list confirmed the T4. Local Rojo 7.8.1 build of da31651 plus laptop edits, 201 script checksums matched Studio via MCP. Rojo served 34873. Live plugin sync and cloud parity unverified.
+
+[Per-run counters](vm-profile.csv) and [combat capture](vm-combat.jpg). Camera 1920×1080 using 1921×1081 custom preset to compensate for Studio rounding. Level21, shadows and clouds at 0.40 checked every frame. CityDetail bypassed in temporary Studio copy. 23 initial dummies. Two complete foreground cycles using replay below, seat throttle instead of W. Excluded interrupted third cycle after respawn and focus loss. RenderStepped FPS and wall cross-check, independent of desktop stream. Captures show visible viewport region only.
+
+|Scenario|Laptop revised FPS (shadows off)|VM FPS runs|VM p95 ms|VM p99 ms|
+|---|---|---|---|---|
+|Street|17.44|45.43 / 33.73|62.57 / 67.55|70.7 / 76.16|
+|Rotation|—|44.16 / 44.69|73.18 / 71.45|87.99 / 85.37|
+|Sedan|13.96 / 16.75|57.90 / 56.30|18.7 / 19.82|57.6 / 59.93|
+|Crowd|16.48|28.66 / 39.48|70.25 / 63.15|78.87 / 72.03|
+|SMG|15.77|27.58 / 36.97|66.72 / 62.95|73.45 / 70.79|
+|RPG|16.51|40.24 / 33.87|59.1 / 67.11|67.32 / 77.19|
+|Released|16.45|40.65 / 38.97|60.8 / 59.14|69.91 / 64.38|
+
+GPU p95 reached 40.69 ms. Render CPU includes waits. Server released-crowd physics p95 7.14 / 6.71 ms, heartbeat 1.25 / 1.01 ms. Sedan moving only 3.76 / 3.30 seconds before sign area. Separate earlier Z60 probe reached 712 contacts. Investigate presentation and GPU stalls with MicroProfiler before changing gameplay. No optimization applied.
+
+Ten staged NPCs went from one ragdolled to ten then two after 3.5 s. Fight fixture recorded 15 health decreases and 1080 animator updates totaling 14.15 ms over 10 s. Verify individual recovery separately. CSV heap decreases are GC proxies only. Studio memory includes caches. Long soak and attribution pending. Final local console history had zero errors, 29 client warnings and one server warning. Lune 15/15, Selene clean and Rojo build passed.
+

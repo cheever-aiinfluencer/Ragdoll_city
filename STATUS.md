@@ -1,4 +1,5 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
+- **T4 VM** Full graphics 1080p street 45.43 / 33.73 FPS. See PERFORMANCE.md and vm-profile.csv. Stable 60 remains open.
 - **1080p UHD 620** Street 15.0 to 17.4 FPS. Driving mixed, 60 FPS open. GPU waits, physics spikes, FX cleanup and VM replay in [PERFORMANCE.md](PERFORMANCE.md). Lune 15/15, Selene, Rojo. Studio solo only.
 
 ## Aim, performance and HUD polish · Phase E gated

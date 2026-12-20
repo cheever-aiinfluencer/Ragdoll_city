@@ -1,4 +1,5 @@
 # Ragdoll City implementation follow-up
+- **VM follow-up** Repeat a third foreground cycle, sustained expressway driving, individual recovery and memory soak. Trace GPU and presentation stalls before tuning. See PERFORMANCE.md.
 
 Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. Phases A–D have working implementations. The items below distinguish differences from the plan and checks still outstanding.
 
