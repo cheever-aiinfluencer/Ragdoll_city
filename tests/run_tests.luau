@@ -572,10 +572,18 @@ test("IdleScreenGuiCuller disables idle modal ScreenGuis and re-enables synchron
 	end
 	local modalChild = makeChild("ModalFrame", false)
 	local modalGui = makeGui("RagdollBuildUi", { modalChild })
+	local arsenalChild = makeChild("ArsenalModal", false)
+	local arsenalGui = makeGui("RagdollArsenalModalGui", { arsenalChild })
+	local chaosChild = makeChild("CityChaosDrawer", false)
+	local chaosGui = makeGui("CityChaosDrawerGui", { chaosChild })
+	local toyboxChild = makeChild("QuickSlotBar", false)
+	local toyboxGui = makeGui("RagdollToyboxUi", { toyboxChild })
+	local cityChild = makeChild("CityToggleAnchor", false)
+	local cityGui = makeGui("CityChaosGui", { cityChild })
 	local hudChild = makeChild("Status", false)
 	local hudGui = makeGui("RagdollHud", { hudChild })
 	local pgAdded, pgRemoved = makeSignal(), makeSignal()
-	local pgChildren = { modalGui, hudGui }
+	local pgChildren = { modalGui, arsenalGui, chaosGui, toyboxGui, cityGui, hudGui }
 	local playerGui = {
 		ChildAdded = pgAdded,
 		ChildRemoved = pgRemoved,
@@ -586,11 +594,29 @@ test("IdleScreenGuiCuller disables idle modal ScreenGuis and re-enables synchron
 	})
 	local cleanup = culler.Init(playerGui)
 	assertEq(modalGui.Enabled, false)
+	assertEq(arsenalGui.Enabled, false)
+	assertEq(chaosGui.Enabled, false)
+	assertEq(toyboxGui.Enabled, true) -- persistent HUD ScreenGuis must remain untouched
+	assertEq(cityGui.Enabled, true)
 	assertEq(hudGui.Enabled, true) -- non-allowlisted ScreenGui must never be touched
 	modalChild:SetVisible(true)
 	assertEq(modalGui.Enabled, true)
 	modalChild:SetVisible(false)
 	assertEq(modalGui.Enabled, false)
+	arsenalChild:SetVisible(true)
+	assertEq(arsenalGui.Enabled, true)
+	arsenalChild:SetVisible(false)
+	assertEq(arsenalGui.Enabled, false)
+	chaosChild:SetVisible(true)
+	assertEq(chaosGui.Enabled, true)
+	chaosChild:SetVisible(false)
+	assertEq(chaosGui.Enabled, false)
+	toyboxChild:SetVisible(true)
+	toyboxChild:SetVisible(false)
+	assertEq(toyboxGui.Enabled, true)
+	cityChild:SetVisible(true)
+	cityChild:SetVisible(false)
+	assertEq(cityGui.Enabled, true)
 	local lateChild = makeChild("LateFrame", false)
 	local lateGui = makeGui("GunSight", { lateChild })
 	table.insert(pgChildren, lateGui)

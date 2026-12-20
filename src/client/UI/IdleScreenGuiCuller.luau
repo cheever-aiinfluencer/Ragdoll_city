@@ -5,6 +5,8 @@ local Players = game:GetService("Players")
 
 local WATCHED_GUIS: { [string]: boolean } = {
 	RagdollBuildUi = true,
+	RagdollArsenalModalGui = true,
+	CityChaosDrawerGui = true,
 	RagdollAlchemyUi = true,
 	Slice6StoreDailyGui = true,
 	Slice4DoctorGui = true,

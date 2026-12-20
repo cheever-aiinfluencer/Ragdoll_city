@@ -138,7 +138,7 @@ local function buildCard(gridHost: ScrollingFrame, toyId: string, idx: number, s
 	return { ToyId = toyId, Category = spec.Category, Root = card, Stroke = stroke, ActionBtn = btn, ActionLabel = actionLbl, ProgressFill = fill }
 end
 
-function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): ToyboxUiRefs
+function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, modalHost: ScreenGui?): ToyboxUiRefs
 	-- Top-bar icon slot 1 (x=168, right next to the 158px StatusCard)
 	local dockAnchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.fromOffset(12, 10), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "ArsenalToggleAnchor", false
@@ -146,7 +146,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }): Toy
 	local toysBtn = UiTheme.makeIconTile(dockAnchor, "ArsenalDockBtn", CustomAssetIds.GetIcon("HudIcons", "ArsenalBag"), C.AccentBlue, 48, "B", "ARSENAL", "ARSENAL")
 	toysBtn.Position = UDim2.fromOffset(168, 8)
 
-	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(740, 466), UDim2.fromScale(0.5, 0.46), C.PanelBg, 0.06, 14)
+	local modal = UiTheme.makePanel(modalHost or gui, UDim2.fromOffset(740, 466), UDim2.fromScale(0.5, 0.46), C.PanelBg, 0.06, 14)
 	modal.Name, modal.AnchorPoint, modal.Visible, modal.SelectionGroup, modal.ZIndex = "ArsenalModal", Vector2.new(0.5, 0.5), false, true, 20
 	modal.SelectionBehaviorUp, modal.SelectionBehaviorDown = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
 	modal.SelectionBehaviorLeft, modal.SelectionBehaviorRight = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop

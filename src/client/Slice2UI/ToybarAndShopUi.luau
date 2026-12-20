@@ -26,7 +26,7 @@ local QUICK_KEYS: { [Enum.KeyCode]: number } = {
 	[Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4,
 }
 local initialized, shopOpen = false, false
-local screenGui: ScreenGui?, uiRefs: ToyShopPanel.ToyboxUiRefs?, tickThread: thread? = nil, nil, nil
+local screenGui: ScreenGui?, modalGui: ScreenGui?, uiRefs: ToyShopPanel.ToyboxUiRefs?, tickThread: thread? = nil, nil, nil, nil
 local connections: { RBXScriptConnection } = {}
 local cash, trialRemainingSec, lastCarSpawnAt = 0, 0, 0
 local nextUse: {[string]: number} = {}
@@ -82,28 +82,31 @@ local function refreshUi()
 	local refs = uiRefs
 	if not refs then return end
 	local C = UiTheme.Colors
-	refs.Modal.Visible, refs.CashLabel.Text = shopOpen, formatCash(cash)
+	refs.Modal.Visible = shopOpen
 	refs.ToysToggleBtn.BackgroundColor3 = if shopOpen then C.AccentGold else C.AccentBlue
 	refs.ToysToggleBtn.TextColor3 = if shopOpen then C.PanelBg else C.TextMain
 
-	local unlockedCount = 0
-	for _, id in GameConfig.Toys.Order do
-		if unlockedSet[id] then unlockedCount += 1 end
-		local card, spec = refs.Cards[id], CATALOG[id]
-		if card and spec then
-			card.Root.Visible = (activeCategory == "All" or card.Category == activeCategory)
-			if equippedToy == id then setCardState(card, C.CashGreen, "EQUIPPED", C.PanelBg, C.CashGreen, 0.05)
-			elseif (not unlockedSet[id]) and trialToy == id and trialRemainingSec > 0 then
-				setCardState(card, C.AccentPurple, string.format("TRIAL %ds", math.ceil(trialRemainingSec)), C.TextMain, C.AccentPurple, 0.1)
-			elseif unlockedSet[id] then setCardState(card, C.SlowMoCyan, "EQUIP", C.PanelBg, C.PanelStroke, 0.3)
-			elseif cash >= spec.Cost then setCardState(card, C.AccentGold, string.format("BUY $%d", spec.Cost), C.PanelBg, C.AccentGold, 0.15)
-			else setCardState(card, C.PillBg, if shortId == id then "Need " .. formatCash(spec.Cost - cash) else formatCash(spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
+	if shopOpen then
+		refs.CashLabel.Text = formatCash(cash)
+		local unlockedCount = 0
+		for _, id in GameConfig.Toys.Order do
+			if unlockedSet[id] then unlockedCount += 1 end
+			local card, spec = refs.Cards[id], CATALOG[id]
+			if card and spec then
+				card.Root.Visible = (activeCategory == "All" or card.Category == activeCategory)
+				if equippedToy == id then setCardState(card, C.CashGreen, "EQUIPPED", C.PanelBg, C.CashGreen, 0.05)
+				elseif (not unlockedSet[id]) and trialToy == id and trialRemainingSec > 0 then
+					setCardState(card, C.AccentPurple, string.format("TRIAL %ds", math.ceil(trialRemainingSec)), C.TextMain, C.AccentPurple, 0.1)
+				elseif unlockedSet[id] then setCardState(card, C.SlowMoCyan, "EQUIP", C.PanelBg, C.PanelStroke, 0.3)
+				elseif cash >= spec.Cost then setCardState(card, C.AccentGold, string.format("BUY $%d", spec.Cost), C.PanelBg, C.AccentGold, 0.15)
+				else setCardState(card, C.PillBg, if shortId == id then "Need " .. formatCash(spec.Cost - cash) else formatCash(spec.Cost), C.TextMuted, C.PanelStroke, 0.5, math.clamp(cash / math.max(spec.Cost, 1), 0, 1)) end
+			end
 		end
-	end
-	refs.UnlockedLabel.Text = string.format("Arsenal · %d/%d", unlockedCount, #GameConfig.Toys.Order)
-	for cat, tabBtn in refs.Tabs do
-		local sel = cat == activeCategory
-		tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
+		refs.UnlockedLabel.Text = string.format("Arsenal · %d/%d", unlockedCount, #GameConfig.Toys.Order)
+		for cat, tabBtn in refs.Tabs do
+			local sel = cat == activeCategory
+			tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
+		end
 	end
 	for i, sRef in refs.QuickSlots do
 		local slotId = quickSlots[i]
@@ -259,7 +262,12 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 	gui.ScreenInsets, gui.ZIndexBehavior, gui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, player:WaitForChild("PlayerGui")
 	screenGui = gui
 
-	local refs = ToyShopPanel.build(gui, connections)
+	local mGui = Instance.new("ScreenGui")
+	mGui.Name, mGui.ResetOnSpawn, mGui.DisplayOrder, mGui.IgnoreGuiInset = "RagdollArsenalModalGui", false, 15, false
+	mGui.ScreenInsets, mGui.ZIndexBehavior, mGui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, gui.Parent
+	modalGui = mGui
+
+	local refs = ToyShopPanel.build(gui, connections, mGui)
 	uiRefs = refs
 	local chip = UiTheme.makeButton(refs.Modal,"Get Cash",UiTheme.Colors.CashGreen,UDim2.fromOffset(125,44),16,10)
 	chip.Name, chip.Visible, chip.Position = "GetCash", false, UDim2.new(1,-186,0,4)
@@ -344,6 +352,7 @@ function ToybarAndShopUi.Destroy()
 		if refs.ToysToggleBtn.Parent then refs.ToysToggleBtn:Destroy() end
 		if refs.SpawnCarBtn.Parent then refs.SpawnCarBtn:Destroy() end
 	end
+	if modalGui then modalGui:Destroy(); modalGui = nil end
 	if screenGui then screenGui:Destroy(); screenGui = nil end
 end
 
