@@ -1,7 +1,41 @@
 --!strict
 -- Keep the nearby character shadows. Trim distant moving meshes only under sustained load.
 local Run = game:GetService("RunService")
+
+-- At street level the skyline hides most of the volumetric layer. Keep the skybox,
+-- and fade the layer back in for sky views even on a GPU-bound client.
+local function cloudControl()
+	local owned: Clouds? = nil
+	local cover, amount = 0, 1
+	local lookingDown = false
+	return function(dt: number, overloaded: boolean)
+		if not overloaded and not owned then return end
+		local camera = workspace.CurrentCamera
+		if not camera then return end
+		local pitch = camera.CFrame.LookVector.Y
+		if pitch < -0.05 then lookingDown = true elseif pitch > 0.05 then lookingDown = false end
+		local reduce = overloaded and lookingDown
+		local clouds = owned
+		if clouds and not clouds.Parent then
+			owned, amount = nil, 1
+			return
+		end
+		if not clouds then
+			if not reduce then return end
+			local layer = workspace.Terrain:FindFirstChild("CityAfternoonClouds")
+			if not layer or not layer:IsA("Clouds") or not layer.Enabled then return end
+			clouds, owned, cover = layer, layer, layer.Cover
+		end
+		if reduce and amount == 0 then return end
+		amount = math.clamp(amount + math.min(dt, 0.1) * (if reduce then -0.6 else 1.5), 0, 1)
+		clouds.Cover = cover * amount
+		clouds.Enabled = amount > 0
+		if amount == 1 then owned = nil end
+	end
+end
+
 return function(onChanged: (boolean) -> ())
+	local updateClouds = cloudControl()
 	local hidden: {[Model]: {BasePart}} = {}
 	local elapsed, frames, slow, fast = 0,0,0,0
 	local limited = false
@@ -16,6 +50,7 @@ return function(onChanged: (boolean) -> ())
 		hidden[actor] = nil
 	end
 	Run.RenderStepped:Connect(function(dt)
+		updateClouds(dt, suspended)
 		elapsed += math.min(dt,.12)
 		frames += 1
 		gpu += stats.RenderGPUFrameTime

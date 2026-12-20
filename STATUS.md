@@ -1,4 +1,5 @@
 # STATUS — `[🗣️TALKING] Realistic Ragdoll City`
+- **1080p UHD 620** Street 15.0 to 17.4 FPS. Driving mixed, 60 FPS open. GPU waits, physics spikes, FX cleanup and VM replay in [PERFORMANCE.md](PERFORMANCE.md). Lune 15/15, Selene, Rojo. Studio solo only.
 
 ## Aim, performance and HUD polish · Phase E gated
 - Remaining plan work and verification are tracked in [IMPLEMENTATION_REMAINING.md](IMPLEMENTATION_REMAINING.md).
@@ -23,9 +24,7 @@
 - **Studio evidence** Cloud place 75418939513887. Matched crossing camera (-24,7.94,12.57), 7 samples per condition, 3519 trimmed casters, median shadows 451497 to 334437 (-25.9%). Burger near-white RGB >=245 was 0.22% full frame. Render counts only.
 - **Verification** Four viewport captures. Staged NPC, car, lab and rollover positions, real UI, movement and prompts. Completed tutorial and logged steps 1–10 once. F, simulated ButtonX, phone hold, ButtonB + D-pad, respawn tested. Lune 11/11 includes simulated timers. Physical devices, production analytics, multiplayer, FPS and retention unverified.
 - **Interaction slice (Dec 16)** 144 scripts matched disk, Rojo 34873 and Studio. Reticle visibility, NPC poses, speed penalties, Cyan X-Ray and called-car cue. Rojo build, Selene clean, Lune 10/10. Local only.
-- **Playtest** Walked to Burger Blitz, +$120, unlock to $160, car call to $260, drove on desktop. Simulated 666×374 Tasks, Drive and Exit, $610 after first seat. Staged NPC states and impact event. Real touch steering, multiplayer, persistence and retention unverified. Next test a first ramp and immediate retry.
-- **HUD slice (Dec 16)** 141 Luau files. Rojo build, Selene and Lune 10/10 passed. Studio desktop and simulated phone checks through register, unlock and car call. Staged seat test. No publish.
-- **Rojo:** Running on `localhost:34873` (`start-rojo.bat`). Studio returned to **Edit mode**.
+- **Dec 16 HUD** 141 files, build, Selene, Lune 10/10. Desktop Burger, unlock, car and driving. Simulated 666×374 Tasks, Drive, Exit and $610 first seat. Staged NPC and impact. Physical touch steering, multiplayer, persistence, first ramp retry open. Rojo localhost 34873 via start-rojo.bat. Studio Edit.
 ## Original roadmap — historical milestones, separate from the Growth Master Plan
 - **Wave 1 (Aim, Lanyard, Arsenal & 4-Platform Input):** DONE & Studio-verified — 4-corner neon Auto-Aim reticle (old giant `"AUTO"` circle removed), Hold-`[R]` Lanyard (`Attach`/`Drag`/`Throw`/`Tie`, `0` leaks), 21-weapon 5-category Arsenal with 3D handheld models, `ModalManager`, Desktop/Touch/Gamepad bindings.
 - **Wave 2 (GTA Driving, Ramps, Trees & Cash Juice):** DONE & Studio-verified — fast GTA driving + drift smoke (`TrafficDriver` NPC bypass preserved), bottom-right Speedometer & `[Q]` CITY FM radio HUD, 4 grounded yellow-chevron Stunt Ramps, 12 snapping destructible street trees, flying `$` Cash Bursts, 5-min City Paycheck, top-right `🏆 Unlock: Next Item` pill.

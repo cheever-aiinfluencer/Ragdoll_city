@@ -459,6 +459,82 @@ test("Fresh visitor route, repeat protection and returning profile", function()
 	assertEq(awards,785)
 end)
 
+test("City detail requires sustained pressure and restores shadows after recovery", function()
+	local step
+	local layer = { Enabled = true, Cover = 0.4, Parent = true, IsA = function(_, class) return class == "Clouds" end }
+	local services = {
+		RunService = { RenderStepped = { Connect = function(_, callback) step = callback end } },
+		Stats = { RenderGPUFrameTime = 0.040 },
+		Lighting = { GlobalShadows = true },
+	}
+	local world = {
+		Terrain = { FindFirstChild = function() return layer end },
+		CurrentCamera = { CFrame = roblox.CFrame.Angles(-0.25, 0, 0) },
+		FindFirstChild = function() return nil end,
+	}
+	local start = loadModuleFromPath("src/client/Physics/CityDetail.luau", {
+		game = { GetService = function(_, name) return services[name] end },
+		workspace = world,
+	})
+	local limited = false
+	start(function(value) limited = value end)
+	local function frames(count, dt)
+		for _ = 1, count do step(dt) end
+	end
+	frames(40, 0.05)
+	assertEq(limited, false)
+	assertEq(layer.Cover, 0.4)
+	frames(180, 0.05)
+	assertEq(limited, true)
+	assertEq(services.Lighting.GlobalShadows, false)
+	assertEq(layer.Enabled, false)
+	world.CurrentCamera.CFrame = roblox.CFrame.Angles(0.3, 0, 0)
+	frames(20, 0.05)
+	assertEq(layer.Enabled, true)
+	assertEq(layer.Cover, 0.4)
+	world.CurrentCamera.CFrame = roblox.CFrame.Angles(-0.25, 0, 0)
+	frames(40, 0.05)
+	assertEq(layer.Enabled, false)
+	services.Stats.RenderGPUFrameTime = 0.010
+	frames(1050, 1/60)
+	assertEq(limited, false)
+	assertEq(services.Lighting.GlobalShadows, true)
+	assertEq(layer.Enabled, true)
+	assertEq(layer.Cover, 0.4)
+end)
+
+test("Effect budgets release expired parts and evict the oldest live part", function()
+	local scheduled = {}
+	local debris = { AddItem = function(_, obj, lifetime) scheduled[obj] = lifetime end }
+	local track = loadModuleFromPath("src/client/Physics/EffectBudget.luau", {
+		game = { GetService = function() return debris end },
+	})
+	local live = {}
+	local function add()
+		local callback
+		local part = { Parent = true, Destroying = { Once = function(_, fn) callback = fn end } }
+		function part:Destroy()
+			self.Parent = false
+			callback()
+		end
+		track(live, 2, part, 1.25)
+		assertEq(scheduled[part], 1.25)
+		return part
+	end
+	local a, b = add(), add()
+	b:Destroy()
+	assertEq(#live, 1)
+	local c = add()
+	assertEq(a.Parent, true)
+	local d = add()
+	assertEq(a.Parent, false)
+	assertEq(live[1], c)
+	assertEq(live[2], d)
+	c:Destroy()
+	d:Destroy()
+	assertEq(#live, 0)
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0

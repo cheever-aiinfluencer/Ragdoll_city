@@ -1,7 +1,7 @@
 --!strict
 -- Client Slow-Mo cues, visceral hit feedback (limb flash/bruise, burst, shockwave, SFX, cam shake) & Cash Burst FX.
 
-local Debris, Lighting = game:GetService("Debris"), game:GetService("Lighting")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService, UserInputService = game:GetService("TweenService"), game:GetService("UserInputService")
 
@@ -34,9 +34,12 @@ local cleanMode = (GameConfig.Maturity.DefaultVfxMode == "CleanXRay")
 local violenceStyle: Types.ViolenceStyle, bloodColorName = if cleanMode then "CyanXRay" else "MildRed", "Red"
 local toggleSlowMoRemote: RemoteEvent?, colorCorrection: ColorCorrectionEffect? = nil, nil
 local activeDebris: { Instance }, activeSplats: { Instance }, activeCashFx: { Instance } = {}, {}, {}
-local function enforceCap(list: { Instance }, cap: number, inst: Instance, lifetime: number)
-	while #list >= cap do local oldest = table.remove(list, 1); if oldest and oldest.Parent then oldest:Destroy() end end
-	table.insert(list, inst); Debris:AddItem(inst, lifetime)
+local enforceCap = require(script.Parent.EffectBudget)
+local function clearSplats()
+	while #activeSplats > 0 do
+		local splat = table.remove(activeSplats)
+		if splat and splat.Parent then splat:Destroy() end
+	end
 end
 local function makePart(name: string, size: Vector3, cf: CFrame, trans: number): Part
 	local p = Instance.new("Part")
@@ -189,14 +192,14 @@ function SlowMoAndVfx.SetCleanMode(enabled: boolean)
 	XRayImpactCam.SetSuppressed(false)
 	XRayImpactCam.SetEnabled(enabled)
 	cleanMode, violenceStyle = enabled, if enabled then "CyanXRay" else "MildRed"
-	if enabled then for _, s in activeSplats do if s.Parent then s:Destroy() end end; table.clear(activeSplats) end
+	if enabled then clearSplats() end
 end
 function SlowMoAndVfx.SetViolenceStyle(style: Types.ViolenceStyle, bloodCol: string?)
 	XRayImpactCam.SetSuppressed(style == "Off")
 	XRayImpactCam.SetEnabled(style == "CyanXRay")
 	violenceStyle, cleanMode = style, (style == "CyanXRay" or style == "Off")
 	if bloodCol and BLOOD_PALETTE[bloodCol] then bloodColorName = bloodCol end
-	if cleanMode then for _, s in activeSplats do if s.Parent then s:Destroy() end end; table.clear(activeSplats) end
+	if cleanMode then clearSplats() end
 end
 function SlowMoAndVfx.GetViolenceStyle(): Types.ViolenceStyle return violenceStyle end
 function SlowMoAndVfx.IsCleanMode(): boolean return cleanMode end
