@@ -144,7 +144,7 @@ local function restoreDriverPhysics(driver: Model, savedPhys: { [BasePart]: Save
 				desc.Massless = savedPhys[desc].Massless
 			else
 				desc.Massless = false
-				desc.CanCollide = (desc.Name == "HumanoidRootPart" or desc.Name == "UpperTorso" or desc.Name == "LowerTorso" or desc.Name == "Head")
+				desc.CanCollide = (desc.Name == "UpperTorso" or desc.Name == "LowerTorso" or desc.Name == "Head")
 			end
 		end
 	end

@@ -1,10 +1,13 @@
 --!strict
--- Builds official Roblox Man R15 smooth matte-white sculpted MeshPart ragdoll rigs via HumanoidDescription,
--- with an articulated R15 fallback if CreateHumanoidModelFromDescription fails.
+-- Builds pure-white SmoothPlastic R15 ragdoll rigs from ReplicatedStorage.WhiteMannequinTemplate,
+-- falling back to Roblox Man R15 HumanoidDescription or an articulated block R15 rig if unavailable.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local MATTE_WHITE = Color3.fromRGB(238, 240, 244)
+local MannequinRigSetup = require((script.Parent :: Instance):WaitForChild("MannequinRigSetup") :: ModuleScript)
+
+local MATTE_WHITE = MannequinRigSetup.MANNEQUIN_WHITE
 local MAN_BUNDLE = {
 	Head = 0,
 	Torso = 86500008,
@@ -53,6 +56,7 @@ local function stripDefaults(model: Model)
 		if desc:IsA("Script") or desc:IsA("LocalScript") or desc:IsA("BodyColors")
 			or desc:IsA("Shirt") or desc:IsA("Pants") or desc:IsA("ShirtGraphic")
 			or desc:IsA("Accessory") or desc:IsA("CharacterMesh") or desc:IsA("SurfaceAppearance")
+			or desc:IsA("DragDetector")
 		then
 			desc:Destroy()
 		elseif desc:IsA("MeshPart") and desc.TextureID ~= "" then
@@ -118,7 +122,7 @@ local function replaceDynamicHeadWithClassic(model: Model)
 	local newHead = Instance.new("Part")
 	newHead.Name, newHead.Size, newHead.CFrame = "Head", Vector3.new(1.2, 1.2, 1.2), oldHead.CFrame
 	newHead.Color, newHead.Material = MATTE_WHITE, Enum.Material.SmoothPlastic
-	newHead.CanCollide, newHead.CastShadow = oldHead.CanCollide, true
+	newHead.CanCollide, newHead.CastShadow = oldHead.CanCollide, false
 	newHead.TopSurface, newHead.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType, mesh.Scale, mesh.Parent = Enum.MeshType.Head, Vector3.new(1.04, 1.04, 1.04), newHead
@@ -190,14 +194,14 @@ end
 local function buildFallbackR15(): Model
 	local model = Instance.new("Model")
 	local hrp = Instance.new("Part")
-	hrp.Name, hrp.Size, hrp.Transparency = "HumanoidRootPart", Vector3.new(1.92, 2.0, 0.96), 1
-	hrp.CanCollide, hrp.CastShadow, hrp.CFrame, hrp.Parent = true, false, CFrame.new(0, 3, 0), model
+	hrp.Name, hrp.Size, hrp.Transparency = "HumanoidRootPart", Vector3.new(2, 2, 1), 1
+	hrp.CanCollide, hrp.CastShadow, hrp.CFrame, hrp.Parent = false, false, CFrame.new(0, 3, 0), model
 
 	local parts: { [string]: BasePart } = { HumanoidRootPart = hrp }
 	for _, spec in FALLBACK_SPECS do
 		local p = Instance.new("Part")
 		p.Name, p.Size, p.Color, p.Material = spec.Name, spec.Size, MATTE_WHITE, Enum.Material.SmoothPlastic
-		p.CanCollide, p.CastShadow = spec.Collide, true
+		p.CanCollide, p.CastShadow = spec.Collide, false
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		if spec.Name == "Head" then
 			local mesh = Instance.new("SpecialMesh")
@@ -218,14 +222,25 @@ local function buildFallbackR15(): Model
 	return model
 end
 
+function NpcRigBuilder.InitTemplate(): Model?
+	if cachedTemplate and (cachedTemplate.Parent ~= nil or cachedTemplate:GetAttribute("RigSource") ~= "WhiteMannequinTemplate") then
+		return cachedTemplate
+	end
+	local mannequin = MannequinRigSetup.EnsureTemplate(ReplicatedStorage)
+	if mannequin then
+		cachedTemplate = mannequin
+		return mannequin
+	end
+	cachedTemplate = createFromDescription()
+	return cachedTemplate
+end
+
 local function cloneBaseRig(): Model
-	if not cachedTemplate then
-		cachedTemplate = createFromDescription()
+	local tmpl = NpcRigBuilder.InitTemplate()
+	if tmpl then
+		return tmpl:Clone()
 	end
-	if cachedTemplate then
-		return cachedTemplate:Clone()
-	end
-	warn("[NpcRigBuilder] Using FallbackR15 rig (Man R15 template unavailable)")
+	warn("[NpcRigBuilder] Using FallbackR15 rig (WhiteMannequinTemplate and Man R15 unavailable)")
 	return buildFallbackR15()
 end
 
@@ -253,11 +268,13 @@ function NpcRigBuilder.BuildR15Rig(dummyId: string, displayName: string, walkSpe
 			if desc == rootPart then
 				desc.Transparency = 1
 				desc.CastShadow = false
-				desc.CanCollide = true
+				desc.CanCollide = false
+				desc.Anchored = false
 			else
 				desc.Material = Enum.Material.SmoothPlastic
 				desc.Color = MATTE_WHITE
-				desc.CastShadow = true
+				desc.CastShadow = false
+				desc.Anchored = false
 				desc.TopSurface = Enum.SurfaceType.Smooth
 				desc.BottomSurface = Enum.SurfaceType.Smooth
 				local limbId = PART_TO_LIMB[desc.Name]
@@ -269,6 +286,7 @@ function NpcRigBuilder.BuildR15Rig(dummyId: string, displayName: string, walkSpe
 	end
 
 	model.PrimaryPart = rootPart
+	humanoid.RigType = Enum.HumanoidRigType.R15
 	humanoid.BreakJointsOnDeath = false
 	humanoid.AutomaticScalingEnabled = false
 	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)

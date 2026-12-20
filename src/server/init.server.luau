@@ -25,6 +25,7 @@ local RagdollRig = require(RagdollFolder:WaitForChild("RagdollRig", 10))
 local LimbDamage = require(RagdollFolder:WaitForChild("LimbDamage", 10))
 local GrabService = require(RagdollFolder:WaitForChild("GrabService", 10))
 
+local NpcRigBuilder = require(AIFolder:WaitForChild("NpcRigBuilder", 10))
 local DummySpawner = require(AIFolder:WaitForChild("DummySpawner", 10))
 local NpcBrain = require(AIFolder:WaitForChild("NpcBrain", 10))
 local ProvocationService = require(AIFolder:WaitForChild("ProvocationService", 10))
@@ -132,6 +133,7 @@ GrabService.Init({
 })
 
 -- 7. Talking GTA NPC AI (Agent 2)
+NpcRigBuilder.InitTemplate()
 DummySpawner.Init({
 	RagdollRig = { SetupRig = RagdollRig.SetupCharacter },
 	LimbDamage = LimbDamage,

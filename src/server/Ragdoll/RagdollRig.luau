@@ -244,7 +244,6 @@ function RagdollRig.ExitRagdoll(model: Model)
 		end
 	end
 	table.clear(state.savedPhys)
-	state.hrp.CanCollide = true
 
 	local look = state.hrp.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)

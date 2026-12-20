@@ -797,6 +797,103 @@ test("AutoAimController gates vehicle locks to explosive/gadget tools and locks 
 	aim.Destroy()
 end)
 
+test("MannequinRigSetup strips clutter, aligns HumanoidRootPart, builds 15 R15 Motor6Ds, and enforces white UHD 620 settings", function()
+	local manifest = loadModuleFromPath("src/server/AI/MannequinTemplateManifest.luau", makeEnv("MannequinTemplateManifest"))
+	local setupEnv = makeEnv("MannequinRigSetup")
+	moduleCache.MannequinTemplateManifest = manifest
+	setupEnv.script = { Name = "MannequinRigSetup", Parent = { WaitForChild = function(_, n) return n end } }
+	local setup = loadModuleFromPath("src/server/AI/MannequinRigSetup.luau", setupEnv)
+	moduleCache.MannequinTemplateManifest = nil
+
+	-- Build a dirty WhiteMannequinTemplate fixture matching the raw Studio import (slumped limbs, DragDetector, R6 Humanoid, leftover RagdollConstraints)
+	local tmpl = roblox.Instance.new("Model")
+	tmpl.Name = "WhiteMannequinTemplate"
+	local drag = roblox.Instance.new("DragDetector")
+	drag.Parent = tmpl
+	local bc = roblox.Instance.new("BodyColors")
+	bc.Parent = tmpl
+	local hum = roblox.Instance.new("Humanoid")
+	hum.RigType = roblox.Enum.HumanoidRigType.R6
+	hum.HipHeight = 0
+	hum.AutomaticScalingEnabled = true
+	hum.Parent = tmpl
+
+	local rawHrp = roblox.Instance.new("Part")
+	rawHrp.Name = "HumanoidRootPart"
+	rawHrp.Size = roblox.Vector3.new(4, 1, 2)
+	rawHrp.Transparency = 0
+	rawHrp.CanCollide = true
+	rawHrp.Anchored = true
+	rawHrp.CFrame = roblox.CFrame.new(0, 1.5, 0)
+	rawHrp.Parent = tmpl
+
+	for idx, limb in manifest.LIMBS do
+		local p = roblox.Instance.new("Part")
+		p.Name = limb.Name
+		p.Size = limb.Size
+		p.Color = roblox.Color3.fromRGB(127, 127, 127)
+		p.Material = roblox.Enum.Material.Plastic
+		p.CastShadow = true
+		p.Anchored = true
+		p.CFrame = roblox.CFrame.new(274.9 + idx * 0.1, 2.3, 178.5) * roblox.CFrame.Angles(0.15, -0.1, 0.05)
+		for _, attSpec in limb.Attachments do
+			local att = roblox.Instance.new("Attachment")
+			att.Name = attSpec.Name
+			att.CFrame = roblox.CFrame.new(attSpec.Pos)
+			att.Parent = p
+		end
+		local leftover = roblox.Instance.new("BallSocketConstraint")
+		leftover.Name = "RagdollConstraint" .. limb.Name
+		leftover.Parent = p
+		p.Parent = tmpl
+	end
+	tmpl.PrimaryPart = tmpl:FindFirstChild("UpperTorso")
+
+	assertEq(setup.ConfigureTemplate(tmpl), true, "ConfigureTemplate should succeed")
+	-- Run a second time to verify idempotency (no duplicate joints)
+	assertEq(setup.ConfigureTemplate(tmpl), true, "Second ConfigureTemplate pass should remain idempotent")
+
+	local hrp = tmpl:FindFirstChild("HumanoidRootPart")
+	assert(hrp ~= nil and tmpl.PrimaryPart == hrp, "PrimaryPart must be HumanoidRootPart")
+	assertEq(hrp.Size, roblox.Vector3.new(2, 2, 1), "HRP size must be (2, 2, 1)")
+	assertEq(hrp.Transparency, 1, "HRP Transparency must be 1")
+	assertEq(hrp.CanCollide, false, "HRP CanCollide must be false")
+	assertEq(hrp.Anchored, false, "HRP Anchored must be false")
+	assertEq(hrp.CastShadow, false, "HRP CastShadow must be false")
+	assert(hrp:FindFirstChild("RootRigAttachment") ~= nil, "HRP must have RootRigAttachment")
+
+	assertEq(hum.RigType, roblox.Enum.HumanoidRigType.R15, "Humanoid must be R15")
+	assertEq(hum.AutomaticScalingEnabled, false, "AutomaticScalingEnabled must be false")
+	assertEq(hum.BreakJointsOnDeath, false, "BreakJointsOnDeath must be false")
+	assert(hum.HipHeight > 1.85 and hum.HipHeight < 2.1, "HipHeight should match mannequin legs (~1.97), got " .. tostring(hum.HipHeight))
+
+	local motors: { [string]: any } = {}
+	local motorCount = 0
+	for _, desc in tmpl:GetDescendants() do
+		assert(not desc:IsA("DragDetector"), "DragDetector must be removed")
+		assert(not desc:IsA("BodyColors"), "BodyColors must be removed")
+		assert(not desc:IsA("BallSocketConstraint"), "Leftover BallSocketConstraint must be removed")
+		if desc:IsA("Motor6D") then
+			motorCount += 1
+			motors[desc.Name] = desc
+		elseif desc:IsA("BasePart") and desc ~= hrp then
+			assertEq(desc.Material, roblox.Enum.Material.SmoothPlastic, desc.Name .. " must be SmoothPlastic")
+			assertEq(desc.Color, roblox.Color3.fromRGB(245, 245, 245), desc.Name .. " must be pure white (245,245,245)")
+			assertEq(desc.CastShadow, false, desc.Name .. " CastShadow must be false")
+			assertEq(desc.Anchored, false, desc.Name .. " Anchored must be false")
+		end
+	end
+	assertEq(motorCount, 15, "Expected exactly 15 R15 Motor6D joints")
+	for _, spec in manifest.R15_JOINTS do
+		local m = motors[spec.Name]
+		assert(m ~= nil, "Missing R15 Motor6D: " .. spec.Name)
+		assertEq(m.Part0.Name, spec.Part0, spec.Name .. " Part0 mismatch")
+		assertEq(m.Part1.Name, spec.Part1, spec.Name .. " Part1 mismatch")
+		assertEq(m.Parent.Name, spec.Part1, spec.Name .. " must be parented to Part1")
+		assertEq(m.Enabled, true, spec.Name .. " must be enabled")
+	end
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0
