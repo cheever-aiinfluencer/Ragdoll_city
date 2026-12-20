@@ -271,6 +271,10 @@ function NpcRigBuilder.BuildR15Rig(dummyId: string, displayName: string, walkSpe
 	model.PrimaryPart = rootPart
 	humanoid.BreakJointsOnDeath = false
 	humanoid.AutomaticScalingEnabled = false
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, false)
 	humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
 	humanoid.NameDisplayDistance = 28
 	humanoid.HealthDisplayDistance = 24

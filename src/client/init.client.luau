@@ -194,3 +194,6 @@ end)
 
 task.spawn(require(script.UI.StreetFriends))
 require(script.UI.CityEntry)()
+require(script.UI.CityLiveConsole)()
+require(script.UI.IdleScreenGuiCuller).Init()
+require(script.Physics.WorldLightAndSignCuller).Init()

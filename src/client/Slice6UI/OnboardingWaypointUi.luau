@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
@@ -39,66 +40,99 @@ local function updateVisibility()
 end
 
 local stepId = ""
+local lastHintText, lastDistText, lastPinText = "", "", ""
+local lastPinX, lastPinY, lastPinVis = -1, -1, false
+local hintElapsed = 0.15
+
 local function applySnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local s = snapshot :: Types.OnboardingSnapshot
 	isMissionVisible = s.Active == true and not s.Skipped and not s.Completed
 	stepId = s.StepId or ""
+	hintElapsed = 0.15
+	lastDistText = ""
 	if distLbl then distLbl.Text = "" end
 	activeTargetPos = if typeof(s.TargetPos) == "Vector3" then s.TargetPos else nil
 
 	if titleLbl then titleLbl.Text = s.StepTitle or "" end
-	if hintLbl then hintLbl.Text = s.StepHint or "" end
+	if hintLbl then lastHintText = s.StepHint or ""; hintLbl.Text = lastHintText end
 
 	updateVisibility()
 end
 
-local function onRenderStep()
+local function onRenderStep(dt: number)
 	if not isMissionVisible then return end
+	hintElapsed += dt
+	local updateInfo = hintElapsed >= 0.15
+	if not updateInfo and not lastPinVis then return end
 	local pos = getPlayerPos()
-	local keyboard = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	if hintLbl then
-		if stepId == "StreetWelcome" then
-			local pad = game:GetService("UserInputService").PreferredInput == Enum.PreferredInput.Gamepad
-			hintLbl.Text = if keyboard then "Face an NPC • Press E" elseif pad then "Face an NPC • Press Y" else "Face an NPC • Tap TAUNT"
-		elseif stepId == "RobRegister" and pos then
-			local inside = pos.Z < -31 and pos.Z > -52 and math.abs(pos.X + 50) < 14
-			activeTargetPos = if inside then Vector3.new(-50,4.43,-43.5) else Vector3.new(-50,4.25,-31)
-			hintLbl.Text = if inside then (if keyboard then "Hold E at the register" else "Hold the register prompt") else (if keyboard then "Open the door with E" else "Use the door prompt")
-
-		elseif stepId == "UnlockWeapon" then
-			hintLbl.Text = if keyboard then "Arsenal [B] • Buy an item" else "Arsenal • Buy an item"
-		elseif stepId == "CallCar" then
-			hintLbl.Text = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
-		elseif stepId == "LaunchRamp" then
-			hintLbl.Text = "Yellow ramp or lab entry"
-		elseif stepId == "TriggerHazard" and pos and game.Players.LocalPlayer:GetAttribute("CityIntroStep")==5 then
-			local inside = math.abs(pos.X)<32 and pos.Z < -31 and pos.Z > -85
-			activeTargetPos = if inside then Vector3.new(-16,15.5,-72.5) else Vector3.new(-24.5,4,-32)
-			hintLbl.Text = if inside then "Upstairs • Pull a lever" else "Use LAB ENTRY on the left"
-		elseif stepId == "MixSyringe" then
-			hintLbl.Text = if keyboard then "Mixer [L] • Pick 2–3 serums" else "World → Lab • Pick 2–3 serums"
+	if updateInfo then
+		hintElapsed = 0
+		local pref = UserInputService.PreferredInput
+		local keyboard = pref == Enum.PreferredInput.KeyboardAndMouse
+		if hintLbl then
+			local nextHint: string? = nil
+			if stepId == "StreetWelcome" then
+				local pad = pref == Enum.PreferredInput.Gamepad
+				nextHint = if keyboard then "Face an NPC • Press E" elseif pad then "Face an NPC • Press Y" else "Face an NPC • Tap TAUNT"
+			elseif stepId == "RobRegister" and pos then
+				local inside = pos.Z < -31 and pos.Z > -52 and math.abs(pos.X + 50) < 14
+				activeTargetPos = if inside then Vector3.new(-50,4.43,-43.5) else Vector3.new(-50,4.25,-31)
+				nextHint = if inside then (if keyboard then "Hold E at the register" else "Hold the register prompt") else (if keyboard then "Open the door with E" else "Use the door prompt")
+			elseif stepId == "UnlockWeapon" then
+				nextHint = if keyboard then "Arsenal [B] • Buy an item" else "Arsenal • Buy an item"
+			elseif stepId == "CallCar" then
+				nextHint = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
+			elseif stepId == "LaunchRamp" then
+				nextHint = "Yellow ramp or lab entry"
+			elseif stepId == "TriggerHazard" and pos and Players.LocalPlayer:GetAttribute("CityIntroStep")==5 then
+				local inside = math.abs(pos.X)<32 and pos.Z < -31 and pos.Z > -85
+				activeTargetPos = if inside then Vector3.new(-16,15.5,-72.5) else Vector3.new(-24.5,4,-32)
+				nextHint = if inside then "Upstairs • Pull a lever" else "Use LAB ENTRY on the left"
+			elseif stepId == "MixSyringe" then
+				nextHint = if keyboard then "Mixer [L] • Pick 2–3 serums" else "World → Lab • Pick 2–3 serums"
+			end
+			if nextHint and nextHint ~= lastHintText then
+				lastHintText = nextHint
+				hintLbl.Text = nextHint
+			end
 		end
 	end
-	if not activeTargetPos then if pin then pin.Visible=false end; return end
+	if not activeTargetPos then
+		if pin and lastPinVis then lastPinVis = false; pin.Visible = false end
+		return
+	end
 	local target = activeTargetPos
-	local playerPos = pos
-	if not playerPos then return end
-	local studs = math.floor((target - playerPos).Magnitude + 0.5)
-	if distLbl then distLbl.Text = string.format("%d studs", studs) end
+	if not pos then return end
+	local studs = math.floor((target - pos).Magnitude + 0.5)
+	if updateInfo and distLbl then
+		local txt = string.format("%d studs", studs)
+		if txt ~= lastDistText then lastDistText = txt; distLbl.Text = txt end
+	end
 	local camera = workspace.CurrentCamera
 	if not pin or not camera or not screenGui then return end
 	local point, visible = camera:WorldToScreenPoint(target + Vector3.new(0, 3, 0))
 	local w = screenGui.AbsoluteSize.X
-	pin.Visible = visible and studs > 9 and not Modal.IsAnyOpen() and point.X > 68 and point.X < w - 68
+	local show = visible and studs > 9 and not Modal.IsAnyOpen() and point.X > 68 and point.X < w - 68
 		and point.Y > 0 and point.Y < screenGui.AbsoluteSize.Y - 65
-	if pin.Visible then
+	if show ~= lastPinVis then
+		lastPinVis = show
+		pin.Visible = show
+	end
+	if show then
 		-- Keep the marker below the wallet/tasks strip and outside the two dock columns.
 		local compact = screenGui.AbsoluteSize.Y < 480
-		local x = if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X
-		local y = if compact then math.max(point.Y, 100) else point.Y
-		pin.Position = UDim2.fromOffset(x,y)
-		pin.Text = if stepId == "RobRegister" then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif stepId == "EnterBioLab" or target.Z == -32 then "Lab Entry ▼" else "Objective ▼"
+		local x = math.round(if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X)
+		local y = math.round(if compact then math.max(point.Y, 100) else point.Y)
+		if x ~= lastPinX or y ~= lastPinY then
+			lastPinX, lastPinY = x, y
+			pin.Position = UDim2.fromOffset(x, y)
+		end
+		local pinTxt = if stepId == "RobRegister" then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif stepId == "EnterBioLab" or target.Z == -32 then "Lab Entry ▼" else "Objective ▼"
+		if pinTxt ~= lastPinText then
+			lastPinText = pinTxt
+			pin.Text = pinTxt
+		end
 	end
 end
 
@@ -167,6 +201,7 @@ function OnboardingWaypointUi.Destroy()
 	if screenGui then screenGui:Destroy(); screenGui = nil end
 	cardFrame, titleLbl, hintLbl, distLbl, pin = nil, nil, nil, nil, nil
 	activeTargetPos, isMissionVisible, initialized = nil, false, false
+	lastHintText, lastDistText, lastPinText, lastPinX, lastPinY, lastPinVis, hintElapsed = "", "", "", -1, -1, false, 0.15
 end
 
 return OnboardingWaypointUi

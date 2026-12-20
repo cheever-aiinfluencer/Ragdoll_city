@@ -535,6 +535,137 @@ test("Effect budgets release expired parts and evict the oldest live part", func
 	assertEq(#live, 0)
 end)
 
+test("IdleScreenGuiCuller disables idle modal ScreenGuis and re-enables synchronously when any child becomes visible", function()
+	local function makeSignal()
+		local listeners = {}
+		local sig = {}
+		function sig:Connect(fn)
+			table.insert(listeners, fn)
+			return { Disconnect = function() local i = table.find(listeners, fn); if i then table.remove(listeners, i) end end }
+		end
+		function sig:Once(fn)
+			local conn
+			conn = sig:Connect(function(...) conn:Disconnect(); fn(...) end)
+			return conn
+		end
+		function sig:Fire(...)
+			for _, fn in table.clone(listeners) do fn(...) end
+		end
+		return sig
+	end
+	local function makeChild(name, visible)
+		local visSig = makeSignal()
+		local obj = { Name = name, Visible = visible }
+		function obj:IsA(cls) return cls == "GuiObject" or cls == "Frame" end
+		function obj:GetPropertyChangedSignal(prop) assertEq(prop, "Visible"); return visSig end
+		function obj:SetVisible(v) self.Visible = v; visSig:Fire() end
+		return obj
+	end
+	local function makeGui(name, children)
+		local added, removed, destroying = makeSignal(), makeSignal(), makeSignal()
+		local gui = { Name = name, Enabled = true, Parent = true, ChildAdded = added, ChildRemoved = removed, Destroying = destroying }
+		function gui:IsA(cls) return cls == "ScreenGui" end
+		function gui:GetChildren() return children end
+		function gui:AddChild(ch) table.insert(children, ch); added:Fire(ch) end
+		function gui:RemoveChild(ch) local i = table.find(children, ch); if i then table.remove(children, i); removed:Fire(ch) end end
+		return gui
+	end
+	local modalChild = makeChild("ModalFrame", false)
+	local modalGui = makeGui("RagdollBuildUi", { modalChild })
+	local hudChild = makeChild("Status", false)
+	local hudGui = makeGui("RagdollHud", { hudChild })
+	local pgAdded, pgRemoved = makeSignal(), makeSignal()
+	local pgChildren = { modalGui, hudGui }
+	local playerGui = {
+		ChildAdded = pgAdded,
+		ChildRemoved = pgRemoved,
+		GetChildren = function() return pgChildren end,
+	}
+	local culler = loadModuleFromPath("src/client/UI/IdleScreenGuiCuller.luau", {
+		game = { GetService = function() return { LocalPlayer = { WaitForChild = function() return playerGui end } } end },
+	})
+	local cleanup = culler.Init(playerGui)
+	assertEq(modalGui.Enabled, false)
+	assertEq(hudGui.Enabled, true) -- non-allowlisted ScreenGui must never be touched
+	modalChild:SetVisible(true)
+	assertEq(modalGui.Enabled, true)
+	modalChild:SetVisible(false)
+	assertEq(modalGui.Enabled, false)
+	local lateChild = makeChild("LateFrame", false)
+	local lateGui = makeGui("GunSight", { lateChild })
+	table.insert(pgChildren, lateGui)
+	pgAdded:Fire(lateGui)
+	assertEq(lateGui.Enabled, false)
+	lateChild:SetVisible(true)
+	assertEq(lateGui.Enabled, true)
+	cleanup()
+end)
+
+test("WorldLightAndSignCuller culls distant lights with hysteresis, preserves externally disabled lights, and caps unlimited SurfaceGui MaxDistance", function()
+	local function makeSignal()
+		local listeners = {}
+		local sig = {}
+		function sig:Connect(fn)
+			table.insert(listeners, fn)
+			return { Disconnect = function() local i = table.find(listeners, fn); if i then table.remove(listeners, i) end end }
+		end
+		function sig:Once(fn)
+			local conn
+			conn = sig:Connect(function(...) conn:Disconnect(); fn(...) end)
+			return conn
+		end
+		function sig:Fire(...)
+			for _, fn in table.clone(listeners) do fn(...) end
+		end
+		return sig
+	end
+	local world = {}
+	local function makePart(pos)
+		return { Position = pos, Parent = world, IsA = function(_, c) return c == "BasePart" end }
+	end
+	local function makeLight(pos, enabled, range)
+		local l = { Enabled = enabled, Range = range, Parent = makePart(pos), Destroying = makeSignal() }
+		function l:IsA(c) return c == "Light" or c == "PointLight" end
+		return l
+	end
+	local function makeSign(maxDist)
+		local s = { MaxDistance = maxDist, Parent = makePart(roblox.Vector3.new(0, 0, 0)) }
+		function s:IsA(c) return c == "SurfaceGui" end
+		return s
+	end
+	local nearLight = makeLight(roblox.Vector3.new(20, 0, 0), true, 20)
+	local farLight = makeLight(roblox.Vector3.new(200, 0, 0), true, 20)
+	local offLight = makeLight(roblox.Vector3.new(200, 0, 0), false, 20)
+	local infSign = makeSign(0)
+	local closeSign = makeSign(80)
+	local descAdded, hb = makeSignal(), makeSignal()
+	world.CurrentCamera = { CFrame = roblox.CFrame.new(0, 0, 0) }
+	world.DescendantAdded = descAdded
+	world.GetDescendants = function() return { nearLight, farLight, offLight, infSign, closeSign } end
+	local players = { GetPlayerFromCharacter = function() return nil end }
+	local runSvc = { Heartbeat = hb }
+	local culler = loadModuleFromPath("src/client/Physics/WorldLightAndSignCuller.luau", {
+		game = { GetService = function(_, n) if n == "Players" then return players else return runSvc end end },
+		workspace = world,
+	})
+	local cleanup, stepAt = culler.Init({ Workspace = world, RunService = runSvc, Players = players })
+	assertEq(infSign.MaxDistance, 240)
+	assertEq(closeSign.MaxDistance, 80)
+	stepAt(roblox.Vector3.new(0, 0, 0))
+	assertEq(nearLight.Enabled, true)
+	assertEq(farLight.Enabled, false)
+	assertEq(offLight.Enabled, false)
+	-- Move into hysteresis deadband (105 studs from 200 -> dist = 95? Check 96 studs: onDist=95, offDist=115)
+	stepAt(roblox.Vector3.new(104, 0, 0))
+	assertEq(farLight.Enabled, false)
+	assertEq(offLight.Enabled, false)
+	-- Move inside onDist (dist = 80 < 95) -> our culled light re-enables, externally off light stays off
+	stepAt(roblox.Vector3.new(120, 0, 0))
+	assertEq(farLight.Enabled, true)
+	assertEq(offLight.Enabled, false)
+	cleanup()
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0

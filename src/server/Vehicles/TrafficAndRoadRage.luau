@@ -26,6 +26,7 @@ type TrafficRec = {
 	Driver: Model?, DriverHum: Humanoid?, SavedPhys: { [BasePart]: SavedPartPhys }, PromptConn: RBXScriptConnection?,
 	Waypoint: number?, Warned: boolean?, LaneDir: number, TargetZ: number, BlockedSec: number, LastHitCount: number, LastVel: Vector3,
 	SpawnedAt: number, GraceUntil: number, DriveActive: boolean, DesiredLV: Vector2, DesiredAV: Vector3,
+	RayParams: RaycastParams, RayDriver: Model?,
 }
 
 local Coastal = require(script.Parent.CoastalTraffic)
@@ -392,6 +393,10 @@ local function spawnTrafficCar()
 	local seatInst = model:FindFirstChild("DriverSeat")
 	local seat = if seatInst and seatInst:IsA("VehicleSeat") then seatInst else nil
 	local now = os.clock()
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	rp.RespectCanCollide = true
+	rp.FilterDescendantsInstances = { model }
 	local rec: TrafficRec = {
 		Model = model, Chassis = chassis, Seat = seat,
 		LV = if lv and lv:IsA("LinearVelocity") then lv else nil,
@@ -401,6 +406,7 @@ local function spawnTrafficCar()
 		LastHitCount = tonumber(model:GetAttribute("HitCount")) or 0, LastVel = Vector3.zero,
 		SpawnedAt = now, GraceUntil = now + 0.65,
 		DriveActive = true, DesiredLV = Vector2.new(dir * GameConfig.Vehicles.TrafficSpeed, 0), DesiredAV = Vector3.zero,
+		RayParams = rp, RayDriver = nil,
 	}
 	if coastal then
 		rec.Waypoint=1
@@ -512,14 +518,15 @@ local function stepTraffic(dt: number)
 			end
 			continue
 		end
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		local excl: { Instance } = { model }
-		if rec.Driver then table.insert(excl, rec.Driver) end
-		rp.FilterDescendantsInstances = excl
+		local rp = rec.RayParams
+		if rec.RayDriver ~= rec.Driver then
+			rec.RayDriver = rec.Driver
+			local excl: { Instance } = { model }
+			if rec.Driver then table.insert(excl, rec.Driver) end
+			rp.FilterDescendantsInstances = excl
+		end
 		local direction = Vector3.new(rec.LaneDir,0,0)
 		if rec.Waypoint then rec.Waypoint,direction=Coastal.advance(rec.Waypoint,pos) end
-		rp.RespectCanCollide=true
 		local hitRes = workspace:Raycast(pos + Vector3.new(0, 0.5, 0), direction*15, rp)
 		local blocked = hitRes ~= nil and hitRes.Position.Y > WorldAnchors.Y.RoadTop + 0.5
 		Coastal.brake(model,blocked)

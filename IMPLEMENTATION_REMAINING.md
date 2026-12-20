@@ -1,5 +1,5 @@
 # Ragdoll City implementation follow-up
-- **VM follow-up** Repeat a third foreground cycle, sustained expressway driving, individual recovery and memory soak. Trace GPU and presentation stalls before tuning. See PERFORMANCE.md.
+- **VM follow-up** MicroProfiler trace, clear 320-stud `Outer_Z345` drive (`44 studs/s`), individual non-KO ragdoll recovery (`Dummy_7` 2.6 s, `Dummy_30` 2.8 s, `0` stuck), and zero-visual-loss client/server optimizations completed (`LadderRaycast 3780→0`, lights `253→53 on`, vehicle shadows `411→327`, server `phys p95 7.14→4.47 ms`). Still open: standalone Roblox Player / non-RDP 60 FPS confirmation, `VehicleHudGui` initial `IdleScreenGuiCuller` boot miss, sustained loop driving, and long memory soak. See [PERFORMANCE.md](PERFORMANCE.md).
 
 Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. Phases A–D have working implementations. The items below distinguish differences from the plan and checks still outstanding.
 
@@ -7,17 +7,23 @@ Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. P
 
 | Plan item | Remaining work or decision |
 | --- | --- |
-| C.2 Ramp approaches | Inspect the six-stud approach corridor at each of the four stunt ramps and remove or reposition any obstructing decor. Launch ribbons are implemented. |
+| C.2 Ramp approaches | Studio overlap checks found no anchored collidable blockers in the four six-stud approach corridors. Driving all four ramps remains to be verified. |
 | D.2 Session gifts | The gift ladder is implemented alongside the existing $50 paycheck to preserve payouts. The plan proposed replacing the paycheck. Keep both unless the owner approves a payout change. |
 | D.3 Stunt recap | Floating text is implemented. The planned crowd cheer and optional one-tap co-op rematch are outstanding. |
 | D.4 Bounties | Mutually opted-in PvP capture is implemented. Passive cop and trap assists still need a reliable server-side attribution rule. |
-| D.4 LiveOps | Creator chat commands and a Saturday billboard are implemented. Events run in one server at a time. Cross-server events and a graphical creator console remain outstanding. Confirm the assumed Saturday 18:00–19:00 UTC window before scheduling an event. |
+| D.4 LiveOps | Creator chat commands, the graphical City Live console, and the Saturday billboard are implemented. The console triggered Zero-G in solo Studio. Cross-server events and production permission testing remain outstanding. Confirm the assumed Saturday 18:00–19:00 UTC window before scheduling an event. |
+
+## Combat and performance pass
+
+- Reused targeting filters, reduced repeated projections and shotgun allocations, and skipped idle oil scans. Kept lighting, shadows, effects, payouts and the dummy cap unchanged. Fixed touch assist drifting between candidates, held vehicle fire timing, initial cooldown and stale elemental state.
+- Gunfire now alerts nearby witnesses at both ends, groups rapid repeats and replaces the seated brawl callout. Frozen actors pause combat. Simulated W + F after staged seating produced five shots, measured speed 51 studs/s and a drive-by warning. Observed civilian panic and freeze → rejected duplicate → shatter.
+- Solo Studio 75418939513887 at 1046×404, shadows on. Seven seconds stationary 59.6 → 60.0 FPS. Twelve-second rotation 60 → 60 FPS, p95 18.5 → 18.0 ms. Final staged 21-item sweep 60 FPS, p95 19.1 ms. Runtime-only ownership fixture, anchored targets and real remotes. Each item yielded FX. Small samples near the cap cannot establish an FPS gain or reproduce the prior UHD 620 result. Client history had zero errors. Server reported five errors, latest Studio profile API access denied. No save settings changed.
 
 ## Verification still needed
 
 - **A and opening flow** — Run a continuous fresh join through the first ramp and lab on physical touch and gamepad. Check saved rejoin, real friends and mode switching with multiple players. The existing opening score came from scripted solo Studio tests.
 - **B and performance** — Check audible NPC voice quality, levels and fallbacks across districts. Profile busy scenes with multiple players and on representative phones. The latest Intel UHD 620 Studio street samples ranged from 22 to 35 FPS. Stable 60 FPS and adaptive shadow recovery remain open.
-- **C and combat** — Play through the gold handoff, all ramp approaches, moving-car aim, and the ice, oil and street-drag combos. The 21-item smoke test covered equip and a server response. Validate damage, cooldowns and cleanup for each interaction, plus animation visibility to other players.
+- **C and combat** — Play through the gold handoff, all ramp approaches, precise moving-car hits, and the ice, oil and street-drag combos. The 21-item smoke test covered equip and a server response. Validate damage, cooldowns and cleanup for each interaction, plus animation visibility to other players.
 - **D and retention** — Verify all breach rotations and rare-crate cleanup, the full gift ladder at normal session times, the Vault from locked through eight mutations and Apex encounter, shared showcase placement and cleanup, multiplayer bounty capture and survival, and creator event permissions. Accelerated Studio tests covered gift eligibility and the Zero-G warning and launch. Production analytics and player retention are unmeasured.
 
 ## Phase E needs owner approval

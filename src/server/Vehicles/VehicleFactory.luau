@@ -245,9 +245,10 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	end
 	local seat = Instance.new("VehicleSeat")
 	seat.Name, seat.Size, seat.Transparency, seat.CanCollide, seat.Massless = "DriverSeat", Vector3.new(2.2, 0.4, 2.2), 1, false, true
-	-- Keep shadows on wheels and body panels, skip small moving trim.
+	-- Keep shadows on wheels and body panels, skip colliders, recessed details, and small moving trim.
 	for _,piece in model:GetDescendants() do
-		if piece:IsA("BasePart") and (piece.Size.Magnitude < 2.5 or piece.Material == Enum.Material.Neon) then
+		if piece:IsA("BasePart") and (piece.Transparency >= 0.95 or piece.Size.Magnitude < 2.5 or piece.Material == Enum.Material.Neon
+			or piece.Name == "InteriorDash" or string.find(piece.Name, "RimWell", 1, true) ~= nil or string.find(piece.Name, "ArchLip", 1, true) ~= nil) then
 			piece.CastShadow = false
 		end
 	end

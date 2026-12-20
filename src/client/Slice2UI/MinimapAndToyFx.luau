@@ -12,6 +12,7 @@ local ToyFxSpawner = require(script.Parent:WaitForChild("ToyFxSpawner"))
 
 export type RadarDeps = {}
 type TetherPreviewState = { AttA: Attachment, AttB: Attachment, Beam: Beam, FallbackPart: Part?, DiedConn: RBXScriptConnection?, PartConn: RBXScriptConnection?, Token: number }
+type BlipNode = { Label: TextLabel, Corner: UICorner, Kind: string?, X: number?, Y: number?, Vis: boolean, SirenRed: boolean? }
 
 local WORLD_RANGE, RADAR_R, COLORS = 235, RadarUiBuilder.RADAR_RADIUS_PX, RadarUiBuilder.Colors
 local TETHER_TEXT, TETHER_TIMEOUT = "Pinned — [R] on Target B to tie, or [R] on open air / same dummy to YANK to you", 12.5
@@ -21,7 +22,9 @@ local MinimapAndToyFx = {}
 local initialized, wantedStars, tetherToken = false, 0, 0
 local screenGui: ScreenGui?, uiRefs: RadarUiBuilder.RadarUiRefs?, tetherPill: Frame? = nil, nil, nil
 local tetherPreview: TetherPreviewState? = nil
-local connections: { RBXScriptConnection }, latestBlips: { Types.MinimapBlip }, blipPool: { TextLabel } = {}, {}, {}
+local connections: { RBXScriptConnection }, latestBlips: { Types.MinimapBlip }, blipPool: { BlipNode } = {}, {}, {}
+local lastNorthX, lastNorthY = math.huge, math.huge
+local lastWantedSiren: boolean? = nil
 
 local function mk(cls: string, props: { [string]: any }, parent: Instance?): any
 	local inst: any = Instance.new(cls)
@@ -83,34 +86,64 @@ local function updateRadarFrame(dt: number)
 	local look = if Workspace.CurrentCamera then Workspace.CurrentCamera.CFrame.LookVector else v3(0, 0, -1)
 	local fLen = math.sqrt(look.X * look.X + look.Z * look.Z)
 	local fx, fz, sirenRed = if fLen > 0.001 then look.X / fLen else 0, if fLen > 0.001 then look.Z / fLen else -1, (math.floor(os.clock() * 5) % 2) == 0
-	refs.NorthLabel.Position = UDim2.new(0.5, math.round(-fx * RADAR_R), 0.5, math.round(fz * RADAR_R))
-	if wantedStars > 0 then refs.WantedStroke.Color = if sirenRed then COLORS.CopRed else COLORS.CopBlue end
+	local nx, ny = math.round(-fx * RADAR_R), math.round(fz * RADAR_R)
+	if nx ~= lastNorthX or ny ~= lastNorthY then
+		lastNorthX, lastNorthY = nx, ny
+		refs.NorthLabel.Position = UDim2.new(0.5, nx, 0.5, ny)
+	end
+	if wantedStars > 0 and sirenRed ~= lastWantedSiren then
+		lastWantedSiren = sirenRed
+		refs.WantedStroke.Color = if sirenRed then COLORS.CopRed else COLORS.CopBlue
+	elseif wantedStars == 0 then
+		lastWantedSiren = nil
+	end
 	for i, blip in latestBlips do
-		local node = blipPool[i]
-		if not node then
-			node = mk("TextLabel", { Name = "Blip_" .. i, AnchorPoint = v2(0.5, 0.5), BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 4 }, refs.RadarFrame)
-			mk("UICorner", { Name = "Corner", CornerRadius = UDim.new(1, 0) }, node); blipPool[i] = node
+		local entry = blipPool[i]
+		if not entry then
+			local lbl: TextLabel = mk("TextLabel", { Name = "Blip_" .. i, AnchorPoint = v2(0.5, 0.5), BorderSizePixel = 0, Font = Enum.Font.GothamBold, TextSize = 11, ZIndex = 4 }, refs.RadarFrame)
+			local crn: UICorner = mk("UICorner", { Name = "Corner", CornerRadius = UDim.new(1, 0) }, lbl)
+			entry = { Label = lbl, Corner = crn, Kind = nil, X = nil, Y = nil, Vis = true, SirenRed = nil }
+			blipPool[i] = entry
 		end
+		local node, c = entry.Label, entry.Corner
 		local dx, dz = blip.X - origin.X, blip.Z - origin.Z
 		local rx, ry = ((dx * -fz + dz * fx) / WORLD_RANGE) * RADAR_R, (-(dx * fx + dz * fz) / WORLD_RANGE) * RADAR_R
 		local dist, clamp = math.sqrt(rx * rx + ry * ry), blip.Kind == "Crate" or blip.Kind == "Lab" or blip.Kind == "Cop" or blip.Kind == "Swat"
 		if dist > RADAR_R and not clamp then
-			node.Visible = false
+			if entry.Vis then entry.Vis = false; node.Visible = false end
 		else
 			if dist > RADAR_R then local s = RADAR_R / dist; rx *= s; ry *= s end
-			node.Visible, node.Position = true, UDim2.new(0.5, math.round(rx), 0.5, math.round(ry))
-			local c = node:FindFirstChild("Corner") :: UICorner?
-			if blip.Kind == "Crate" then
-				node.Size, node.BackgroundTransparency, node.Text, node.TextColor3 = UDim2.fromOffset(13, 13), 1, "★", COLORS.CrateGreen
-			else
-				local sz = if blip.Kind == "Lab" or blip.Kind == "Swat" then 9 elseif blip.Kind == "Cop" or blip.Kind == "Vehicle" then 7 else 5
-				node.Size, node.BackgroundTransparency, node.Text = UDim2.fromOffset(sz, sz), 0, ""
-				node.BackgroundColor3 = if blip.Kind == "Lab" then COLORS.LabCyan elseif blip.Kind == "Cop" or blip.Kind == "Swat" then (if sirenRed then COLORS.CopRed else COLORS.CopBlue) elseif blip.Kind == "Vehicle" then COLORS.VehicleYellow else COLORS.DummyGray
-				if c then c.CornerRadius = if blip.Kind == "Lab" then UDim.new(0, 2) else UDim.new(1, 0) end
+			local irx, iry = math.round(rx), math.round(ry)
+			if not entry.Vis then entry.Vis = true; node.Visible = true end
+			if irx ~= entry.X or iry ~= entry.Y then
+				entry.X, entry.Y = irx, iry
+				node.Position = UDim2.new(0.5, irx, 0.5, iry)
+			end
+			local kindChanged = entry.Kind ~= blip.Kind
+			local isCop = blip.Kind == "Cop" or blip.Kind == "Swat"
+			if kindChanged then
+				entry.Kind = blip.Kind
+				if blip.Kind == "Crate" then
+					node.Size, node.BackgroundTransparency, node.Text, node.TextColor3 = UDim2.fromOffset(13, 13), 1, "★", COLORS.CrateGreen
+				else
+					local sz = if blip.Kind == "Lab" or blip.Kind == "Swat" then 9 elseif blip.Kind == "Cop" or blip.Kind == "Vehicle" then 7 else 5
+					node.Size, node.BackgroundTransparency, node.Text = UDim2.fromOffset(sz, sz), 0, ""
+					c.CornerRadius = if blip.Kind == "Lab" then UDim.new(0, 2) else UDim.new(1, 0)
+					if not isCop then
+						node.BackgroundColor3 = if blip.Kind == "Lab" then COLORS.LabCyan elseif blip.Kind == "Vehicle" then COLORS.VehicleYellow else COLORS.DummyGray
+					end
+				end
+			end
+			if isCop and (kindChanged or entry.SirenRed ~= sirenRed) then
+				entry.SirenRed = sirenRed
+				node.BackgroundColor3 = if sirenRed then COLORS.CopRed else COLORS.CopBlue
 			end
 		end
 	end
-	for i = #latestBlips + 1, #blipPool do blipPool[i].Visible = false end
+	for i = #latestBlips + 1, #blipPool do
+		local entry = blipPool[i]
+		if entry.Vis then entry.Vis = false; entry.Label.Visible = false end
+	end
 	if tetherPreview then
 		if not tetherPreview.AttA:IsDescendantOf(Workspace) or not tetherPreview.AttB:IsDescendantOf(Workspace) then clearTetherPreview()
 		else local p = 0.5 + 0.5 * math.sin(os.clock() * 9); tetherPreview.Beam.Width0, tetherPreview.Beam.Width1 = 0.2 + p * 0.08, 0.12 + p * 0.05 end
@@ -160,6 +193,7 @@ function MinimapAndToyFx.Destroy()
 	initialized = false; clearTetherPreview()
 	for _, conn in connections do conn:Disconnect() end
 	table.clear(connections); table.clear(latestBlips); table.clear(blipPool)
+	lastNorthX, lastNorthY, lastWantedSiren = math.huge, math.huge, nil
 	if screenGui then screenGui:Destroy(); screenGui = nil end
 	uiRefs, tetherPill = nil, nil; ToyFxSpawner.cleanup()
 end

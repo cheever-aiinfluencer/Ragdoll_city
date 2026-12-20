@@ -55,3 +55,63 @@ GPU p95 reached 40.69 ms. Render CPU includes waits. Server released-crowd physi
 
 Ten staged NPCs went from one ragdolled to ten then two after 3.5 s. Fight fixture recorded 15 health decreases and 1080 animator updates totaling 14.15 ms over 10 s. Verify individual recovery separately. CSV heap decreases are GC proxies only. Studio memory includes caches. Long soak and attribution pending. Final local console history had zero errors, 29 client warnings and one server warning. Lune 15/15, Selene clean and Rojo build passed.
 
+## MicroProfiler root-cause diagnosis & optimization pass · 20 December 2026
+
+Same Tesla T4 VM (`CityVM.rbxl`, Studio 0.751.0.7511598, `1920×1080`, `Level21`, `GlobalShadows=true`, `Clouds=0.40`). Decoded three 64-frame Legacy HTML MicroProfiler dumps via headless Edge (`microprofile-20261220-205527.html` pre-opt, `211144.html` mid-pass, `212016.html` final with client Humanoid state culling).
+
+### Root-cause finding (RDP multi-swapchain presentation stall)
+- **Real 3D game GPU time (`[GPU] Scene #1`) is `4.43–8.28 ms`** at full 1080p Level21 with shadows and clouds ON (`Id_Opaque 1.36–1.85 ms`, `HbaoRenderCompute 0.93–1.17 ms`, `Clouds+CloudsComp 0.64–0.97 ms`, `Glow 0.23 ms`, `FroxelGrid 0.11–0.21 ms`, `SSAOApply 0.15 ms`, `Glass 0.05–0.06 ms`, `ShadowMap 0.04 ms`, `UI 0.04 ms`) — comfortably inside the 16.67 ms 60 FPS budget.
+- The `11–40 ms` `[GPU] Scene` bubbles and `22–83 ms` `Present`/`waitUntilCompleted` stalls occur in Studio's 4th 2D standalone `PluginGui` swapchain (`Scene2D`, `0.03 ms` actual GPU work) on Windows RDP (`rdp-tcp#1`, `Microsoft Remote Display Adapter`, `WUDFHost.exe` + `dwm.exe` sharing the T4; GPU clocked `615–825 / 1590 MHz` at `34–39%` util).
+- Early in the session before Studio was focused/clicked, `STREET_10S` ran `60.00 FPS`, `ROTATE_10S` `60.01 FPS`, and `CROWD_8S(bg)` `60.01 FPS` (`gt25=0`, `dt p95=18.0 ms`, `gpu p95=7.1 ms`). After Studio had been focused/clicked, intermittent `Scene2D`/`Present` stalls persisted even when the terminal was maximized over Studio (`OCCLUDED_5S`: `44.12 FPS`, `gt25=45`).
+- Live foreground A/B probes confirmed real scene/UI work still reduces stall frequency (`BASE 33.5 -> 53.8 FPS` disabling 8 idle modal `ScreenGui`s; `32.9 -> 51.8 FPS` disabling 199 lights >100 studs).
+
+### Zero-visual-loss optimizations applied
+- **`src/client/UI/IdleScreenGuiCuller.luau`** (new): disables 10 allowlisted idle modal/contextual `ScreenGui`s and re-enables synchronously when any child becomes visible. Live Studio verified 9/10 start `Enabled=false`, `RagdollBuildUi` toggles `false -> true -> false`, and `VehicleHudGui` flipped `hudSeated=true -> hudExit=false` on drive/exit. *(Follow-up: `VehicleHudGui` still started `Enabled=true` on fresh boot until re-init despite all 5 children being `Visible=false`.)*
+- **`src/client/Physics/WorldLightAndSignCuller.luau`** (new): distance-culls static/world `Light`s with hysteresis (`onDist = max(95, range+65)`, `offDist = max(115, range+85)`) while preserving externally disabled lights, and caps non-`Dummies`/non-player `SurfaceGui.MaxDistance` at `240`. Studio verified `Lights=253`, `on=53`, `nearOn(<95)=40`, `farOn(>140)=0/182`, Harbor move re-enabled `8` lights, `SurfaceGui over240=0` (24 in `Dummies` untouched). Street capture confirmed identical visual quality.
+- **`src/client/Audio/CoastalDay.luau`**: `0.5s -> 1.5s` update cadence, `>=0.008` `ClockTime` threshold, skips disabled lamps and reapplies step on `Enabled`.
+- **`src/client/Physics/AutoAimController.luau`**: preserved uncommitted edits; replaced `GetPartBoundsInRadius` scan with tracked prop cache, `0.08s` scan interval, cached GUI writes. Live client reticle verified lock on `Dummy_27`, `MuscleCar_3`, and `CityBlock.Destructibles.Crate` (orange Destructible bracket).
+- **`src/client/Slice2UI/MinimapAndToyFx.luau` & `src/client/Slice6UI/OnboardingWaypointUi.luau`**: cached blip/north/wanted/text/pin properties, hoisted `UserInputService`, `0.15s` non-position throttle when pin hidden.
+- **`src/server/AI/NpcRigBuilder.luau` & `src/client/Physics/NpcReactions.luau`**: disabled `Climbing`, `Swimming`, `Flying`, and `StrafingNoPhysics` on NPC Humanoids on both server and client (`Humanoid:SetStateEnabled` does not replicate). Both Server and Client verified `Climbing=0`, `Swimming=0`, `Ragdoll=23`.
+- **`src/server/Vehicles/TrafficAndRoadRage.luau`**: reused `RaycastParams` per `TrafficRec` instead of allocating per Heartbeat.
+- **`src/server/Vehicles/VehicleFactory.luau`**: trimmed `CastShadow` on `Transparency >= 0.95`, `InteriorDash`, `RimWell`, `ArchLip`; `Vehicles CastShadow` dropped `411 -> 327` (`-84` casters).
+
+### MicroProfiler 64-frame comparison (`crowd`, 1080p Level21)
+| Metric | Pre-opt (`205527`) | Mid server-only (`211144`*) | Final (`212016`) |
+| --- | --- | --- | --- |
+| `[Physics] LadderRaycast` calls | 3,780 | 2,772 (−26.7%) | **0 (−100%)** |
+| `[GPU] Scene` avg (incl. RDP bubbles) | 20.77 ms | 23.90 ms | **12.91 ms (−37.8%)** |
+| `[GPU] Scene #1` (real 3D sample) | 5.62 ms | 6.44–8.28 ms | **4.43 ms** (`FRAME 20`) |
+| `[Render] Perform` avg | 21.62 ms | 25.04 ms | **13.14 ms (−39.2%)** |
+| `[Render] Present` avg | 18.48 ms | 21.91 ms | **9.66 ms (−47.7%)** |
+| `[Render] waitOnGpu` avg | 5.23 ms | 8.19 ms | **1.86 ms (−64.4%)** |
+| `[GPU] FroxelGrid` avg | 0.19 ms | 0.21 ms | **0.11 ms (−42%)** |
+| `[GPU] Id_Opaque` avg | 1.76 ms | 1.92 ms | **1.41 ms (−19.9%)** |
+| `[Physics]` group avg | 6.23 ms | 5.45 ms | 8.25 ms† |
+| `[Script] Script_Client` avg | 1.042 ms | 0.979 ms | 1.054 ms |
+| `[UI] Process GuiEffect` calls | 8,532 | 7,900 | 8,260 |
+| `CWFG > 0` avg | — | 5.75 ms (20/64) | **1.60 ms (11/64)** |
+
+*\*`211144` included a 1,353.6 ms Frame 47 from clicking `[Dump]`. †`212016` had heavier live street physics activity (`9,390` `physicsStepped` / `8,232` `worldStep` calls vs `2,408` / `1,661` pre-opt).*
+
+### Studio foreground benchmarks (`1920×1080`, `Level21`, shadows+clouds ON)
+| Scenario | Codex baseline FPS | Post-opt Cycle 1 / 2 FPS | `dt` med / p95 (ms) | `gpu` med / p95 (ms) | `phys` med / p95 (ms) | Calls / Tris |
+| --- | --- | --- | --- | --- | --- | --- |
+| Street | 45.43 / 33.73 | 44.55 / — | 16.5 / 59.5 | 6.4 / 34.0 | 1.8 / 2.0 | 192 / 69.1k |
+| Turn | 44.16 / 44.69 | 37.48 / — | 16.6 / 83.3 | 6.4 / 46.1 | 2.1 / 2.5 | 114 / 66.0k |
+| Clear Sedan (`Outer_Z345`, 320.2 st) | 57.90 / 56.30* | 42.32 / — | 16.6 / 74.4 | 5.9 / 40.8 | 3.6 / 5.1 | 72 / 73.8k |
+| Crowd | 28.66 / 39.48 | 44.44 / 42.15 | 16.5–16.7 / 60.1–62.2 | 6.4–7.1 / 32.8–38.0 | 3.2–5.1 / 3.9–6.4 | 248–256 / 104–105k |
+| SMG (35 shots) | 27.58 / 36.97 | 49.89 / 32.28 | 16.7–18.7 / 58.2–72.6 | 4.9–25.3 / 33.8–44.0 | 4.7–6.7 / 6.7–7.6 | 277–279 / 105–109k |
+| RPG (7 booms) | 40.24 / 33.87 | 47.86 / 37.04 | 16.6–17.8 / 58.1–65.9 | 5.5–16.3 / 34.4–39.0 | 5.1–6.8 / 6.8–8.0 | 266–269 / 100–109k |
+| Released crowd | 40.65 / 38.97 | 43.11 / 47.39 | 16.5–16.6 / 61.1–62.6 | 5.6–6.2 / 36.4–36.7 | 4.5–5.6 / 5.8–7.1 | 209–230 / 72.9–90.8k |
+
+*\*Codex sedan moved only 3.30–3.76 s before the sign area; `Outer_Z345` ran 7.87/8.00 s sustained at 44.0 studs/s (`320.2` studs).*
+
+- **Server released-crowd**: Codex `phys p95 7.14 / 6.71 ms`, `hb p95 1.25 / 1.01 ms` → Post-opt Cycle 1 `phys p95 4.58 ms`, `hb p95 0.78 ms`; Cycle 2 `phys p95 4.47 ms`, `hb p95 0.98 ms`.
+- **Individual non-KO ragdoll recovery**: verified `Dummy_7` (`2.6 s`, `hp=98`, `ko=false`, `Running`) and `Dummy_30` (`2.8 s`, `ko=false`) both ragdolled and recovered cleanly; `nonKoStuck=0` across all sweeps. (KO'd NPCs stayed ragdolled as intended.)
+- **Console & checks**: zero client script errors, zero new server errors (existing `203785492` type warning and `FilteredText` sound logs only). `run-tests.bat`: Lune **17/17**, Selene 0 errors/0 warnings, Rojo build passed. All 11 synced scripts matched disk byte lengths in Studio Edit (203 scripts total).
+
+### Still open
+- **Stable 60 FPS proof outside Studio RDP**: verify in standalone Roblox Player or local non-RDP display (no Studio 4th `Scene2D` swapchain) plus long memory soak.
+- **`VehicleHudGui` initial startup miss** in `IdleScreenGuiCuller` (works on drive/exit and re-init; diagnose why fresh boot leaves it `Enabled=true`).
+- **Live multiplayer, physical mobile/gamepad devices, and full `Outer_Z` expressway loop** (and `CityVM.rbxl` snapshot itself was not overwritten on disk; Rojo serves `src/` on port 34873).
+

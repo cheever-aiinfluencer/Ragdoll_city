@@ -8,7 +8,7 @@ local Workspace = game:GetService("Workspace")
 export type TargetKind = "Dummy" | "Vehicle" | "Destructible"
 export type LockedTarget = { Model: Instance, Part: BasePart, Position: Vector3, Kind: TargetKind, Distance: number }
 
-local DEFAULT_RANGE, SCAN_INTERVAL_SEC, COS_HALF_CONE = 75, 0.05, math.cos(math.rad(34))
+local DEFAULT_RANGE, SCAN_INTERVAL_SEC, COS_HALF_CONE = 75, 0.08, math.cos(math.rad(34))
 local GLIDE_SPEED, IDLE_BOX_SIZE, LOCK_BOX_SIZE, BRACKET_LEN, BRACKET_THICK = 18, 22, 34, 12, 2
 local KIND_BIAS: { [TargetKind]: number } = { Dummy = 0, Vehicle = 1.4, Destructible = 2.4 }
 local KIND_COLORS: { [TargetKind]: Color3 } = { Dummy = Color3.fromRGB(110, 248, 255), Vehicle = Color3.fromRGB(255, 218, 96), Destructible = Color3.fromRGB(255, 162, 86) }
@@ -21,8 +21,13 @@ local activeRange, scanAccum, pulsePhase, acquirePop, currentBoxSize = DEFAULT_R
 local currentScreenPos = Vector2.zero
 local lockedTarget: LockedTarget?, lastLockedInst: Instance? = nil, nil
 local renderConn: RBXScriptConnection?, attrConn: RBXScriptConnection? = nil, nil
+local descAddedConn: RBXScriptConnection?, descRemConn: RBXScriptConnection? = nil, nil
+local trackedProps: { [Instance]: boolean } = {}
 local reticleGui: ScreenGui?, reticleRoot: Frame?, centerDot: Frame? = nil, nil, nil
 local bracketBars: { Frame } = {}
+local lastPosX, lastPosY, lastSz = -1, -1, -1
+local lastColor: Color3?, lastBarTrans = nil, -1
+local lastDotColor: Color3?, lastDotTrans = nil, -1
 
 local function getLocalContext(): (Model?, Vector3)
 	local player = Players.LocalPlayer
@@ -44,18 +49,53 @@ local function isExcluded(inst: Instance, part: BasePart, excludeModel: Instance
 	return excludeModel ~= nil and (inst == excludeModel or part == excludeModel or inst:IsDescendantOf(excludeModel) or part:IsDescendantOf(excludeModel))
 end
 
-local function hasLineOfSight(fromPos: Vector3, targetPart: BasePart, targetModel: Instance, char: Model?): boolean
+local sightParams = RaycastParams.new()
+local filterChar: Model? = nil
+
+local function hasLineOfSight(fromPos: Vector3, targetPart: BasePart, targetModel: Instance): boolean
 	local delta = targetPart.Position - fromPos
 	if delta.Magnitude < 1.5 then return true end
-	local params = RaycastParams.new()
-	params.FilterType = Enum.RaycastFilterType.Exclude
-	if char then params.FilterDescendantsInstances = { char } end
-	local hit = Workspace:Raycast(fromPos, delta, params)
+	local hit = Workspace:Raycast(fromPos, delta, sightParams)
 	return hit == nil or hit.Instance == targetPart or hit.Instance:IsDescendantOf(targetModel)
 end
 
 local function isDestructibleInst(inst: Instance): boolean
 	return inst:GetAttribute("IsDestructible") == true or inst:GetAttribute("Destructible") == true or inst:GetAttribute("IsTrap") == true or string.find(inst.Name, "Barrel") ~= nil
+end
+
+local function isInDirectScannedFolder(inst: Instance): boolean
+	local cur: Instance? = inst
+	while cur and cur ~= Workspace do
+		if cur.Parent == Workspace and (cur.Name == "Dummies" or cur.Name == "Vehicles" or cur.Name == "Contraptions") then
+			return true
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function hasTrackedModelAncestor(inst: Instance): boolean
+	local cur = inst.Parent
+	while cur and cur ~= Workspace do
+		if cur:IsA("Model") and (trackedProps[cur] or isDestructibleInst(cur) or cur:GetAttribute("Grabbable") == true) then
+			return true
+		end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function tryTrackProp(inst: Instance)
+	if not inst.Parent or trackedProps[inst] or isInDirectScannedFolder(inst) then return end
+	if not (isDestructibleInst(inst) or inst:GetAttribute("Grabbable") == true) then return end
+	if inst:IsA("Model") then
+		trackedProps[inst] = true
+		for _, desc in inst:GetDescendants() do
+			if desc:IsA("BasePart") then trackedProps[desc] = nil end
+		end
+	elseif inst:IsA("BasePart") and not hasTrackedModelAncestor(inst) then
+		trackedProps[inst] = true
+	end
 end
 
 local function scanBestTarget(maxRange: number, excludeModel: Instance?): LockedTarget?
@@ -64,6 +104,11 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 	local camCF = cam:GetRenderCFrame()
 	local camPos, camLook = camCF.Position, camCF.LookVector
 	local char, playerOrigin = getLocalContext()
+	if char ~= filterChar then
+		filterChar = char
+		local exclude = if char then {char} else {}
+		sightParams.FilterDescendantsInstances = exclude
+	end
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	local seatPart = if hum then hum.SeatPart else nil
 	local seen: { [Instance]: boolean }, bestTarget: LockedTarget?, bestScore = {}, nil, math.huge
@@ -82,7 +127,7 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 		if dot < COS_HALF_CONE then return end
 		local score = (1 - dot) * 45 + dist * 0.1 + KIND_BIAS[kind] - (if lockedTarget and lockedTarget.Model == inst then 0.8 else 0)
 		if score >= bestScore then return end
-		if not hasLineOfSight(camPos, part, inst, char) and not hasLineOfSight(playerOrigin, part, inst, char) then return end
+		if not hasLineOfSight(camPos, part, inst) and not hasLineOfSight(playerOrigin, part, inst) then return end
 		bestScore, bestTarget = score, { Model = inst, Part = part, Position = part.Position, Kind = kind, Distance = dist }
 	end
 
@@ -93,16 +138,12 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 	local contraptions = Workspace:FindFirstChild("Contraptions")
 	if contraptions then for _, ch in contraptions:GetChildren() do if ch:IsA("Model") or ch:IsA("BasePart") then consider(ch, "Destructible") end end end
 
-	local overlap = OverlapParams.new()
-	overlap.MaxParts, overlap.FilterType = 44, Enum.RaycastFilterType.Exclude
-	if char then overlap.FilterDescendantsInstances = { char } end
-	for _, part in Workspace:GetPartBoundsInRadius(playerOrigin, math.min(maxRange, DEFAULT_RANGE), overlap) do
-		local model = part:FindFirstAncestorOfClass("Model")
-		if model and model ~= Workspace then
-			if model:GetAttribute("IsDummy") == true then consider(model, "Dummy")
-			elseif model:GetAttribute("IsVehicle") == true then consider(model, "Vehicle")
-			elseif isDestructibleInst(model) then consider(model, "Destructible") end
-		elseif isDestructibleInst(part) or part:GetAttribute("Grabbable") == true then consider(part, "Destructible") end
+	for prop in trackedProps do
+		if not prop.Parent then
+			trackedProps[prop] = nil
+		else
+			consider(prop, "Destructible")
+		end
 	end
 	return bestTarget
 end
@@ -166,10 +207,20 @@ local function updateReticleVisual(dt: number)
 	end
 	local alpha = if dt > 0 and motion then (1 - math.exp(-dt * GLIDE_SPEED)) else 1
 	currentScreenPos, currentBoxSize = currentScreenPos:Lerp(goalPos, alpha), currentBoxSize + (goalSize - currentBoxSize) * alpha
-	local sz = math.round(currentBoxSize)
-	root.Position, root.Size = UDim2.fromOffset(math.round(currentScreenPos.X), math.round(currentScreenPos.Y)), UDim2.fromOffset(sz, sz)
-	for _, bar in bracketBars do bar.BackgroundColor3, bar.BackgroundTransparency = color, barTrans end
-	if centerDot then centerDot.BackgroundColor3, centerDot.BackgroundTransparency = if cur then Color3.fromRGB(246, 255, 255) else IDLE_COLOR, dotTrans end
+	local px, py, sz = math.round(currentScreenPos.X), math.round(currentScreenPos.Y), math.round(currentBoxSize)
+	if px ~= lastPosX or py ~= lastPosY then lastPosX, lastPosY = px, py; root.Position = UDim2.fromOffset(px, py) end
+	if sz ~= lastSz then lastSz = sz; root.Size = UDim2.fromOffset(sz, sz) end
+	if color ~= lastColor or barTrans ~= lastBarTrans then
+		lastColor, lastBarTrans = color, barTrans
+		for _, bar in bracketBars do bar.BackgroundColor3, bar.BackgroundTransparency = color, barTrans end
+	end
+	if centerDot then
+		local dotCol = if cur then Color3.fromRGB(246, 255, 255) else IDLE_COLOR
+		if dotCol ~= lastDotColor or dotTrans ~= lastDotTrans then
+			lastDotColor, lastDotTrans = dotCol, dotTrans
+			centerDot.BackgroundColor3, centerDot.BackgroundTransparency = dotCol, dotTrans
+		end
+	end
 end
 
 function AutoAimController.SetEnabled(nextEnabled: boolean)
@@ -223,6 +274,20 @@ function AutoAimController.Init(_deps: any?)
 		end)
 	end
 	buildReticleGui()
+	table.clear(trackedProps)
+	for _, desc in Workspace:GetDescendants() do
+		if desc:IsA("Model") or desc:IsA("BasePart") then tryTrackProp(desc) end
+	end
+	descAddedConn = Workspace.DescendantAdded:Connect(function(inst: Instance)
+		if inst:IsA("Model") or inst:IsA("BasePart") then
+			task.defer(function()
+				if initialized and inst.Parent then tryTrackProp(inst) end
+			end)
+		end
+	end)
+	descRemConn = Workspace.DescendantRemoving:Connect(function(inst: Instance)
+		trackedProps[inst] = nil
+	end)
 	renderConn = RunService.PreRender:Connect(function(dt: number)
 		if GunAim.active() or not enabled or View.blocked() then
 			if reticleGui and reticleGui.Enabled then reticleGui.Enabled = false end
@@ -239,8 +304,12 @@ function AutoAimController.Destroy()
 	initialized = false
 	if renderConn then renderConn:Disconnect(); renderConn = nil end
 	if attrConn then attrConn:Disconnect(); attrConn = nil end
+	if descAddedConn then descAddedConn:Disconnect(); descAddedConn = nil end
+	if descRemConn then descRemConn:Disconnect(); descRemConn = nil end
+	table.clear(trackedProps)
 	if reticleGui then reticleGui:Destroy(); reticleGui = nil end
 	table.clear(bracketBars); reticleRoot, centerDot, lockedTarget, lastLockedInst, _activeToolId, hasScreenPos = nil, nil, nil, nil, nil, false
+	lastPosX, lastPosY, lastSz, lastColor, lastBarTrans, lastDotColor, lastDotTrans = -1, -1, -1, nil, -1, nil, -1
 end
 
 return AutoAimController

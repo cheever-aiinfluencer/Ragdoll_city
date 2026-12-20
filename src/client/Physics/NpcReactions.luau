@@ -143,11 +143,60 @@ function Reactions.impact(model: Model?, normal: Vector3, intensity: number)
 	r.recoil = model.PrimaryPart.CFrame:VectorToObjectSpace(-normal) * math.clamp(intensity * 2, 0.4, 1)
 end
 
+local function disableUnusedHumanoidStates(model: Instance)
+	if not model:IsA("Model") then
+		return
+	end
+	local function apply(hum: Humanoid)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Swimming, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.Flying, false)
+		hum:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics, false)
+	end
+	local existing = model:FindFirstChildOfClass("Humanoid")
+	if existing then
+		apply(existing)
+		return
+	end
+	local conn: RBXScriptConnection? = nil
+	conn = model.ChildAdded:Connect(function(ch: Instance)
+		if ch:IsA("Humanoid") then
+			if conn then
+				conn:Disconnect()
+				conn = nil
+			end
+			apply(ch)
+		end
+	end)
+	model.Destroying:Once(function()
+		if conn then
+			conn:Disconnect()
+			conn = nil
+		end
+	end)
+end
+
+local function watchDummiesFolder(folder: Instance)
+	for _, m in folder:GetChildren() do
+		disableUnusedHumanoidStates(m)
+	end
+	folder.ChildAdded:Connect(disableUnusedHumanoidStates)
+end
+
 function Reactions.init()
 	if initialized then
 		return
 	end
 	initialized = true
+	local existingDummies = workspace:FindFirstChild("Dummies")
+	if existingDummies then
+		watchDummiesFolder(existingDummies)
+	end
+	workspace.ChildAdded:Connect(function(ch: Instance)
+		if ch.Name == "Dummies" and ch:IsA("Folder") then
+			watchDummiesFolder(ch)
+		end
+	end)
 	-- Remove last frame's contribution before the Animator writes its new pose.
 	RunService.PreAnimation:Connect(function()
 		for model, r in poses do
