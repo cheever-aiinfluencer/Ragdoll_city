@@ -121,3 +121,71 @@ Same Tesla T4 VM (`CityVM.rbxl`, Studio 0.751.0.7511598, `1920×1080`, `Level21`
 - **Stable 60 FPS proof outside Studio RDP**: verify in standalone Roblox Player or local non-RDP display (no Studio 4th `Scene2D` swapchain) plus long memory soak.
 - **Live multiplayer, physical mobile/gamepad devices, and full `Outer_Z` expressway loop** (and `CityVM.rbxl` snapshot itself was not overwritten on disk; Rojo serves `src/` on port 34873).
 
+## Local physical-display UHD 620 verification of `b91f7bd` · 20 December 2026
+
+Verified commits `522d00a`, `4864b6a`, and `b91f7bd` on the real local laptop (no RDP): Windows `SessionName: Console` physical `1920×1080 @ 60 Hz` display, Intel Core i7-8665U, Intel UHD Graphics 620 (Balanced power plan, AC 100%), 32 GiB RAM. Studio `0.751.408.7510025` (`Direct3D11`), Solo Play on place `75418939513887`, Rojo `7.7.0` serving `C:\Projects\ragdoll-project` on port `34873`. `HD 1080` preset with `ActualResolution`: `Camera.ViewportSize = 1919×1079` (Studio 1 px rounding; capture `1920×1079`), `QualityLevel = Level21`. All full-res street/drive/combat rows ran after the existing emergency shadow fallback activated (`GlobalShadows = false`, `Clouds.Cover = 0.00`).
+
+### Pre-checks & regression verification (`1919×1079`, `Level21`, `ActualResolution`)
+- **Tests & parity**: `run-tests.bat` passed (**17/17** Lune tests, Selene **0 errors / 0 warnings**, Rojo build `ragdoll-city-verify.rbxlx` passed). **203/203** scripts in Studio Edit matched `src/` by exact Adler32 + byte length (`0` mismatches, `0` missing, `0` extra).
+- **`IdleScreenGuiCuller` + `HudLayout`**: Fresh boot verified **`0/10`** idle `ScreenGui`s enabled (`RagdollBuildUi`, `RagdollAlchemyUi`, `Slice6StoreDailyGui`, `Slice4DoctorGui`, `Slice6SandboxGui`, `Slice6LobbyGui`, `Phase2MissionsAndPerksGui`, `CityReceipts`, `GunSight`, `VehicleHudGui`). Real `VehicleSeat:Sit()` + real `B` keypress verified `VehicleHudGui.Enabled`: seated **`true`** → Arsenal open **`false`** → Arsenal closed **`true`** → exit **`false`**.
+- **`WorldLightAndSignCuller`**: `253` tracked lights. At spawn: `54` on, near `<95` st `34/39`, far `>140` st **`0/183`**, Harbor `0/21`. Camera moved to Harbor Plaza `(0,14,370)` re-enabled **`12/21`** Harbor lights (`13/13` near, `0/234` far); Harbor West `(-220,14,360)` re-enabled **`8/21`** (`11/11` near, `0/236` far); returning to Main Street restored `0/21` Harbor / `34/39` near / `0/183` far (`35` on). `129` `SurfaceGui`s (`24` in `Dummies` untouched), **`0`** non-Dummy `MaxDistance > 240` (`max = 240`). Street capture at `(-24,7.94,24) -> (-21,3,-14)` confirmed crisp street signage (`CHARBROILED BURGERS 24H`, `BURGER BLITZ`, `WORKSHOP BIO-LAB`, `CONTAINMENT BAY DOOR`, `LAB ENTRY`, `BANK`, `DONUT`).
+- **`AutoAimController`**: Live `AutoAimReticleGui` verified reticle locks on `Dummy_27` (cyan RGB `110,248,255`, `34×34`), `MuscleCar_3` (gold RGB `255,218,96`, `35×35`), and `CityBlock.Destructibles.Crate` (orange RGB `255,162,86`, `33×33`).
+- **NPC Humanoid states & non-KO recovery**: Both Server and Client verified `count=23, Climbing=0, Swimming=0, Flying=0, StrafingNoPhysics=0, Ragdoll=23`. Vehicles `CastShadow = 327/955`. Individual non-KO recovery via `Server.Ragdoll.RagdollRig.EnterRagdoll`: `Dummy_30` recovered in **`2.51 s`** (`Running`, `hp=100`, `ko=false`), `Dummy_27` in **`2.53 s`** (`Running`, `hp=100`, `ko=false`), **`0` stuck**.
+- **Console**: **0 client script errors**, **0 new server errors** (known `203785492` asset type warning, `DataStoreService: StudioAccessToApisNotAllowed`, `PlaytestCopilot` localhost:34874 connect fail, and `FilteredAudio`/`FilteredText` sound logs only).
+
+### Before vs After benchmarks on Intel UHD 620 (`1919×1079`, `Level21`, `GlobalShadows=false`, `Clouds=0.00`)
+Earlier columns are the UHD 620 `baseline → revised` medians from the first section of this doc; Post-`b91f7bd` columns are measured on this session (maximized foreground Studio, runtime-only weapon ownership fixture destroyed immediately after unlock).
+
+| Scenario | Earlier UHD 620 FPS | Post-`b91f7bd` FPS (frames) | `dt` med / p95 (ms) | Earlier GPU → Post GPU med / p95 (ms) | Render CPU p95 (ms) | Earlier Phys → Post Phys med / p95 (ms) | Client `hb` med / p95 (ms) | Calls / Tris |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street (10 s) | 15.03 → 17.44 | 11.71 (118)* | 17.76 / 177.35 | 61.8 → 51.2 → 77.40 / 90.26 | 175.70 | 2.9 → 3.3 → **2.02** / 2.29 | 0.97 / 1.19 | 164 / 64.3k |
+| Rotation (10 s) | — | 13.69 (137) | 17.04 / 155.43 | — → 67.99 / 81.46 | 154.13 | — → **1.99** / 2.51 | 0.93 / 1.05 | 86 / 67.3k |
+| Clear Sedan (`Outer_Z345`, 8 s)† | 14.90 → 13.96 / 16.75 | 11.92 (96) | 33.00 / 171.42 | 62.3 → 64.3 / 53.4 → 75.27 / 91.09 | 169.66 | 2.8 → 13.0 / 8.3 → **2.75** / 3.18 | 1.15 / 1.35 | 78 / 78.6k |
+| Staged 10-NPC Crowd (8 s) | 14.53 → 16.48 | 11.41 (92) | 55.97 / 187.74 | 64.4 → 53.1 → 75.04 / 96.97 | 184.56 | 2.7 → 2.2 → **1.88** / 2.26 | 0.94 / 1.26 | 247 / 105.4k |
+| Real SMG (8 s, 26 / 23 FX)‡ | 13.72 → 15.77 | 11.02 (89) / 9.86 (79) | 73.60–84.07 / 185.19–205.79 | 65.8 → 55.8 → 80.94–92.69 / 97.79–108.10 | 183.05–202.42 | 6.4 → 7.6 → **2.64–2.91** / 2.92–3.52 | 1.55–1.58 / 1.69–2.19 | 254–267 / 92.6–93.7k |
+| Real RPG (10 s, 7 booms) | 12.26 → 16.51 | 9.87 (100) | 93.73 / 230.85 | 75.9 → 54.9 → 89.40 / 119.91 | 228.98 | 2.5 → 5.2 → **3.18** / 3.77 | 1.19 / 1.77 | 242 / 96.5k |
+| Released Crowd (8 s, Client) | 12.30 → 16.45 | 11.19 (90) | 12.99 / 175.80 | 77.0 → 54.4 → 85.64 / 89.84 | 174.80 | 4.6 → 9.9 → **2.16** / 2.38 | 0.88 / 1.00 | 227 / 83.1k |
+
+*\*A later 5 s Street re-check after cooling reached `12.69 FPS` (`gpu med 71.04 ms`, `dt p95 162.91 ms`, `phys med 2.14 ms`, `hb med/p95 0.87 / 1.00 ms`). †`Outer_Z345` moved cleanly `8.05/8.05 s` at `44.0/44.0/44.0` studs/s (`177.6` studs; per-frame sim dt clamps at 11.9 FPS). ‡At ~10–11 FPS, `0.21 s` min SMG fire interval quantizes to `~0.30–0.33 s/shot` (`26` then `23` `GunShot` FX vs `29 → 33` earlier; Run 2 also showed thermal GPU creep `80.9 → 92.7 ms`).*
+
+- **Server Released Crowd (8 s, concurrent with Client)**: `100` frames (`12.28 Hz` in shared Solo Studio loop), `hb med/p95 = 1.27 / 1.44 ms` (down from `1.50 / 2.15 ms` earlier UHD 620 revised), `phys med/p95 = 9.64 / 11.26 ms` (accumulated across multi-stepped ~12 Hz frames with `contacts med/p95 = 1,512 / 1,533`, `moving = 591 / 606`).
+- **Client physics & CPU wins**: Client `Physics` median dropped sharply in **every** scenario vs earlier UHD 620 revised: Street `3.3 → 2.02 ms (-38.8%)`, Crowd `2.2 → 1.88 ms (-14.5%)`, SMG `7.6 → 2.64–2.91 ms (-62 to -65%)`, RPG `5.2 → 3.18 ms (-38.8%)`, Sedan `8.3–13.0 → 2.75 ms (-67 to -79%)`, Released Crowd `9.9 → 2.16 ms (-78.2%)`. Client `Heartbeat` p95 stayed `1.00–2.19 ms` across all scenarios.
+- **Why 1080p `Level21` FPS was `9.9–13.7` vs earlier `14.0–17.4`**: Pure UHD 620 GPU time was `68–93 ms` here vs `51–64 ms` earlier (`+20–35 ms` GPU overhead) due to laptop `Balanced` power-plan thermal throttling (visible as sustained creep `75 → 81 → 93 ms` across back-to-back runs, recovering to `71 ms` after cooling) and concurrent desktop apps sharing the integrated GPU. Studio total memory was `2876–3119 MB` (similar to earlier `2812–2961 MB`, includes Studio caches).
+
+### MicroProfiler 64-frame comparison (`microprofile-20261220-150859.html`, Staged Crowd, `1919×1079`, `Level21`)
+Captured during Staged 10-NPC Crowd (`GlobalShadows = false`, `Clouds = 0.00`) and decoded via headless Edge (`avg = 75.77 ms` / `13.20 FPS`, `med = 129.56 ms`, `p95 = 146.90 ms`, `min = 13.12 ms`, `max = 154.74 ms`, alternating strictly `~14 ms` even / `~132 ms` odd).
+
+| Metric | T4 VM Final (`212016`, 1080p `L21`, shadows+clouds ON) | Local UHD 620 (`150859`, 1080p `L21`, shadows+clouds OFF) | Notes |
+| --- | --- | --- | --- |
+| `[Physics] LadderRaycast` calls | **0** (down from 3,780) | **0** (`FindLadder = 0`) | 100% eliminated on real hardware |
+| `[GPU] Scene #1` / `[GPU] FroxelGrid` | `4.43 ms` / `0.11 ms` | N/A (GPU scope timeline empty)* | `Stats.RenderGPUFrameTime` med `75.04 ms` |
+| `[Render] Perform` avg | `13.14 ms` | `65.90 ms` (`6.2–8.1` even / `125.7–128.9` odd) | Pure UHD 620 2-frame swapchain wait |
+| `[Render] Present` avg | `9.66 ms` | `60.19 ms` (`excl 35.11 ms`; `0.9` even / `120.5` odd) | Waiting for 75 ms UHD 620 GPU work |
+| `[Render] waitOnGpu` avg | `1.86 ms` | `25.00 ms` (`0.0` even / `49.3–51.2` odd) | GPU backpressure, not RDP bubble |
+| `[Render] Scene2D` (CPU) | 4 passes (RDP GPU bubble `11–40 ms`) | `0.417 ms` (`256` calls = 4/frame) | `CWFG > 0`: **`0/64`** frames |
+| `[Render] CullJob` / `queryOcclusion` | `2.15 ms` | `2.574 ms` / `2.421 ms` | Comparable CPU occlusion cost |
+| `[UI] fillGuiVertices` avg | — | `1.151 ms` (`320` calls, `excl 1.021 ms`) | `[UI]` group avg `1.614 ms` |
+| `[UI] Process GuiEffect` calls | `8,260` | `10,995` (`0.130 ms` avg) | Still includes 821 hidden Arsenal/Chaos descendants |
+| `[Script] Script_Client` avg | `1.054 ms` | `2.265 ms` (`1,301` calls, `0.120 ms/call`) | ~4.94 Heartbeats/frame at 13 FPS (`0.642 ms/HB`) |
+| `[Physics]` group avg | `8.25 ms` | `6.086 ms` (`physicsStepped 2.566`, `worldStep 1.526`) | `2,770` stepped / `1,643` worldStep calls |
+
+*\*Intel UHD 620 D3D11 driver emits `0` GPU timestamp blocks (only `1,088` instant `tt=3` markers from MicroProfiler/Qt/Telemetry), matching line 26.*
+
+### Lower-quality headroom probe & physical-display RDP-stall verdict (`1919×1079`)
+Five-second legs on the same Street crossing `(-24,7.94,24) -> (-21,3,-14)` (`GlobalShadows=false`, `Clouds=0.00`) plus sky headroom check `(-24,250,24) -> (-24,500,24)` (`GlobalShadows=false`, `Clouds=0.40` restored):
+
+| Probe (`1919×1079`, foreground Studio) | QualityLevel | Shadows / Clouds | FPS (wall) | `dt` med / p95 (ms) | `>25 ms` frames | GPU med / p95 (ms) | Render CPU p95 (ms) | Client `hb` med / p95 (ms) | Calls / Tris |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Street crossing | `Level21` | off / `0.00` | 10.82 (10.84) | 16.27 / 178.03 | — | 87.97 / 90.57 | 175.19 | 0.90 / 0.98 | 227 / 73.6k |
+| Street crossing | `Level10` | off / `0.00` | 21.57 (21.59) | 27.63 / 83.79 | — | 41.40 / 43.94 | 82.64 | 0.75 / 0.88 | 235 / 77.0k |
+| Street crossing | `Level05` | off / `0.00` | 27.53 (27.58) | 25.20 / 65.26 | — | 29.88 / 36.44 | 64.36 | 0.58 / 0.66 | 222 / 71.1k |
+| Street crossing | `Level01` | off / `0.00` | **41.56** (41.62) | 20.12 / 39.55 | — | **18.13** / 20.25 | 37.57 | 0.65 / 0.86 | 212 / 64.3k |
+| Street crossing (restored) | `Level21` | off / `0.00` | 11.18 (11.22) | 22.29 / 173.38 | — | 86.33 / 90.15 | 172.15 | 0.92 / 1.02 | 218 / 69.0k |
+| Sky look-up | `Level21` | off / `0.40` | 21.74 (21.71) | 19.19 / 89.00 | 55 / 110 | 41.07 / 46.34 | 87.88 | 0.80 / 0.91 | 6 / 6 |
+| **Sky look-up (GPU < 16.67 ms)** | **`Level01`** | off / `0.40` | **60.00** (60.01) | **16.75 / 19.90** | **0 / 301** | **9.31** / 12.75 | **6.07** | **0.47 / 0.61** | 4 / 4 |
+
+- **RDP stall verdict — RESOLVED on physical display**: When GPU drops below 16.67 ms (`sky_L01`, `gpu med 9.31 ms`, `gpu p95 12.75 ms`), foreground Studio on this local physical display locked at **`60.00 FPS`** (`301` frames in 5 s, **`0` frames > 25 ms**, **`0` frames > 40 ms**, `dt p99 = 21.16 ms`, **`Render CPU p95 = 6.07 ms`**, `hb p95 = 0.61 ms`, `phys med = 3.72 ms`) with all 23 NPCs, scripts, HUD, and 60 Hz physics active. This confirms the T4 VM's intermittent `22–83 ms` `Scene2D`/`Present` stalls (which occurred even at `4.4–8.3 ms` GPU) were a Windows RDP multi-swapchain artifact that **does not occur on a physical local display**.
+- **UHD 620 headroom**: Dropping `QualityLevel` `Level21 → Level01` at full `1919×1079` Street scales GPU linearly `87.97 → 18.13 ms` (`10.82 → 41.56 FPS`), and `sky_L21` proves 1080p full-screen `Level21` volumetric clouds/atmosphere/post-processing alone takes `41.07 ms` on UHD 620 with only 6 triangles. CPU/UI/physics headroom after `b91f7bd` is comfortably 60 FPS-ready (`hb p95 <= 1.19 ms`, `phys med 1.88–3.18 ms`, `LadderRaycast = 0`); full-res `Level21` on UHD 620 remains strictly pixel/shader GPU-bound.
+- **Still open**: Standalone Roblox Player 60 FPS soak on a dedicated GPU (non-RDP), next-wave UI split (`ArsenalModal` + `CityChaosDrawer` 821 hidden descendants), `StreamingEnabled` evaluation, live multiplayer, and physical mobile/gamepad devices.
+
+
