@@ -110,8 +110,14 @@ Same Tesla T4 VM (`CityVM.rbxl`, Studio 0.751.0.7511598, `1920×1080`, `Level21`
 - **Individual non-KO ragdoll recovery**: verified `Dummy_7` (`2.6 s`, `hp=98`, `ko=false`, `Running`) and `Dummy_30` (`2.8 s`, `ko=false`) both ragdolled and recovered cleanly; `nonKoStuck=0` across all sweeps. (KO'd NPCs stayed ragdolled as intended.)
 - **Console & checks**: zero client script errors, zero new server errors (existing `203785492` type warning and `FilteredText` sound logs only). `run-tests.bat`: Lune **17/17**, Selene 0 errors/0 warnings, Rojo build passed. All 11 synced scripts matched disk byte lengths in Studio Edit (203 scripts total).
 
+### `VehicleHudGui` fix & next-wave hotspot diagnostic
+- **Ownership conflict resolved**: `HudLayout.luau` already owns `VehicleHudGui.Enabled` (hiding it when a modal or Tasks drawer opens). Removed `VehicleHudGui` from `IdleScreenGuiCuller.luau` and updated `HudLayout.luau` to check direct `GuiObject` visibility (`not modal and not open and anyCarUi`) and watch `Visible`/`ChildAdded`/`ChildRemoved` on `VehicleHudGui`. Studio Play verified: fresh boot **`0/10`** idle ScreenGuis enabled; seated `true` → Arsenal modal open `false` → modal closed `true` → exited car `false`; zero new console errors.
+- **Next-wave optimization targets measured (read-only)**:
+  - **Hidden modal UI still inside enabled `ScreenGui`s**: `RagdollToyboxUi.ArsenalModal` (`vis=false`, **`602`** descendants inside `674` total, `82` `UIStroke`s, `22` `UIGradient`s, `157` texts) and `CityChaosGui.CityChaosDrawer` (`vis=false`, **`219`** descendants inside `252` total, `47` `UIStroke`s, `72` texts) — `821` hidden descendants. Splitting both into dedicated `ScreenGui`s managed by `IdleScreenGuiCuller` removes them when closed.
+  - **Distant world geometry (`StreamingEnabled=false`)**: `9,257` `BasePart`s total (`CityBlock=4,579`, `CityDistricts=2,397`, `Vehicles=955`, `Dummies=583`, `WorkshopLab=415`, `AlchemyStations=183`); **`3,918` (`42.3%`)** are `>250` studs from Main Street (`2,656` `CityBlock` + `1,262` `CityDistricts`), and `1,368` are `>400` studs away. Evaluating `StreamingEnabled` (with `WaitForChild` audit) targets `CullJob`/`queryOcclusion` (`2.15 ms`).
+  - **Physics `MovingPrimitives=615` / `Contacts=732` on Server**: only **`7` of `118`** unanchored assemblies are awake — all 7 are `Dummies` (`194` awake parts, ~`29` parts each including cosmetic gear). `Vehicles` (`955` unanchored parts), `CityBlock` (`130`), and `CityDistricts` (`92`) are all asleep (`0` awake).
+
 ### Still open
 - **Stable 60 FPS proof outside Studio RDP**: verify in standalone Roblox Player or local non-RDP display (no Studio 4th `Scene2D` swapchain) plus long memory soak.
-- **`VehicleHudGui` initial startup miss** in `IdleScreenGuiCuller` (works on drive/exit and re-init; diagnose why fresh boot leaves it `Enabled=true`).
 - **Live multiplayer, physical mobile/gamepad devices, and full `Outer_Z` expressway loop** (and `CityVM.rbxl` snapshot itself was not overwritten on disk; Rojo serves `src/` on port 34873).
 

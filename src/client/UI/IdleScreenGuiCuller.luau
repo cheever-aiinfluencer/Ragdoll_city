@@ -11,7 +11,6 @@ local WATCHED_GUIS: { [string]: boolean } = {
 	Slice6SandboxGui = true,
 	Slice6LobbyGui = true,
 	Phase2MissionsAndPerksGui = true,
-	VehicleHudGui = true,
 	CityReceipts = true,
 	GunSight = true,
 }

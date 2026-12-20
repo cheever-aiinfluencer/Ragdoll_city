@@ -103,8 +103,46 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		renderSession()
 		local car = refs.SpeedometerCard
 		if car and car.Parent and car.Parent:IsA("ScreenGui") then
-			car.Parent.Enabled = not modal and not open
+			local anyCarUi = false
+			for _, child in car.Parent:GetChildren() do
+				if child:IsA("GuiObject") and child.Visible then
+					anyCarUi = true
+					break
+				end
+			end
+			car.Parent.Enabled = not modal and not open and anyCarUi
 		end
+	end
+	local hookedVehicleGui: ScreenGui? = nil
+	local watchedCarChildren: { [Instance]: RBXScriptConnection } = {}
+	local function watchCarChild(child: Instance)
+		if watchedCarChildren[child] or not child:IsA("GuiObject") then
+			return
+		end
+		local conn = child:GetPropertyChangedSignal("Visible"):Connect(refresh)
+		watchedCarChildren[child] = conn
+		table.insert(connections, conn)
+	end
+	local function watchVehicleGui(vgui: ScreenGui)
+		if hookedVehicleGui == vgui then
+			return
+		end
+		hookedVehicleGui = vgui
+		for _, child in vgui:GetChildren() do
+			watchCarChild(child)
+		end
+		table.insert(connections, vgui.ChildAdded:Connect(function(child: Instance)
+			watchCarChild(child)
+			refresh()
+		end))
+		table.insert(connections, vgui.ChildRemoved:Connect(function(child: Instance)
+			local conn = watchedCarChildren[child]
+			if conn then
+				conn:Disconnect()
+				watchedCarChildren[child] = nil
+			end
+			refresh()
+		end))
 	end
 	table.insert(connections, player:GetAttributeChangedSignal("CityIntroStep"):Connect(refresh))
 	table.insert(connections, player:GetAttributeChangedSignal("CityNewVisitor"):Connect(refresh))
@@ -118,7 +156,11 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			return
 		end
 		refs[obj.Name] = obj
-		if obj.Name == "SpeedometerCard" or obj.Name == "OnboardingMissionCard" then
+		if obj.Name == "SpeedometerCard" then
+			if obj.Parent:IsA("ScreenGui") then
+				watchVehicleGui(obj.Parent)
+			end
+		elseif obj.Name == "OnboardingMissionCard" then
 			table.insert(connections, obj:GetPropertyChangedSignal("Visible"):Connect(refresh))
 		end
 		task.defer(refresh)
