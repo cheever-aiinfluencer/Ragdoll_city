@@ -20,7 +20,7 @@ type VehicleRecord = {
 	Model: Model, Id: string, Chassis: Part, Seat: VehicleSeat, Size: Vector3,
 	LV: LinearVelocity, AV: AngularVelocity, SirenL: Part?, SirenR: Part?,
 	StrobeA: Color3, StrobeB: Color3, SmokeL: ParticleEmitter, SmokeR: ParticleEmitter,
-	RayParams: RaycastParams, Speed: number, VelXZ: Vector3, WasAirborne: boolean, Drifting: boolean,
+	RayParams: RaycastParams, Wheels: { Part }, Braking: boolean, Speed: number, VelXZ: Vector3, WasAirborne: boolean, Drifting: boolean,
 	Conn: RBXScriptConnection?,
 }
 
@@ -61,6 +61,8 @@ local SPECS: { [string]: VehicleSpec } = {
 }
 
 local DIM_A, DIM_B = Color3.fromRGB(28, 44, 82), Color3.fromRGB(82, 34, 26)
+local WHEEL_PHYS_ROLLING = PhysicalProperties.new(1.2, 0.01, 0.0, 100, 100)
+local WHEEL_PHYS_BRAKING = PhysicalProperties.new(1.2, 0.65, 0.0, 12, 100)
 local VehicleFactory = {}
 local vehiclesFolder: Folder?, heartbeatConn: RBXScriptConnection? = nil, nil
 local activeList: { VehicleRecord }, activeByModel: { [Model]: VehicleRecord } = {}, {}
@@ -93,6 +95,15 @@ local function setDriftVisuals(rec: VehicleRecord, active: boolean)
 	if rec.SmokeL.Enabled ~= active then rec.SmokeL.Enabled = active end
 	if rec.SmokeR.Enabled ~= active then rec.SmokeR.Enabled = active end
 	if rec.Drifting ~= active then rec.Drifting = active; rec.Model:SetAttribute("Drifting", active) end
+end
+
+local function setWheelBraking(rec: VehicleRecord, braking: boolean)
+	if rec.Braking == braking then return end
+	rec.Braking = braking
+	local phys = if braking then WHEEL_PHYS_BRAKING else WHEEL_PHYS_ROLLING
+	for _, wp in rec.Wheels do
+		if wp.Parent then wp.CustomPhysicalProperties = phys end
+	end
 end
 
 local function evictOldest()
@@ -171,16 +182,21 @@ local function stepDrivers(dt: number)
 			rec.SirenR.Color = if lit and not flashA then rec.StrobeB else DIM_B
 		end
 		if rec.Model:GetAttribute("IsGrabbed") == true then
+			setWheelBraking(rec, false)
 			rec.Speed, rec.VelXZ, rec.LV.Enabled, rec.AV.Enabled = 0, Vector3.zero, false, false; setDriftVisuals(rec, false); continue
 		end
 		if playerDriving then
 			-- Client network owner drives LV/AV at 60fps with zero lag (VehicleDriveClient.luau);
 			-- server still runs sirens above and guards against runaway speed.
+			setWheelBraking(rec, false)
 			setDriftVisuals(rec, rec.Model:GetAttribute("Drifting") == true)
 		else
 			-- CRITICAL REGRESSION GUARD: never touch PlaneVelocity/LV/AV or IsTraffic for NPC TrafficDriver cars.
 			setDriftVisuals(rec, false)
-			if rec.Model:GetAttribute("IsTraffic") ~= true and rec.Seat.Occupant == nil then
+			if rec.Model:GetAttribute("IsTraffic") == true then
+				setWheelBraking(rec, false)
+			elseif rec.Seat.Occupant == nil then
+				setWheelBraking(rec, true)
 				rec.Speed, rec.VelXZ = 0, Vector3.zero
 				if rec.LV.Enabled then rec.LV.Enabled, rec.LV.PlaneVelocity = false, Vector2.zero end
 				if rec.AV.Enabled then rec.AV.Enabled, rec.AV.AngularVelocity = false, Vector3.zero end
@@ -221,7 +237,9 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	local isSwat = spec.VisualId == "SwatVan"
 	local wR = if isSwat then 1.16 else 0.96
 	local axleZ = if isSwat then spec.Size.Z * 0.5 - 3.0 else spec.Size.Z * 0.5 - 2.55
-	local wPhys = PhysicalProperties.new(1.2, 0.01, 0.0, 100, 100)
+	local initialBraking = isTraffic ~= true
+	local wPhys = if initialBraking then WHEEL_PHYS_BRAKING else WHEEL_PHYS_ROLLING
+	local wheels: { Part } = {}
 	local wIdx = 0
 	for _, sz in { -1, 1 } do
 		for _, sx in { -1, 1 } do
@@ -231,6 +249,7 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 			wp.Size, wp.CustomPhysicalProperties = Vector3.new(wR * 2, wR * 2, wR * 2), wPhys
 			wp.CFrame, wp.Parent = chassis.CFrame * CFrame.new(sx * (spec.Size.X * 0.5 - 0.45), -spec.Size.Y * 0.5 + wR, sz * axleZ), model
 			local ww = Instance.new("WeldConstraint"); ww.Part0, ww.Part1, ww.Parent = chassis, wp, wp
+			table.insert(wheels, wp)
 		end
 	end
 	local visuals: { SirenL: Part?, SirenR: Part?, StrobeColorA: Color3?, StrobeColorB: Color3? }
@@ -283,21 +302,29 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	pcall(function() chassis:SetNetworkOwner(nil) end)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
 		local occ = seat.Occupant
+		local r = activeByModel[model]
 		if occ and occ.Parent then
 			local plr = Players:GetPlayerFromCharacter(occ.Parent)
 			if plr then
 				model:SetAttribute("IsTraffic", false); model:SetAttribute("OwnerUserId", plr.UserId)
+				if r then setWheelBraking(r, false) end
 				pcall(function() chassis:SetNetworkOwner(plr) end)
 				if chassis.CFrame.UpVector.Y < 0.55 then
 					local l = chassis.CFrame.LookVector
 					chassis.CFrame = CFrame.new(chassis.Position + Vector3.new(0, 2.2, 0)) * CFrame.Angles(0, math.atan2(-l.X, -l.Z), 0)
 				end
 			end
-		else pcall(function() chassis:SetNetworkOwner(nil) end) end
+		else
+			if r and model:GetAttribute("IsTraffic") ~= true and model:GetAttribute("IsGrabbed") ~= true then
+				setWheelBraking(r, true)
+			end
+			pcall(function() chassis:SetNetworkOwner(nil) end)
+		end
 	end)
 	local rec: VehicleRecord = {
 		Model = model, Id = id, Chassis = chassis, Seat = seat, Size = spec.Size, LV = lv, AV = av,
 		SirenL = visuals.SirenL, SirenR = visuals.SirenR, SmokeL = smokeL, SmokeR = smokeR, RayParams = rayParams,
+		Wheels = wheels, Braking = initialBraking,
 		StrobeA = visuals.StrobeColorA or Color3.fromRGB(40, 140, 255), StrobeB = visuals.StrobeColorB or Color3.fromRGB(255, 52, 52),
 		Speed = 0, VelXZ = Vector3.zero, WasAirborne = false, Drifting = false,
 		Conn = model.Destroying:Connect(function() VehicleFactory.DestroyVehicle(model) end),

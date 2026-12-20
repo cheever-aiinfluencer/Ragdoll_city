@@ -128,7 +128,7 @@ local function buildBenches(parent: Folder)
 	end
 end
 
-local RAMP_W, RAMP_H, RAMP_L = 9.6, 4.2, 18.0
+local RAMP_W, RAMP_H, RAMP_L = 8.0, 4.2, 18.0
 local RAMP_THETA = math.atan2(RAMP_H, RAMP_L)
 local RAMP_HYP = math.sqrt(RAMP_L * RAMP_L + RAMP_H * RAMP_H)
 local RAMP_DEBOUNCE, RAMP_MIN_SPEED = 0.8, 38
@@ -160,7 +160,7 @@ local function buildSingleRamp(parent: Folder, name: string, pos: Vector3, yawDe
 	-- Steel guard rails + glowing amber neon side-rail strips + bolted road gussets
 	for _, side in { -1, 1 } do
 		local sx = side * (RAMP_W * 0.5 + 0.22)
-		PartUtil.MakePart({ Name = "SideRailSteel", Size = Vector3.new(0.44, 0.56, RAMP_HYP), CFrame = slopeCF(sx, 0, 0.24), Color = steelC, Material = Enum.Material.Metal, Parent = m })
+		PartUtil.MakePart({ Name = "SideRailSteel", Size = Vector3.new(0.44, 0.56, RAMP_HYP), CFrame = slopeCF(sx, 0, 0.24), Color = steelC, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
 		PartUtil.MakePart({ Name = "SideRailAmber", Size = Vector3.new(0.28, 0.20, RAMP_HYP - 0.4), CFrame = slopeCF(sx, 0, 0.63), Color = Color3.fromRGB(255, 168, 28), Material = Enum.Material.Neon, CanCollide = false, CastShadow = false, Parent = m })
 		PartUtil.MakePart({ Name = "BaseGusset", Size = Vector3.new(0.75, 0.22, 2.4), CFrame = baseCF * CFrame.new(sx, 0.11, -RAMP_L * 0.5 + 1.4), Color = steelC, Material = Enum.Material.Metal, CanCollide = false, Parent = m })
 	end
@@ -202,8 +202,8 @@ end
 local function buildStuntRamps(parent: Folder)
 	local y = WorldAnchors.Y.RoadTop
 	for _, s in {
-		{ name = "StuntRamp_MainEast", pos = Vector3.new(72, y, -8.2), yaw = -90 },
-		{ name = "StuntRamp_MainWest", pos = Vector3.new(-68, y, 8.2), yaw = 90 },
+		{ name = "StuntRamp_MainEast", pos = Vector3.new(72, y, -12.4), yaw = -90 },
+		{ name = "StuntRamp_MainWest", pos = Vector3.new(-68, y, 12.4), yaw = 90 },
 		{ name = "StuntRamp_HighwayApproach", pos = Vector3.new(129, y, 8.2), yaw = 90 },
 		{ name = "StuntRamp_SuburbanAve", pos = Vector3.new(-6.2, y, 96), yaw = 0 },
 	} do

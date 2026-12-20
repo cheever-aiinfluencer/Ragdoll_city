@@ -8,16 +8,21 @@ local Workspace = game:GetService("Workspace")
 export type TargetKind = "Dummy" | "Vehicle" | "Destructible"
 export type LockedTarget = { Model: Instance, Part: BasePart, Position: Vector3, Kind: TargetKind, Distance: number }
 
-local DEFAULT_RANGE, SCAN_INTERVAL_SEC, COS_HALF_CONE = 75, 0.08, math.cos(math.rad(34))
-local GLIDE_SPEED, IDLE_BOX_SIZE, LOCK_BOX_SIZE, BRACKET_LEN, BRACKET_THICK = 18, 22, 34, 12, 2
-local KIND_BIAS: { [TargetKind]: number } = { Dummy = 0, Vehicle = 1.4, Destructible = 2.4 }
-local KIND_COLORS: { [TargetKind]: Color3 } = { Dummy = Color3.fromRGB(110, 248, 255), Vehicle = Color3.fromRGB(255, 218, 96), Destructible = Color3.fromRGB(255, 162, 86) }
+local DEFAULT_RANGE, SCAN_INTERVAL_SEC, COS_HALF_CONE = 75, 0.08, math.cos(math.rad(30))
+local COS_VEHICLE_CONE, VEHICLE_MAX_RANGE = math.cos(math.rad(18)), 42
+local GLIDE_SPEED, IDLE_BOX_SIZE, LOCK_BOX_SIZE, BRACKET_LEN, BRACKET_THICK = 18, 22, 32, 11, 2
+local KIND_BIAS: { [TargetKind]: number } = { Dummy = 0, Vehicle = 2.2, Destructible = 2.4 }
+local KIND_COLORS: { [TargetKind]: Color3 } = { Dummy = Color3.fromRGB(110, 248, 255), Vehicle = Color3.fromRGB(255, 134, 72), Destructible = Color3.fromRGB(255, 162, 86) }
 local IDLE_COLOR = Color3.fromRGB(228, 242, 252)
+local VEHICLE_TARGET_TOOLS: { [string]: boolean } = {
+	StickyBomb = true, FragGrenade = true, RpgLauncher = true, GravityGun = true,
+	BlackHoleCannon = true, MiniRocket = true, Balloon = true, Magnet = true, VacuumCannon = true,
+}
 
 local AutoAimController = {}
 local initialized, enabled, hasScreenPos = false, true, false
 local _activeToolId: string? = nil
-local activeRange, scanAccum, pulsePhase, acquirePop, currentBoxSize = DEFAULT_RANGE, 0, 0, 0, IDLE_BOX_SIZE
+local activeRange, scanAccum, acquirePop, currentBoxSize = DEFAULT_RANGE, 0, 0, IDLE_BOX_SIZE
 local currentScreenPos = Vector2.zero
 local lockedTarget: LockedTarget?, lastLockedInst: Instance? = nil, nil
 local renderConn: RBXScriptConnection?, attrConn: RBXScriptConnection? = nil, nil
@@ -98,6 +103,10 @@ local function tryTrackProp(inst: Instance)
 	end
 end
 
+local function allowVehicleLock(): boolean
+	return _activeToolId ~= nil and VEHICLE_TARGET_TOOLS[_activeToolId] == true
+end
+
 local function scanBestTarget(maxRange: number, excludeModel: Instance?): LockedTarget?
 	local cam = Workspace.CurrentCamera
 	if not cam then return nil end
@@ -111,20 +120,24 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 	end
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	local seatPart = if hum then hum.SeatPart else nil
+	if seatPart or (hum and hum.Sit) then return nil end
+	local canLockVehicles = allowVehicleLock()
 	local seen: { [Instance]: boolean }, bestTarget: LockedTarget?, bestScore = {}, nil, math.huge
 
 	local function consider(inst: Instance, kind: TargetKind)
 		if seen[inst] or not inst.Parent or inst:GetAttribute("Smashed") == true then return end
 		seen[inst] = true
+		if kind == "Vehicle" and not canLockVehicles then return end
 		if char and (inst == char or inst:IsDescendantOf(char)) then return end
-		if kind == "Vehicle" and seatPart and seatPart:IsDescendantOf(inst) then return end
 		if inst:IsA("Model") and Players:GetPlayerFromCharacter(inst) then return end
 		local part = pickTargetPart(inst, kind)
 		if not part or not part.Parent or isExcluded(inst, part, excludeModel) then return end
 		local dist, camDelta = (part.Position - playerOrigin).Magnitude, part.Position - camPos
-		if dist > maxRange or dist < 0.4 or camDelta.Magnitude < 0.4 then return end
+		local effMaxRange = if kind == "Vehicle" then math.min(maxRange, VEHICLE_MAX_RANGE) else maxRange
+		if dist > effMaxRange or dist < 0.4 or camDelta.Magnitude < 0.4 then return end
 		local dot = camDelta.Unit:Dot(camLook)
-		if dot < COS_HALF_CONE then return end
+		local minDot = if kind == "Vehicle" then COS_VEHICLE_CONE else COS_HALF_CONE
+		if dot < minDot then return end
 		local score = (1 - dot) * 45 + dist * 0.1 + KIND_BIAS[kind] - (if lockedTarget and lockedTarget.Model == inst then 0.8 else 0)
 		if score >= bestScore then return end
 		if not hasLineOfSight(camPos, part, inst) and not hasLineOfSight(playerOrigin, part, inst) then return end
@@ -133,8 +146,10 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 
 	local dummies = Workspace:FindFirstChild("Dummies")
 	if dummies then for _, ch in dummies:GetChildren() do if ch:IsA("Model") and (ch:GetAttribute("IsDummy") == true or ch:FindFirstChildOfClass("Humanoid")) then consider(ch, "Dummy") end end end
-	local vehicles = Workspace:FindFirstChild("Vehicles")
-	if vehicles then for _, ch in vehicles:GetChildren() do if ch:IsA("Model") then consider(ch, "Vehicle") end end end
+	if canLockVehicles then
+		local vehicles = Workspace:FindFirstChild("Vehicles")
+		if vehicles then for _, ch in vehicles:GetChildren() do if ch:IsA("Model") then consider(ch, "Vehicle") end end end
+	end
 	local contraptions = Workspace:FindFirstChild("Contraptions")
 	if contraptions then for _, ch in contraptions:GetChildren() do if ch:IsA("Model") or ch:IsA("BasePart") then consider(ch, "Destructible") end end end
 
@@ -195,10 +210,10 @@ local function updateReticleVisual(dt: number)
 	if cur then
 		local vp, onScreen = cam:WorldToViewportPoint(cur.Part.Position)
 		if onScreen and vp.Z > 0 then
-			if cur.Model ~= lastLockedInst then lastLockedInst, acquirePop = cur.Model, 8 end
+			if cur.Model ~= lastLockedInst then lastLockedInst, acquirePop = cur.Model, 6 end
 			goalPos = Vector2.new(math.clamp(vp.X, 24, math.max(24, vpSize.X - 24)), math.clamp(vp.Y, 24, math.max(24, vpSize.Y - 24)))
-			pulsePhase, acquirePop = (pulsePhase + dt * 5.0) % (math.pi * 2), math.max(0, acquirePop - dt * 42)
-			goalSize, color, barTrans, dotTrans = LOCK_BOX_SIZE + (if motion then acquirePop + math.sin(pulsePhase) * 1.4 else 0), KIND_COLORS[cur.Kind], 0.06, 0.04
+			acquirePop = math.max(0, acquirePop - dt * 44)
+			goalSize, color, barTrans, dotTrans = LOCK_BOX_SIZE + (if motion then acquirePop else 0), KIND_COLORS[cur.Kind], 0.08, 0.06
 		else lastLockedInst = nil end
 	else lastLockedInst = nil end
 	if not lastLockedInst then
@@ -234,6 +249,9 @@ function AutoAimController.SetToolContext(toolId: string?, rangeOverride: number
 	GunAim.set(toolId)
 	Director.setTool(toolId)
 	_activeToolId, activeRange, scanAccum = toolId, if type(rangeOverride) == "number" and rangeOverride > 2 then rangeOverride else DEFAULT_RANGE, SCAN_INTERVAL_SEC
+	if lockedTarget and lockedTarget.Kind == "Vehicle" and not allowVehicleLock() then
+		lockedTarget, lastLockedInst = nil, nil
+	end
 end
 function AutoAimController.GetLockedTarget(): LockedTarget?
 	if not enabled or not lockedTarget then return nil end

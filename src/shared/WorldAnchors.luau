@@ -116,13 +116,13 @@ WorldAnchors.DummySpawns = table.freeze({
 })
 
 WorldAnchors.Vehicles = table.freeze({
-	EastboundZ = 7.5,
-	WestboundZ = -7.5,
+	EastboundZ = 4.4,
+	WestboundZ = -4.4,
 	LaneMinX = -132,
-	LaneMaxX = 132,
-	PlayerVehicleSpawn = CFrame.new(32, 3.2, 8.0) * CFrame.Angles(0, math.rad(-90), 0),
-	PoliceSpawn = CFrame.new(-120, 3.2, 7.5) * CFrame.Angles(0, math.rad(-90), 0),
-	SwatSpawn = CFrame.new(120, 3.8, -7.5) * CFrame.Angles(0, math.rad(90), 0),
+	LaneMaxX = 110,
+	PlayerVehicleSpawn = CFrame.new(32, 1.5, 12.4) * CFrame.Angles(0, math.rad(-90), 0),
+	PoliceSpawn = CFrame.new(-120, 1.5, 4.4) * CFrame.Angles(0, math.rad(-90), 0),
+	SwatSpawn = CFrame.new(110, 1.7, -4.4) * CFrame.Angles(0, math.rad(90), 0),
 	HeliPatrolY = 46,
 	CrateDropPoints = table.freeze({
 		Vector3.new(-52, 1.4, 0),

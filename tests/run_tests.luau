@@ -666,6 +666,137 @@ test("WorldLightAndSignCuller culls distant lights with hysteresis, preserves ex
 	cleanup()
 end)
 
+test("WorldAnchors vehicle lanes clear Main Street ramps, HighwayApproach ramp, and South curb", function()
+	local V = WorldAnchors.Vehicles
+	local sedanHalfW = 3.5
+	local rampInnerZ = 12.4 - 4.0 -- StuntRamp_MainEast/MainWest at ±12.4, RAMP_W = 8.0
+	assert(math.abs(V.EastboundZ) + sedanHalfW < rampInnerZ, "Eastbound traffic overlaps MainWest ramp")
+	assert(math.abs(V.WestboundZ) + sedanHalfW < rampInnerZ, "Westbound traffic overlaps MainEast ramp")
+	assert(V.LaneMaxX <= 112, "Eastbound wrap X too close to StuntRamp_HighwayApproach at X=120")
+	local spawnPos = V.PlayerVehicleSpawn.Position
+	assert(spawnPos.Y <= 1.8 and spawnPos.Y >= 1.2, "PlayerVehicleSpawn Y should sit near wheel resting height")
+	assert(spawnPos.Z - 3.8 > V.EastboundZ + sedanHalfW, "PlayerVehicleSpawn overlaps Eastbound traffic lane")
+	assert(spawnPos.Z + 3.8 < 16.575, "PlayerVehicleSpawn clips SouthCurbLip")
+end)
+
+test("AutoAimController gates vehicle locks to explosive/gadget tools and locks without continuous pulsing", function()
+	local function makeSig()
+		local fns = {}
+		return {
+			Connect = function(_, fn)
+				table.insert(fns, fn)
+				return { Disconnect = function() end }
+			end,
+			Fire = function(_, ...)
+				for _, fn in fns do fn(...) end
+			end,
+		}
+	end
+	local preRender = makeSig()
+	local playerGui = roblox.Instance.new("Folder")
+	playerGui.Name = "PlayerGui"
+	local hrp = {
+		Position = roblox.Vector3.new(0, 3, 0),
+		IsA = function(_, c) return c == "BasePart" end,
+	}
+	local hum = { SeatPart = nil, Sit = false }
+	local char = {
+		FindFirstChild = function(_, n) return if n == "HumanoidRootPart" then hrp else nil end,
+		FindFirstChildOfClass = function(_, c) return if c == "Humanoid" then hum else nil end,
+	}
+	local attrs: { [string]: any } = { AutoAimEnabled = true }
+	local localPlr = {
+		Character = char,
+		WaitForChild = function(_, n) assertEq(n, "PlayerGui"); return playerGui end,
+		GetAttribute = function(_, k) return attrs[k] end,
+		SetAttribute = function(_, k, v) attrs[k] = v end,
+		GetAttributeChangedSignal = function() return makeSig() end,
+	}
+	local function makeCar(name: string, pos: any)
+		local car: any = { Name = name, Parent = true }
+		local chassis: any = {
+			Name = "Chassis", Position = pos, Parent = car,
+			IsA = function(_, c) return c == "BasePart" end,
+			IsDescendantOf = function(_, a) return a == car end,
+		}
+		car.PrimaryPart = chassis
+		function car:IsA(c) return c == "Model" end
+		function car:GetAttribute() return nil end
+		function car:IsDescendantOf() return false end
+		function car:FindFirstChild(n) return if n == "Chassis" then chassis else nil end
+		function car:FindFirstChildWhichIsA() return chassis end
+		return car
+	end
+	local nearCar = makeCar("NearSedan", roblox.Vector3.new(0, 3, -20))
+	local farCar = makeCar("FarSedan", roblox.Vector3.new(0, 3, -55))
+	local vehiclesList = { nearCar }
+	local vehiclesFolder = { GetChildren = function() return vehiclesList end }
+	local cam = {
+		ViewportSize = roblox.Vector2.new(1280, 720),
+		GetRenderCFrame = function() return roblox.CFrame.lookAt(roblox.Vector3.new(0, 4.5, 0), roblox.Vector3.new(0, 3, -20)) end,
+		WorldToViewportPoint = function() return roblox.Vector3.new(640, 360, 20), true end,
+	}
+	local world = {
+		CurrentCamera = cam,
+		FindFirstChild = function(_, n) return if n == "Vehicles" then vehiclesFolder else nil end,
+		GetDescendants = function() return {} end,
+		DescendantAdded = makeSig(),
+		DescendantRemoving = makeSig(),
+		Raycast = function() return nil end,
+	}
+	local svcs = {
+		Players = { LocalPlayer = localPlr, GetPlayerFromCharacter = function() return nil end },
+		RunService = { PreRender = preRender },
+		Workspace = world,
+	}
+	local stubs: { [string]: any } = {
+		PresentationView = {
+			blocked = function() return false end,
+			allowMotion = function() return true end,
+			overAvatar = function() return false end,
+		},
+		CameraDirector = { setTool = function() end },
+		GunAim = { set = function() end, active = function() return false end },
+	}
+	local aim = loadModuleFromPath("src/client/Physics/AutoAimController.luau", {
+		game = { GetService = function(_, n) return svcs[n] end },
+		script = { Parent = { PresentationView = "PresentationView", CameraDirector = "CameraDirector", GunAim = "GunAim" } },
+		require = function(k) return stubs[k] end,
+		RaycastParams = { new = function() return {} end },
+		task = { defer = function(fn) fn() end },
+	})
+	aim.Init()
+	-- Unarmed and TetherRope must never auto-lock onto cars
+	preRender:Fire(0.1)
+	assertEq(aim.GetLockedTarget(), nil, "Unarmed must not auto-lock vehicles")
+	aim.SetToolContext("TetherRope", 62)
+	preRender:Fire(0.1)
+	assertEq(aim.GetLockedTarget(), nil, "TetherRope must not auto-lock vehicles")
+	-- StickyBomb locks onto near car (20 <= 42) and settles without continuous pulsing
+	aim.SetToolContext("StickyBomb", 58)
+	preRender:Fire(0.1)
+	local locked = aim.GetLockedTarget()
+	assert(locked ~= nil and locked.Kind == "Vehicle" and locked.Model == nearCar, "StickyBomb should lock near car")
+	for _ = 1, 20 do preRender:Fire(0.05) end
+	local gui = playerGui:FindFirstChild("AutoAimReticleGui")
+	local root = gui and gui:FindFirstChild("ReticleRoot")
+	assert(root ~= nil, "ReticleRoot should exist")
+	local settledSize = root.Size
+	for _ = 1, 10 do
+		preRender:Fire(0.05)
+		assertEq(root.Size, settledSize, "Locked reticle must not continuously pulse")
+	end
+	-- Switching away from vehicle-targeting tool clears vehicle lock immediately
+	aim.SetToolContext("TetherRope", 62)
+	assertEq(aim.GetLockedTarget(), nil, "Switching to TetherRope must clear vehicle lock immediately")
+	-- Far car (> 42 studs) must not lock even with StickyBomb
+	vehiclesList = { farCar }
+	aim.SetToolContext("StickyBomb", 58)
+	preRender:Fire(0.1)
+	assertEq(aim.GetLockedTarget(), nil, "Vehicles beyond 42 studs must not auto-lock")
+	aim.Destroy()
+end)
+
 -- 6. Module size & syntax guardrails across entire src/
 test("All src/ feature modules compile cleanly in Luau and avoid leading-paren ambiguity", function()
 	local count = 0
