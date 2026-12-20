@@ -13,6 +13,7 @@ local NpcAppearanceBuilder = require((script.Parent :: Instance):WaitForChild("N
 local NpcAnimator = require((script.Parent :: Instance):WaitForChild("NpcAnimator") :: ModuleScript)
 local CityLife = require(script.Parent.CityLife)
 local NpcGunfire = require((script.Parent :: Instance):WaitForChild("NpcGunfire") :: ModuleScript)
+local ShotResponse = require((script.Parent :: Instance):WaitForChild("ShotResponse") :: ModuleScript)
 
 export type NpcBrainDeps = {
 	DummySpawner: { [string]: any }?, RagdollRig: { [string]: any }?, LimbDamage: { [string]: any }?,
@@ -513,6 +514,7 @@ local function tickAll(now: number)
 		if syncTransient(rec, hum.Health <= 0 or model:GetAttribute("IsKnockedOut") == true, "Downed") then continue end
 		if syncTransient(rec, model:GetAttribute("GrabbedByUserId") ~= nil, "Grabbed") then continue end
 		if syncTransient(rec, ragdolled, "Ragdolled") then continue end
+		if model:GetAttribute("IsFrozen") then continue end
 		local dazedUntil = model:GetAttribute("SerumDazedUntil")
 		syncTransient(rec, typeof(dazedUntil) == "number" and dazedUntil > now, "SerumDazed")
 		NpcAppearanceBuilder.SetFaceMood(model, rec.State)
@@ -641,14 +643,17 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 		or threatType == "Fire" or threatType == "Explosion" or threatType == "GunShot"
 	local resolvedInstigator: Instance? = if instigator and instigator:IsA("Player") then instigator.Character else instigator
 	local actor = resolvedInstigator or (if isCrime then findNearestPlayerChar(origin, math.max(radius * 1.4, 48)) else nil)
+	local gunshot = threatType == "GunShot"
+	if gunshot and actor and ShotResponse.isRepeat(actor, origin, victim) then return end
+	local shooterRoot = if gunshot and actor then getRoot(actor) else nil
+	local danger = if shooterRoot then shooterRoot.Position else origin
 	local effectiveRadius = if threatType == "Explosion" or threatType == "GunShot" then math.min(radius, 42) else math.min(radius, 26)
 
 	-- Count patrol cops & bystander citizen defenders already fighting this actor so crowds never dogpile the player.
 	local activePatrolCops, activeDefenders = 0, 0
 	if actor then
 		for model, rec in brains do
-			if not model.Parent or model == victim or isRagdolled(model) then continue end
-			if rec.Target == actor then
+			if rec.Target == actor and model.Parent and model ~= victim and not isRagdolled(model) then
 				if isPolice(rec) and model:GetAttribute("IsSwat") ~= true and model:GetAttribute("IsJuggernaut") ~= true then
 					activePatrolCops += 1
 				elseif not isPolice(rec) and not isGang(model) and rec.State == "Fighting" then
@@ -661,12 +666,14 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 	type WitnessEntry = { Model: Model, Rec: BrainRecord, Dist: number }
 	local candidates: { WitnessEntry } = {}
 	for model, rec in brains do
-		if model == actor or not model.Parent then continue end
+		if model == actor or not model.Parent or model:GetAttribute("IsFrozen") or model:GetAttribute("IsKnockedOut") then continue end
 		local role=model:GetAttribute("CityRole")
 		if role=="Burger" or role=="Donuts" or role=="Pawn" or role=="Medic" then continue end
 		local root = getRoot(model)
 		if not root then continue end
 		local dist = (root.Position - origin).Magnitude
+		-- One capped response for witnesses near either end of a shot.
+		if shooterRoot then dist = math.min(dist, (root.Position - danger).Magnitude) end
 		if dist <= effectiveRadius or (victim ~= nil and model == victim) then
 			table.insert(candidates, { Model = model, Rec = rec, Dist = dist })
 		end
@@ -695,7 +702,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 					setState(rec, "Fighting", COMBAT_SEC)
 				else
 					rec.Target = nil
-					rec.ThreatOrigin = origin
+					rec.ThreatOrigin = danger
 					setState(rec, "Panicking", FLEE_SEC)
 				end
 			end
@@ -719,7 +726,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 				end
 				if dist < bestCopD then bestCop, bestCopD = model, dist end
 			end
-		elseif not isPolice(rec) and not isGang(model) and rec.Brave and isCrime and actor and activeDefenders + defendersRecruited < 1 and dist <= 14 then
+		elseif not gunshot and not isPolice(rec) and not isGang(model) and rec.Brave and isCrime and actor and activeDefenders + defendersRecruited < 1 and dist <= 14 then
 			if rec.State ~= "Fighting" or rec.Target ~= actor then
 				rec.Target = actor
 				setState(rec, "Fighting", COMBAT_SEC)
@@ -727,7 +734,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 			end
 			if dist < bestWitnessD then bestWitness, bestWitnessD = model, dist end
 		elseif ((not isPolice(rec) and not isGang(model)) or threatType == "Explosion" or threatType == "Fire") and dist <= 18 and bystandersFled < 2 then
-			rec.ThreatOrigin = origin
+			rec.ThreatOrigin = danger
 			if rec.State ~= "Panicking" then
 				setState(rec, "Panicking", FLEE_SEC)
 				bystandersFled += 1
@@ -745,13 +752,19 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 	if bestWitness then
 		local witnessModel = bestWitness
 		task.delay(0.6, function()
-			if witnessModel.Parent then onBark(witnessModel, "Witness", nil) end
+			if witnessModel.Parent and brains[witnessModel] and not isRagdolled(witnessModel)
+				and not witnessModel:GetAttribute("IsFrozen") and not witnessModel:GetAttribute("IsKnockedOut") then
+				onBark(witnessModel, "Witness", if gunshot then ShotResponse.warning(actor, victim) else nil)
+			end
 		end)
 	end
 	if bestCop then
 		local copModel = bestCop
 		task.delay(1.2, function()
-			if copModel.Parent then onBark(copModel, "Cop", nil) end
+			if copModel.Parent and brains[copModel] and not isRagdolled(copModel)
+				and not copModel:GetAttribute("IsFrozen") and not copModel:GetAttribute("IsKnockedOut") then
+				onBark(copModel, "Cop", nil)
+			end
 		end)
 	end
 end

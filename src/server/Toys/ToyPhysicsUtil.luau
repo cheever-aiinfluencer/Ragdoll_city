@@ -68,7 +68,7 @@ function ToyPhysicsUtil.ValidateAim(player: Player, origin: unknown, dir: unknow
 	return safeOrigin, dir.Unit
 end
 
-function ToyPhysicsUtil.RaycastAim(player: Player, origin: Vector3, unitDir: Vector3, range: number, ignore: { Instance }): RaycastResult?
+function ToyPhysicsUtil.AimParams(player: Player, ignore: { Instance }): RaycastParams
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	local excl = table.clone(ignore)
@@ -81,7 +81,11 @@ function ToyPhysicsUtil.RaycastAim(player: Player, origin: Vector3, unitDir: Vec
 		if car then table.insert(excl,car) end
 	end
 	params.FilterDescendantsInstances = excl
-	return workspace:Raycast(origin, unitDir * range, params)
+	return params
+end
+
+function ToyPhysicsUtil.RaycastAim(player: Player, origin: Vector3, unitDir: Vector3, range: number, ignore: { Instance }): RaycastResult?
+	return workspace:Raycast(origin, unitDir * range, ToyPhysicsUtil.AimParams(player, ignore))
 end
 
 function ToyPhysicsUtil.FindAimDummy(origin: Vector3, unitDir: Vector3, range: number, minDot: number?): (Model?, BasePart?)

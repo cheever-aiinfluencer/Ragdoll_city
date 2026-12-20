@@ -143,9 +143,11 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 	local shotgunImpulseUsed: { [Model]: number } = {}
 	local now = os.clock()
 
+	-- Share the driver's car exclusion across this shot only. Seats can change between shots.
+	local aimParams = Util.AimParams(player, { fxFolder })
 	for _ = 1, pellets do
 		local rayDir = spreadDir(dir, spread)
-		local hit = Util.RaycastAim(player, origin, rayDir, spec.Range, { fxFolder })
+		local hit = workspace:Raycast(origin, rayDir * spec.Range, aimParams)
 		local hitPos = if hit then hit.Position else origin + rayDir * spec.Range
 		fireFx("GunShot", origin, hitPos, {OwnerUserId=player.UserId, ToyId=toyId})
 		local inst = if hit and hit.Instance:IsA("BasePart") then hit.Instance else nil

@@ -144,7 +144,7 @@ function NpcGunfire.FireBurst(
 		task.delay((b - 1) * prof.BurstGap, function()
 			if not shooter.Parent or not shooterRoot.Parent or not targetModel.Parent or not targetRoot.Parent then return end
 			local hum = shooter:FindFirstChildOfClass("Humanoid")
-			if not hum or hum.Health <= 0 or shooter:GetAttribute("IsRagdolled") == true or shooter:GetAttribute("IsKnockedOut") == true then return end
+			if not hum or hum.Health <= 0 or shooter:GetAttribute("IsFrozen") or shooter:GetAttribute("IsRagdolled") == true or shooter:GetAttribute("IsKnockedOut") == true then return end
 			local liveOrigin = shooterRoot.Position + shooterRoot.CFrame.RightVector * 1.1 + Vector3.new(0, 0.85, 0) + shooterRoot.CFrame.LookVector * 1.1
 			fireSingleShot(liveOrigin, targetRoot, exclude, prof, onDummyHit)
 		end)

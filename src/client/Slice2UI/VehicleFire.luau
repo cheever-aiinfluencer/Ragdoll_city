@@ -12,16 +12,23 @@ local View = require(script.Parent.Parent.Physics.PresentationView)
 local GunAim = require(script.Parent.Parent.Physics.GunAim)
 local Toys = require(script.Parent.ToybarAndShopUi)
 
+local params = RaycastParams.new()
+local lastCar: Model? = nil
+local lastChar: Model? = nil
 local function aim(camera: Camera, car: Model, char: Model, range: number, pointer: boolean)
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { car, char }
+	if car ~= lastCar or char ~= lastChar then
+		lastCar, lastChar = car, char
+		params.FilterDescendantsInstances = { car, char }
+	end
+	local position = char:GetPivot().Position
 	local xy = if pointer then Input:GetMouseLocation() else camera.ViewportSize * Vector2.new(0.5, 0.32)
 	local ray = camera:ViewportPointToRay(xy.X, xy.Y)
-	local depth = (char:GetPivot().Position-ray.Origin):Dot(camera.CFrame.LookVector)
+	local depth = (position-ray.Origin):Dot(camera.CFrame.LookVector)
 	local start = ray.Origin + ray.Direction * math.max(0,depth/math.max(.01,ray.Direction:Dot(camera.CFrame.LookVector))-.35)
 	local hit = workspace:Raycast(start, ray.Direction * range, params)
 	local point = if hit then hit.Position else start + ray.Direction * range
-	if not pointer and player:GetAttribute("AutoAimEnabled") ~= false then
+	local actorHit = hit and hit.Instance:FindFirstAncestorOfClass("Model")
+	if not pointer and not (actorHit and actorHit:GetAttribute("IsDummy")) and player:GetAttribute("AutoAimEnabled") ~= false then
 		local dummies = workspace:FindFirstChild("Dummies")
 		local closest = math.min(52, camera.ViewportSize.Y * 0.11)
 		if dummies then
@@ -30,9 +37,10 @@ local function aim(camera: Camera, car: Model, char: Model, range: number, point
 				if not body or not body:IsA("BasePart") then
 					continue
 				end
+				if (body.Position - position).Magnitude >= range then continue end
 				local screen, visible = camera:WorldToViewportPoint(body.Position)
 				local distance = (Vector2.new(screen.X, screen.Y) - xy).Magnitude
-				if visible and distance < closest and (body.Position - char:GetPivot().Position).Magnitude < range then
+				if visible and distance < closest then
 					local block = workspace:Raycast(start, body.Position - start, params)
 					if not block or block.Instance:IsDescendantOf(actor) then
 						point, closest = body.Position, distance
@@ -73,13 +81,17 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	end
 	local function update(press: boolean)
 		local now = os.clock()
-		if not press and now < nextScan then
+		if not press and now < nextScan and (not held or now < nextShot) then
 			return
 		end
 		nextScan = now + 0.05
 		local car = context()
 		local char, camera = player.Character, workspace.CurrentCamera
 		if not car or not char or not camera then
+			if lastCar then
+				lastCar, lastChar = nil, nil
+				params.FilterDescendantsInstances = {}
+			end
 			GunAim.drive(nil)
 			fire.Visible, dot.Visible, held = false, false, nil
 			return

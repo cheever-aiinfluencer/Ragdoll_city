@@ -7,6 +7,15 @@ local Aim = {}
 local mouseOwned = false
 local params = RaycastParams.new()
 local filtered: Model? = nil
+local function viewportPoint(camera: Camera, mouse: boolean): Vector2
+	local size = camera.ViewportSize
+	if mouse then
+		local xy = input:GetMouseLocation()
+		if xy.X >= 0 and xy.Y >= 0 and xy.X < size.X and xy.Y < size.Y then return xy end
+	end
+	return size * Vector2.new(.5,.41)
+end
+
 local function restoreMouse()
 	if mouseOwned then
 		input.MouseIconEnabled = true
@@ -54,10 +63,7 @@ function Aim.sample(rangeOverride: number?)
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not camera or not root or not root:IsA("BasePart") then return nil end
 	local mouse = input.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
-	local xy = if mouse then input:GetMouseLocation() else camera.ViewportSize * Vector2.new(.5,.41)
-	if xy.X < 0 or xy.Y < 0 or xy.X >= camera.ViewportSize.X or xy.Y >= camera.ViewportSize.Y then
-		xy = camera.ViewportSize * Vector2.new(.5,.41)
-	end
+	local xy = viewportPoint(camera,mouse)
 	local ray = camera:ViewportPointToRay(xy.X,xy.Y)
 	local origin = root.Position + Vector3.yAxis*1.5
 	if filtered ~= char then
@@ -75,14 +81,16 @@ function Aim.sample(rangeOverride: number?)
 	local direct = actor and actor:GetAttribute("IsDummy")
 	if not mouse and not direct and player:GetAttribute("AutoAimEnabled") ~= false then
 		local folder = workspace:FindFirstChild("Dummies")
+		local center = xy
 		local best = math.min(38,camera.ViewportSize.Y*.065)
 		if folder then
 			for _,npc in folder:GetChildren() do
 				local body = npc:FindFirstChild("UpperTorso") or npc:FindFirstChild("Torso")
 				if not body or not body:IsA("BasePart") then continue end
+				if (body.Position-origin).Magnitude > range then continue end
 				local screen,visible = camera:WorldToViewportPoint(body.Position)
-				local d = (Vector2.new(screen.X,screen.Y)-xy).Magnitude
-				if not visible or d >= best or (body.Position-origin).Magnitude > range then continue end
+				local d = (Vector2.new(screen.X,screen.Y)-center).Magnitude
+				if not visible or d >= best then continue end
 				local check = workspace:Raycast(start,body.Position-start,params)
 				if check and check.Instance:IsDescendantOf(npc) then
 					point,best,xy = body.Position,d,Vector2.new(screen.X,screen.Y)
@@ -110,13 +118,11 @@ game:GetService("RunService"):BindToRenderStep("CityGunSight",Enum.RenderPriorit
 	local visible = gun ~= nil and not view.blocked()
 	if visible ~= dot.Visible then dot.Visible = visible end
 	local aim = dot.Visible and mouse
-	if aim then
-		local xy = input:GetMouseLocation()
-		if xy.X >= 0 and xy.Y >= 0 then
-			dot.Position = UDim2.fromOffset(xy.X,xy.Y)
-		else
-			dot.Position = UDim2.fromScale(.5,.41)
-		end
+	local camera = workspace.CurrentCamera
+	if aim and camera then
+		local xy = viewportPoint(camera,true)
+		local pos = UDim2.fromOffset(xy.X,xy.Y)
+		if dot.Position ~= pos then dot.Position = pos end
 	end
 	if aim and not mouseOwned and input.MouseIconEnabled then
 		input.MouseIconEnabled = false

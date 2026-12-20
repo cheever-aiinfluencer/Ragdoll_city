@@ -80,5 +80,17 @@ function Live.Init()
 		end
 	end)
 	command.Parent = Chat
+	local function grantConsole(player: Player)
+		local preview = Run:IsStudio() and #Players:GetPlayers() == 1
+		local creator = game.CreatorType == Enum.CreatorType.User and player.UserId == game.CreatorId
+		player:SetAttribute("CityLiveConsole", preview or creator)
+	end
+	Players.PlayerAdded:Connect(grantConsole)
+	for _, player in Players:GetPlayers() do grantConsole(player) end
+	Remotes.get(Remotes.Names.RequestCityLive).OnServerEvent:Connect(function(player, action)
+		if type(action) ~= "string" or #action > 8 or not Live.canRun(player) then return end
+		local ok, message = Live.run(player, action)
+		if not ok then Remotes.get(Remotes.Names.ToastEvent):FireClient(player, message, "Info") end
+	end)
 end
 return Live

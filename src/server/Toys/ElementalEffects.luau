@@ -12,6 +12,14 @@ local function combo(player: Player, label: string)
 	if player.Parent then Remotes.get(Remotes.Names.ToastEvent):FireClient(player,"Combo x2 • "..label,"Reward") end
 end
 local oilPuddles: { BasePart } = {}
+local oiled: {[Model]: number} = {}
+local function setOil(d: Model, expires: number?)
+	oiled[d] = expires
+	if d.Parent then
+		d:SetAttribute("IsOiled", expires ~= nil)
+		d:SetAttribute("OiledUntil", expires)
+	end
+end
 local frozenMap: { [Model]: FreezeRecord } = {}
 local freezeSeq = 0
 local function clearFreeze(dummy: Model)
@@ -49,7 +57,6 @@ function ElementalEffects.UseOilThrower(
 	local splashPos = if hit then hit.Position else origin + dir * math.min(range, 24)
 	local gHit = Util.RaycastAim(player, splashPos + Vector3.new(0, 2, 0), -Vector3.yAxis, 26, { folder })
 	local gPos = if gHit then gHit.Position else Vector3.new(splashPos.X, 0.2, splashPos.Z)
-
 	for i = #oilPuddles, 1, -1 do if not oilPuddles[i].Parent then table.remove(oilPuddles, i) end end
 	while #oilPuddles >= MAX_OIL_PUDDLES do
 		local old = table.remove(oilPuddles, 1)
@@ -62,11 +69,9 @@ function ElementalEffects.UseOilThrower(
 	puddle:SetAttribute("IsOilPuddle", true)
 	Debris:AddItem(puddle, OIL_LIFE)
 	table.insert(oilPuddles, puddle)
-
 	local now = os.clock()
 	Util.ForEachDummyNear(gPos, 7, function(d, r)
-		d:SetAttribute("IsOiled", true)
-		d:SetAttribute("OiledUntil", now + 18)
+		setOil(d, now + 18)
 		Util.EnterRagdoll(deps, d, 2.8, (dir + Vector3.new(0, 0.2, 0)).Unit * 28, r)
 	end)
 	fireFx("OilSplash", gPos, dir, nil)
@@ -83,7 +88,7 @@ local function triggerOilInferno(deps: Util.ToyDeps, fireFx: (string, Vector3, V
 	local hits = 0
 	Util.ForEachDummyNear(boomPos, 24, function(d, r, delta)
 		hits += 1
-		d:SetAttribute("IsOiled", false)
+		setOil(d, nil)
 		local blast = ((if delta.Magnitude > 0.1 then delta.Unit else Vector3.yAxis) + Vector3.new(0, 0.65, 0)).Unit * 105
 		Util.EnterRagdoll(deps, d, 5.5, blast, r)
 		Util.ApplyDamage(deps, d, "Torso", 55, blast, player)
@@ -160,14 +165,12 @@ function ElementalEffects.UseFreezeRay(
 		shatterDummy(deps, fireFx, dummy, Util.GetRoot(dummy), player)
 		return
 	end
-
 	local torso = (dummy:FindFirstChild("Torso") or Util.GetRoot(dummy)) :: BasePart?
 	if not torso then return end
 	local ice = Util.MakePart("FreezeBlock", Enum.PartType.Block, Vector3.new(3.6, 5.6, 2.8), Color3.fromRGB(115, 225, 255), Enum.Material.Ice, torso.CFrame, dummy)
 	ice.Transparency, ice.CanCollide, ice.CastShadow = 0.32, true, false
 	ice.CustomPhysicalProperties = PhysicalProperties.new(0.7, 0.01, 0.25, 100, 1)
 	Util.WeldTo(ice, torso)
-
 	freezeSeq += 1
 	local token, createdAt = freezeSeq, os.clock()
 	local conn = ice.Touched:Connect(function(other: BasePart)
@@ -187,19 +190,18 @@ end
 
 function ElementalEffects.StepOilSlips(deps: Util.ToyDeps)
 	local now = os.clock()
-	for d in frozenMap do if not d.Parent then clearFreeze(d) end end
+	for d, rec in frozenMap do if not d.Parent or rec.Ice.Parent ~= d then clearFreeze(d) end end
+	for d, expiry in oiled do if not d.Parent or now >= expiry then setOil(d, nil) end end
 	for i = #oilPuddles, 1, -1 do if not oilPuddles[i].Parent then table.remove(oilPuddles, i) end end
+	if #oilPuddles == 0 then return end
 	for _, d in Util.GetDummies() do
-		local untilT = d:GetAttribute("OiledUntil") :: number?
-		if untilT and now > untilT then d:SetAttribute("IsOiled", false); d:SetAttribute("OiledUntil", nil) end
-		if #oilPuddles == 0 or d:GetAttribute("IsRagdolled") == true then continue end
+		if d:GetAttribute("IsRagdolled") == true then continue end
 		local r = Util.GetRoot(d)
 		if not r then continue end
 		for _, p in oilPuddles do
 			local dPos = r.Position - p.Position
 			if math.abs(dPos.Y) < 4 and Vector2.new(dPos.X, dPos.Z).Magnitude <= OIL_RADIUS then
-				d:SetAttribute("IsOiled", true)
-				d:SetAttribute("OiledUntil", now + 18)
+				setOil(d, now + 18)
 				Util.EnterRagdoll(deps, d, 2.8, r.CFrame.LookVector * 30 + Vector3.new(0, 8, 0), r)
 				break
 			end
@@ -210,6 +212,7 @@ end
 function ElementalEffects.ClearAll()
 	for _, p in oilPuddles do if p.Parent then p:Destroy() end end
 	table.clear(oilPuddles)
+	for d in oiled do setOil(d, nil) end
 	for d in frozenMap do clearFreeze(d) end
 end
 
