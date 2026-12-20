@@ -29,7 +29,10 @@ local CityChaosUi = {}
 local initialized, isOpen, breachActive, coopModeActive = false, false, false, false
 local connections: { RBXScriptConnection } = {}
 local screenGui: ScreenGui? = nil
+local drawerGui: ScreenGui? = nil
 local drawerFrame: Frame? = nil
+local latestBreachSnapshot: Types.BreachStateSnapshot? = nil
+local latestCoopSnapshot: Types.CoopStateSnapshot? = nil
 local toggleBtn: TextButton? = nil
 local liveDot: Frame? = nil
 local tabButtons: { [TabKey]: TextButton } = {}
@@ -73,6 +76,8 @@ function CityChaosUi.SetOpen(open: boolean)
 	if open then
 		if isOpen then return end
 		isOpen = true
+		if latestBreachSnapshot and breachPanel then breachPanel.Update(latestBreachSnapshot) end
+		if latestCoopSnapshot and coopPanel then coopPanel.Update(latestCoopSnapshot) end
 		if drawerFrame then drawerFrame.Visible = true end
 		refreshToggleVisual()
 		ModalManager.Open(MODAL_ID)
@@ -88,8 +93,9 @@ end
 local function applyBreachSnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local typed = snapshot :: Types.BreachStateSnapshot
+	latestBreachSnapshot = typed
 	breachActive = typed.ActiveBreach ~= nil
-	if breachPanel then breachPanel.Update(typed) end
+	if isOpen and breachPanel then breachPanel.Update(typed) end
 	BreachBannerAndFx.UpdateBreach(typed)
 	refreshToggleVisual()
 end
@@ -97,8 +103,9 @@ end
 local function applyCoopSnapshot(snapshot: any)
 	if typeof(snapshot) ~= "table" then return end
 	local typed = snapshot :: Types.CoopStateSnapshot
+	latestCoopSnapshot = typed
 	coopModeActive = typed.ActiveMode ~= "FreeRoam"
-	if coopPanel then coopPanel.Update(typed) end
+	if isOpen and coopPanel then coopPanel.Update(typed) end
 	BreachBannerAndFx.UpdateCoop(typed)
 	refreshToggleVisual()
 end
@@ -145,7 +152,13 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 	liveDot = dot
 	table.insert(connections, cityBtn.Activated:Connect(function() CityChaosUi.SetOpen(not isOpen) end))
 
-	local drawer, body, focus = Drawer.build(gui,connections,function() CityChaosUi.SetOpen(false) end)
+	local dGui = Instance.new("ScreenGui")
+	dGui.Name, dGui.ResetOnSpawn, dGui.IgnoreGuiInset = "CityChaosDrawerGui", false, false
+	dGui.ScreenInsets, dGui.ZIndexBehavior, dGui.DisplayOrder = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, 15
+	dGui.Parent = gui.Parent
+	drawerGui = dGui
+
+	local drawer, body, focus = Drawer.build(dGui,connections,function() CityChaosUi.SetOpen(false) end)
 	drawerFrame=drawer
 	require(script.Parent.WorldTools)(body,connections,function() CityChaosUi.SetOpen(false) end)
 	local tabBar = Drawer.row(body,162)
@@ -205,7 +218,9 @@ function CityChaosUi.Destroy()
 	BreachBannerAndFx.Destroy()
 	for _, conn in connections do conn:Disconnect() end
 	table.clear(connections)
+	if drawerGui then drawerGui:Destroy(); drawerGui = nil end
 	if screenGui then screenGui:Destroy(); screenGui = nil end
+	latestBreachSnapshot, latestCoopSnapshot = nil, nil
 	drawerFrame, toggleBtn, liveDot, breachPanel, coopPanel = nil, nil, nil, nil, nil
 	table.clear(tabButtons); table.clear(tabPages)
 	initialized, isOpen, breachActive, coopModeActive = false, false, false, false
