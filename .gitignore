@@ -9,4 +9,5 @@ Thumbs.db
 .luau-types/
 _onedrive_old_backup/
 custom-assets/references/
-custom-assets/3d-concepts/
+custom-assets/3d-concepts/*
+!custom-assets/3d-concepts/*_3d_concept.png
