@@ -16,6 +16,7 @@ local NpcFaceBuilder = {}
 local cacheReady, dizzyNeedsTint = false, false
 local resolvedTextures: { [string]: string } = {}
 local catalogTexCache: { [number]: string? } = {}
+local trackedModels: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function cleanTexture(tex: any): string?
 	if typeof(tex) ~= "string" then return nil end
@@ -75,27 +76,40 @@ local function resolveEntry(entry: FaceCatalog.FaceEntry): (string, boolean)
 	return FaceCatalog.DEFAULT_SMILE, false
 end
 
+local function refreshTrackedModels()
+	for model in trackedModels do
+		if model.Parent then
+			NpcFaceBuilder.SetFaceMood(model, model:GetAttribute("Mood") :: string?)
+		else
+			trackedModels[model] = nil
+		end
+	end
+end
+
 local function ensureCache()
 	if cacheReady then return end
 	cacheReady = true
-	
-	local count = 0
-	local completed = 0
-	for _, _ in FaceCatalog.Entries do count += 1 end
-	if count == 0 then return end
-	
-	local bindable = Instance.new("BindableEvent")
+
+	-- Seed immediate overrides / direct textures synchronously so NPCs spawn with zero network stall.
 	for key, entry in FaceCatalog.Entries do
-		task.spawn(function()
-			local tex, ok = resolveEntry(entry)
-			resolvedTextures[key] = tex
-			if key == "Dizzy" then dizzyNeedsTint = not ok end
-			completed += 1
-			if completed == count then bindable:Fire() end
-		end)
+		local override = FaceCatalog.GetCustomOverride(entry.CustomOverrideKey)
+		if override then
+			resolvedTextures[key] = override
+		elseif entry.DirectTexture and entry.DirectTexture ~= "" then
+			resolvedTextures[key] = entry.DirectTexture
+		else
+			task.spawn(function()
+				local tex, ok = resolveEntry(entry)
+				resolvedTextures[key] = tex
+				if key == "Dizzy" then dizzyNeedsTint = not ok end
+				refreshTrackedModels()
+			end)
+		end
 	end
-	if completed < count then bindable.Event:Wait() end
-	bindable:Destroy()
+end
+
+function NpcFaceBuilder.Preload()
+	ensureCache()
 end
 
 local function getTextureForKey(key: string): string
@@ -191,6 +205,7 @@ function NpcFaceBuilder.AttachFace(
 		else (model:GetAttribute("IsGiantBoss") == true or model:GetAttribute("BreachEntity") == "GiantTitan")
 	model:SetAttribute("DefaultFaceKey", FaceCatalog.GetDefaultKeyForNpc(archStr, zoneStr, swatFlag, bossFlag))
 
+	trackedModels[model] = true
 	local face = getOrCreateFaceDecal(head)
 	NpcFaceBuilder.SetFaceMood(model, defaultMood or (model:GetAttribute("Mood") :: string?))
 	if face:GetAttribute("MoodHooked") == true then return end
@@ -223,7 +238,10 @@ function NpcFaceBuilder.AttachFace(
 	if hum then table.insert(conns, hum.Died:Connect(function() if not cleaned then NpcFaceBuilder.SetFaceMood(model, "Downed") end end)) end
 	local function disconnectAll()
 		if cleaned then return end
-		cleaned = true; for _, c in conns do c:Disconnect() end; table.clear(conns)
+		cleaned = true
+		trackedModels[model] = nil
+		for _, c in conns do c:Disconnect() end
+		table.clear(conns)
 	end
 	table.insert(conns, face.Destroying:Connect(disconnectAll))
 	table.insert(conns, model.Destroying:Connect(disconnectAll))

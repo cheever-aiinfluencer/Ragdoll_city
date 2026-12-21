@@ -26,6 +26,7 @@ local LimbDamage = require(RagdollFolder:WaitForChild("LimbDamage", 10))
 local GrabService = require(RagdollFolder:WaitForChild("GrabService", 10))
 
 local NpcRigBuilder = require(AIFolder:WaitForChild("NpcRigBuilder", 10))
+local NpcFaceBuilder = require(AIFolder:WaitForChild("NpcFaceBuilder", 10))
 local DummySpawner = require(AIFolder:WaitForChild("DummySpawner", 10))
 local NpcBrain = require(AIFolder:WaitForChild("NpcBrain", 10))
 local ProvocationService = require(AIFolder:WaitForChild("ProvocationService", 10))
@@ -93,7 +94,8 @@ local function toggleRagdoll(model: Model, active: boolean, duration: number?)
 	if active then RagdollRig.EnterRagdoll(model, duration) else RagdollRig.ExitRagdoll(model) end
 end
 
--- 4. Build world first (City Block + Workshop Lab)
+-- 4. Kick off non-blocking face preload, then build world first (City Block + Workshop Lab)
+NpcFaceBuilder.Preload()
 workspace:SetAttribute("CityDayStart",workspace:GetServerTimeNow())
 CityBlockBuilder.Init()
 CityBlockBuilder.Build()

@@ -165,44 +165,44 @@ function MannequinRigSetup.ConfigureTemplate(template: Model): boolean
 	return jointCount >= 15
 end
 
-	local function buildTemplateFromManifest(): Model?
-		local model = Instance.new("Model")
-		model.Name = Manifest.TEMPLATE_NAME
-		local count = #Manifest.LIMBS
-		local completed = 0
-		local success = true
-		local bindable = Instance.new("BindableEvent")
-	
-		for _, limb in Manifest.LIMBS do
-			task.spawn(function()
-				local ok, mp = pcall(function()
-					return InsertService:CreateMeshPartAsync(limb.MeshId, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Precise)
-				end)
-				if not ok or typeof(mp) ~= "Instance" or not mp:IsA("MeshPart") then
-					warn("[MannequinRigSetup] Failed to synthesize limb MeshPart " .. limb.Name .. ":", mp)
-					success = false
-				else
-					mp.Name, mp.Size = limb.Name, limb.Size
-					mp.Material, mp.Color = Enum.Material.SmoothPlastic, Manifest.MANNEQUIN_WHITE
-					mp.CastShadow, mp.Anchored, mp.CanCollide = false, false, limb.Collide
-					for _, attSpec in limb.Attachments do ensureAttachment(mp, attSpec.Name, CFrame.new(attSpec.Pos)) end
-					mp.Parent = model
-				end
-				completed += 1
-				if completed == count then bindable:Fire() end
+local function buildTemplateFromManifest(): Model?
+	local model = Instance.new("Model")
+	model.Name = Manifest.TEMPLATE_NAME
+	local count = #Manifest.LIMBS
+	local completed = 0
+	local success = true
+	local bindable = Instance.new("BindableEvent")
+
+	for _, limb in Manifest.LIMBS do
+		task.spawn(function()
+			local ok, mp = pcall(function()
+				return InsertService:CreateMeshPartAsync(limb.MeshId, Enum.CollisionFidelity.Box, Enum.RenderFidelity.Precise)
 			end)
-		end
-		if completed < count then bindable.Event:Wait() end
-		bindable:Destroy()
-	
-		if not success then
-			model:Destroy()
-			return nil
-		end
-		local hum = Instance.new("Humanoid")
-		hum.RigType, hum.Parent = Enum.HumanoidRigType.R15, model
-		return model
+			if not ok or typeof(mp) ~= "Instance" or not mp:IsA("MeshPart") then
+				warn("[MannequinRigSetup] Failed to synthesize limb MeshPart " .. limb.Name .. ":", mp)
+				success = false
+			else
+				mp.Name, mp.Size = limb.Name, limb.Size
+				mp.Material, mp.Color = Enum.Material.SmoothPlastic, Manifest.MANNEQUIN_WHITE
+				mp.CastShadow, mp.Anchored, mp.CanCollide = false, false, limb.Collide
+				for _, attSpec in limb.Attachments do ensureAttachment(mp, attSpec.Name, CFrame.new(attSpec.Pos)) end
+				mp.Parent = model
+			end
+			completed += 1
+			if completed == count then bindable:Fire() end
+		end)
 	end
+	if completed < count then bindable.Event:Wait() end
+	bindable:Destroy()
+
+	if not success then
+		model:Destroy()
+		return nil
+	end
+	local hum = Instance.new("Humanoid")
+	hum.RigType, hum.Parent = Enum.HumanoidRigType.R15, model
+	return model
+end
 
 function MannequinRigSetup.EnsureTemplate(container: Instance?): Model?
 	local root = container or ReplicatedStorage

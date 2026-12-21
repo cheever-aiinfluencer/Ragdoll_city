@@ -807,6 +807,8 @@ test("AutoAimController gates vehicle locks to explosive/gadget tools and locks 
 	local gui = playerGui:FindFirstChild("AutoAimReticleGui")
 	local root = gui and gui:FindFirstChild("ReticleRoot")
 	assert(root ~= nil, "ReticleRoot should exist")
+	assertEq(#root:GetChildren(), 1, "Outer bracket bars must be hidden; only CenterDot should exist")
+	assert(root:FindFirstChild("CenterDot") ~= nil, "CenterDot should exist")
 	local settledSize = root.Size
 	for _ = 1, 10 do
 		preRender:Fire(0.05)
@@ -1071,6 +1073,115 @@ test("RagdollHandler pre-builds disabled BallSocketConstraints, toggles stumble 
 	assertEq(lLeg.CanQuery, false)
 	assert(lLeg.AssemblyLinearVelocity.Z < -10)
 	handler.Cleanup(model)
+end)
+
+test("NpcFaceBuilder preloads catalog faces without blocking startup and refreshes attached decals on completion", function()
+	local spawnedTasks: { () -> () } = {}
+	local loadCalls = 0
+	local fakeCatalog = {
+		DEFAULT_SMILE = "rbxasset://textures/face.png",
+		AllKeys = { "ClassicSmile", "SeriousScar" },
+		Entries = {
+			ClassicSmile = { Key = "ClassicSmile", Label = "Smile", CatalogId = 332842, DirectTexture = "rbxasset://textures/face.png" },
+			SeriousScar = { Key = "SeriousScar", Label = "Scar", CatalogId = 255827175 },
+		},
+		GetCustomOverride = function() return nil end,
+		GetDefaultKeyForNpc = function() return "SeriousScar" end,
+	}
+	local svcs = {
+		InsertService = {
+			LoadAsset = function(_, id)
+				loadCalls += 1
+				local container = roblox.Instance.new("Model")
+				local d = roblox.Instance.new("Decal")
+				d.Texture = "rbxassetid://" .. tostring(id + 1)
+				d.Parent = container
+				return container
+			end,
+		},
+		Players = { CreateHumanoidModelFromDescription = function() return nil end },
+		ReplicatedStorage = {
+			WaitForChild = function()
+				return { WaitForChild = function() return "FaceCatalog" end }
+			end,
+		},
+	}
+	local function makeSig()
+		return { Connect = function() return { Disconnect = function() end } end }
+	end
+	local fb = loadModuleFromPath("src/server/AI/NpcFaceBuilder.luau", {
+		game = { GetService = function(_, n) return svcs[n] end },
+		require = function() return fakeCatalog end,
+		setmetatable = setmetatable,
+		task = {
+			spawn = function(fn) table.insert(spawnedTasks, fn) end,
+			delay = function() end,
+		},
+	})
+
+	-- Preload queues async fetches without blocking (0 LoadAsset calls yet)
+	fb.Preload()
+	assertEq(#spawnedTasks, 1, "Only non-DirectTexture entry should queue an async task")
+	assertEq(loadCalls, 0, "Preload must not block synchronously on LoadAsset")
+
+	local decalObj: any = nil
+	local headAttrs: { [string]: any } = {}
+	local head: any = {
+		Name = "Head",
+		IsA = function(_, c) return c == "BasePart" or c == "Part" end,
+		FindFirstChild = function(_, nm) return if decalObj and decalObj.Name == nm then decalObj else nil end,
+	}
+	local npcAttrs: { [string]: any } = {}
+	local npc: any = {
+		Name = "TestNpc",
+		Parent = true,
+		Destroying = makeSig(),
+		FindFirstChild = function(_, nm) return if nm == "Head" then head else nil end,
+		FindFirstChildOfClass = function() return nil end,
+		GetAttribute = function(_, k) return npcAttrs[k] end,
+		SetAttribute = function(_, k, v) npcAttrs[k] = v end,
+		GetAttributeChangedSignal = function() return makeSig() end,
+	}
+	local origNew = roblox.Instance.new
+	fb = loadModuleFromPath("src/server/AI/NpcFaceBuilder.luau", {
+		game = { GetService = function(_, n) return svcs[n] end },
+		require = function() return fakeCatalog end,
+		setmetatable = setmetatable,
+		Instance = {
+			new = function(cls)
+				if cls == "Decal" then
+					local d: any = {
+						Name = "Decal", Face = roblox.Enum.NormalId.Front, Texture = "", Color3 = roblox.Color3.new(1, 1, 1),
+						Parent = nil, Destroying = makeSig(),
+						IsA = function(_, c) return c == "Decal" end,
+						GetAttribute = function(_, k) return headAttrs[k] end,
+						SetAttribute = function(_, k, v) headAttrs[k] = v end,
+					}
+					decalObj = d
+					return d
+				end
+				return origNew(cls)
+			end,
+		},
+		task = {
+			spawn = function(fn) table.insert(spawnedTasks, fn) end,
+			delay = function() end,
+		},
+	})
+	table.clear(spawnedTasks)
+	loadCalls = 0
+	fb.Preload()
+	assertEq(#spawnedTasks, 1, "Only non-DirectTexture entry should queue an async task")
+	assertEq(loadCalls, 0, "Preload must not block synchronously on LoadAsset")
+
+	fb.AttachFace(npc, head, "Calm", "Hothead", "Street", false, false)
+	assert(decalObj ~= nil, "Face decal should attach immediately")
+	assertEq(decalObj.Texture, fakeCatalog.DEFAULT_SMILE, "Should display default smile immediately while loading")
+
+	-- Run queued background fetch and confirm live NPC decal refreshes automatically
+	for _, fn in spawnedTasks do fn() end
+	assertEq(loadCalls, 1, "Background task should resolve catalog face once")
+	assertEq(decalObj.Texture, "rbxassetid://255827176", "Attached NPC face should update automatically once resolved")
 end)
 
 -- 6. Module size & syntax guardrails across entire src/
