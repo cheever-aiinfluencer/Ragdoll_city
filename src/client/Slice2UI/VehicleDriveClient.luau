@@ -25,6 +25,7 @@ local velXZ = Vector3.zero
 local wasAirborne = false
 local handbrake = false
 local drifting = false
+local steerInput = 0
 
 local function readControls(seat: VehicleSeat): (number, number)
 	local thr = seat.ThrottleFloat
@@ -80,6 +81,7 @@ local function stepDrive(dt: number)
 	local accel = (mdl:GetAttribute("DriveAccel") :: number?) or 40
 	local turnRate = (mdl:GetAttribute("DriveTurn") :: number?) or 2.50
 	local thr, str = readControls(seat)
+	steerInput = str
 
 	local target = if handbrake then 0 elseif math.abs(thr) > 0.05 then thr * (if thr >= 0 then maxSpd else maxSpd * 0.52) else 0
 	local braking = handbrake or (math.abs(thr) > 0.05 and math.abs(driveSpeed) > 4 and math.sign(thr) ~= math.sign(driveSpeed))
@@ -119,6 +121,14 @@ function VehicleDriveClient.IsDrifting(): boolean
 	return drifting
 end
 
+function VehicleDriveClient.GetSteerInput(): number
+	return steerInput
+end
+
+function VehicleDriveClient.GetActiveModel(): Model?
+	return activeModel
+end
+
 function VehicleDriveClient.SetActiveVehicle(seat: VehicleSeat?, chassis: BasePart?, model: Model?)
 	if hbConn then hbConn:Disconnect(); hbConn = nil end
 	ContextActionService:UnbindAction(ARROW_SINK_ACTION)
@@ -131,7 +141,7 @@ function VehicleDriveClient.SetActiveVehicle(seat: VehicleSeat?, chassis: BasePa
 
 	activeSeat, activeChassis, activeModel = seat, chassis, model
 	activeLV, activeAV, rayParams = nil, nil, nil
-	driveSpeed, velXZ, wasAirborne, handbrake, drifting = 0, Vector3.zero, false, false, false
+	driveSpeed, velXZ, wasAirborne, handbrake, drifting, steerInput = 0, Vector3.zero, false, false, false, 0
 
 	if seat and chassis and model then
 		local lv = chassis:FindFirstChild("DriveVelocity")

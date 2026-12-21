@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local UiTheme = require((script.Parent :: Instance).Parent:WaitForChild("UI"):WaitForChild("UiTheme") :: ModuleScript)
 local VehicleDriveClient = require((script.Parent :: Instance):WaitForChild("VehicleDriveClient") :: ModuleScript)
+local VehicleWheelAnimClient = require((script.Parent :: Instance):WaitForChild("VehicleWheelAnimClient") :: ModuleScript)
 
 type StationDef = { Name: string, Accent: Color3, Tempo: number, Pitches: { number } }
 local STATIONS: { StationDef } = {
@@ -230,7 +231,7 @@ end
 
 function VehicleHudClient.Init()
 	if initialized then return end
-	initialized = true; buildAudio(); buildUi()
+	initialized = true; buildAudio(); buildUi(); VehicleWheelAnimClient.Init()
 	if gui then
 		require(script.Parent.CalledCar)(gui, conns)
 		require(script.Parent.FlipControl)(gui, conns)
@@ -262,7 +263,7 @@ end
 
 function VehicleHudClient.Destroy()
 	if not initialized then return end
-	initialized = false; VehicleDriveClient.Destroy(); ContextActionService:UnbindAction(RADIO_ACTION); ContextActionService:UnbindAction(EXIT_ACTION)
+	initialized = false; VehicleDriveClient.Destroy(); VehicleWheelAnimClient.Destroy(); ContextActionService:UnbindAction(RADIO_ACTION); ContextActionService:UnbindAction(EXIT_ACTION)
 	for _, c in conns do c:Disconnect() end; table.clear(conns)
 	for _, c in charConns do c:Disconnect() end; table.clear(charConns)
 	stopAllAudio()

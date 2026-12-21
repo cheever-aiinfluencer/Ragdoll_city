@@ -243,14 +243,29 @@ function CustomAssetLoader.MountCustomVehicleBody(
 	end
 
 	-- Align the bottom of the custom body bounding box with the wheel contact plane (-targetSize.Y * 0.5)
-	bodyModel.WorldPivot = bbCF
+	-- Use bbCF delta directly so multi-part models with a raised PrimaryPart (e.g. body + separate wheels) stay flush on the road.
 	local targetCenterCF = chassis.CFrame * CFrame.new(0, -targetSize.Y * 0.5 + bbSize.Y * 0.5, 0)
-	bodyModel:PivotTo(targetCenterCF)
+	bodyModel:PivotTo(targetCenterCF * bbCF:ToObjectSpace(bodyModel:GetPivot()))
 	bodyModel.Parent = vehicleModel
 
 	for _, part in parts do
 		makeVisualOnlyPart(part)
-		weldParts(chassis, part)
+		if string.sub(part.Name, 1, 6) == "Wheel_" then
+			local w = Instance.new("Weld")
+			w.Name = "WheelWeld_" .. part.Name
+			w.Part0 = chassis
+			w.Part1 = part
+			local baseC0 = chassis.CFrame:ToObjectSpace(part.CFrame)
+			w.C0 = baseC0
+			w.C1 = CFrame.identity
+			w:SetAttribute("BaseC0", baseC0)
+			w.Parent = part
+			part:SetAttribute("IsSpinWheel", true)
+			part:SetAttribute("IsSteerWheel", part.Name == "Wheel_FL" or part.Name == "Wheel_FR")
+			part:SetAttribute("WheelRadius", math.max(part.Size.Y * 0.5, 0.4))
+		else
+			weldParts(chassis, part)
+		end
 	end
 
 	return true
