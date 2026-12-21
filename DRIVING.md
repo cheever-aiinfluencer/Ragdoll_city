@@ -65,3 +65,32 @@ These server samples complete the combined movement, steering and damage check i
 A fresh two-client session connected successfully and ended with teardownConfirmed true. Multiplayer shots at about 44 studs/s and nonzero yaw repeatedly missed. Diagnostic rays sometimes intersected the target, and later samples identified gantry/clinic cover or no intersection. Repositioning and target replacement introduced additional uncertainty. No reliable combined moving-turning damage sample was obtained in multiplayer. Server-reconstructed firing origins differed from client origins by under 0.002 studs in sampled shots, ruling out material origin drift for those samples. Static shots damaged the staged target and replicated HP 88.3 to client 2. No source fix was made because the multiplayer miss cause was not isolated.
 
 Runtime logs showed the existing PlaytestCopilot localhost 34874 warning, with no gameplay errors in the queried Error-filtered entries. All fixtures were confined to Play. After confirmed multiplayer teardown, clients closed normally. The remaining reopened editor did not exit after CloseMainWindow, so its known process was terminated. No source edits were made in Studio and no cloud save was requested. Process inspection confirmed zero RobloxStudioBeta processes remaining.
+
+## Two-client controlled drive-by verification (322157e)
+
+**Repeated steering hits verified. Moving accuracy was inconsistent.** This supersedes the earlier open steering check. No gameplay changes.
+
+Player1 owned and occupied CitySedan_1.DriverSeat for all seven shots. The temporary controller called the normal VehicleFire begin handler once per pass with keyboard F input data. It tracked the torso at the firing reticle, so this tests aim calculation and damage with controlled inputs. Physical key delivery and manual aim were outside scope. Each Pistol9mm shot passed validation and cooldown and reached UseGun. The trace captured the actual first hit, server motion and immediate ApplyDamage result. Player2 independently read the matching shot timestamp and target health.
+
+| Server time | Pass | Speed (studs/s) | Yaw (rad/s) | Range | First hit | Server HP | Player2 HP |
+|---|---|---:|---:|---:|---|---|---:|
+| 1797817871.524 | Stationary A | 0 | 0 | 61.2 | LeftUpperArm | 100 → 88.3 | 88.3 |
+| 1797817910.154 | Straight A | 32.51 | 0 | 47.2 | Miss | 100 → 100 | 100 |
+| 1797817939.905 | Turn A1 | 28.57 | -0.265 | 52.4 | Miss | 100 → 100 | 100 |
+| 1797817959.474 | Turn A2 | 35.12 | -0.265 | 45.6 | Miss | 100 → 100 | 90.1 later |
+| 1797817982.258 | Turn B1 | 18.88 | -0.371 | 77.5 | LeftLowerArm | 100 → 88.3 | 88.3 |
+| 1797818004.660 | Turn B2 | 20.93 | -0.371 | 77.5 | LeftLowerArm | 100 → 88.3 | 88.3 |
+| 1797818029.888 | Straight B | 30.84 | 0 | 71.8 | Miss | 100 → 100 | 100 |
+
+All arm hits left 74/100 left arm HP and 100 torso HP. A2 had no gun hit or ApplyDamage trace. Both server and observer later showed 90.1 HP with arm and torso HP unchanged. Cause unconfirmed. Excluded from gun damage.
+
+### Reproduction and recommendation
+
+Use a flat temporary road at Y400. Face +X from (-60,401,-12), settle and confirm ownership and agreement. Register a fresh anchored mannequin clone for each pass. All 16 corridor samples reached the target. A placed it at (0,403,0), used full throttle, steer 0.10 after 0.55 s and fired at 1.15 s. B moved it to (22,403,0), steered 0.14 after 0.30 s and fired at 0.95 s. Straight controls used zero steer. The test changed timing and geometry together, so it cannot isolate the effect of speed alone.
+
+Both A turns reproduced a mismatch between the shot direction calculated near the driver and the server origin. A1 client X/Z was (-38.28,-10.66) versus server (-51.08,-11.90), server direction (0.964,-0.006,0.266). A2 was (-34.99,-10.62) versus (-44.13,-11.63), direction (0.957,-0.007,0.288). At X0 both rays pass beyond the torso near Z0. The server origin lagged the client sample by about 12.9 and 9.2 studs. B1/B2 also had offsets but their shallower rays intersected the arm. These samples supersede any inference that origin drift was negligible throughout driving.
+
+For owner review, test bounded server-side reconciliation of seated muzzle position against recent validated vehicle motion, retaining server cover and range checks. Do not trust arbitrary submitted origins. No fix applied.
+
+Server and both client logs included asset 203785492 type mismatch. Server also logged PlaytestCopilot localhost 34874 ConnectFail. Player2 logged a CorePackages React script duration warning. Multiplayer teardown confirmed. Temporary hooks removed from disk and verified absent in Edit. Lune 22/22, Selene clean and Rojo build passed.
+Closed the test editor without saving synced changes to the cloud. Verified zero RobloxStudioBeta processes remaining.
