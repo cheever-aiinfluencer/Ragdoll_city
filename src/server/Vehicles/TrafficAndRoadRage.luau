@@ -287,6 +287,7 @@ local function hookImpact(vehicle: Model)
 		if deps.RagdollRig and type(deps.RagdollRig.EnterRagdoll) == "function" then deps.RagdollRig.EnterRagdoll(model, 3.2, imp, hit) end
 		if deps.LimbDamage and type(deps.LimbDamage.ApplyLimbDamage) == "function" then deps.LimbDamage.ApplyLimbDamage(model, hit, dmg, imp, drv) end
 		if deps.ProvocationService and type(deps.ProvocationService.EmitBark) == "function" then deps.ProvocationService.EmitBark(model, "CarDodge", nil) end
+		if deps.NpcBrain and type(deps.NpcBrain.AlertNearby) == "function" then deps.NpcBrain.AlertNearby(hit.Position, 28, "RagdollHit", drv, model) end
 		if deps.OnStuntEvent then deps.OnStuntEvent(drv, "VehicleHit", { Vehicle = vehicle, Dummy = model, Speed = spd }) end
 		if drv and deps.WantedService and type(deps.WantedService.AddHeat) == "function" then deps.WantedService.AddHeat(drv, 15, "Vehicular Chaos") end
 	end)

@@ -7,6 +7,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
+local NpcGunfire = require(script.Parent.NpcGunfire)
+local Repopulation = require(script.Parent.GangRepopulation)
 
 export type GangPatrolDeps = {
 	DummySpawner: any?, NpcBrain: any?, ProvocationService: any?,
@@ -152,16 +154,15 @@ local function canFight(): boolean
 	local st = if sr and type(sr.GetState) == "function" then sr.GetState() else nil
 	return (not st or st.Hostility ~= "Peaceful") and workspace:GetAttribute("SandboxHostility") ~= "Peaceful"
 end
-local function resolveAttackerChar(model: Model, origin: Vector3): Model?
-	local uid = model:GetAttribute("LastAttackerUserId") or model:GetAttribute("GrabbedByUserId")
+local function resolveAttackerChar(model: Model, _origin: Vector3, now: number): Model?
+	local grabbed = model:GetAttribute("GrabbedByUserId")
+	local lastAt = tonumber(model:GetAttribute("LastAttackerAt")) or -99
+	local uid = if typeof(grabbed) == "number" then grabbed
+		elseif (now - lastAt) <= 3.0 then model:GetAttribute("LastAttackerUserId")
+		else nil
 	local byId = if typeof(uid) == "number" then Players:GetPlayerByUserId(uid) else nil
 	if byId and byId.Character then return byId.Character end
-	local best: Model?, bestD = nil, 48
-	for _, plr in Players:GetPlayers() do
-		local r = getRoot(plr.Character)
-		if plr.Character and r and (r.Position - origin).Magnitude < bestD then best, bestD = plr.Character, (r.Position - origin).Magnitude end
-	end
-	return best
+	return nil
 end
 
 local function shoveRival(attacker: MemberRec, victim: MemberRec, aRoot: BasePart, vRoot: BasePart, now: number)
@@ -176,6 +177,7 @@ local function shoveRival(attacker: MemberRec, victim: MemberRec, aRoot: BasePar
 	elseif depsRef.RagdollRig and type(depsRef.RagdollRig.EnterRagdoll) == "function" then depsRef.RagdollRig.EnterRagdoll(victim.Model, 2.2, imp * math.clamp(vRoot.AssemblyMass, 1, 20)) end
 	if not vRoot.Anchored then vRoot:ApplyImpulse(imp * math.clamp(vRoot.AssemblyMass, 1, 22)) end
 	if depsRef.NpcBrain and type(depsRef.NpcBrain.TriggerAggro) == "function" then depsRef.NpcBrain.TriggerAggro(attacker.Model, victim.Model) end
+	if depsRef.NpcBrain and depsRef.NpcBrain.AlertNearby then depsRef.NpcBrain.AlertNearby(vRoot.Position,26,"Fight",attacker.Model,victim.Model) end
 end
 
 local function stepGangLoop()
@@ -187,11 +189,13 @@ local function stepGangLoop()
 		if not root or not hum then continue end
 		local rag, hitAt, fighting = isRagdolled(rec.Model), tonumber(rec.Model:GetAttribute("LastHitAt")) or 0, rec.Model:GetAttribute("Mood") == "Fighting"
 		local brawlHit = (now - (tonumber(rec.Model:GetAttribute("LastGangBrawlAt")) or -99)) < 2.0
-		local explicit = rec.Model:GetAttribute("LastAttackerUserId") ~= nil or rec.Model:GetAttribute("GrabbedByUserId") ~= nil
+		local lastAttackerAt = tonumber(rec.Model:GetAttribute("LastAttackerAt")) or -99
+		local recentAttacker = rec.Model:GetAttribute("LastAttackerUserId") ~= nil and (now - lastAttackerAt) <= 3.0
+		local explicit = recentAttacker or rec.Model:GetAttribute("GrabbedByUserId") ~= nil
 		local hurt = hum.Health < rec.LastHealth - 0.5 or hitAt > rec.LastHitAt or (rag and not rec.WasRagdolled) or (fighting and not rec.WasFighting)
 		rec.LastHealth, rec.LastHitAt, rec.WasRagdolled, rec.WasFighting = hum.Health, math.max(rec.LastHitAt, hitAt), rag, fighting
-		if hurt and now >= rec.NextAlertAt and (explicit or not brawlHit) then
-			local attacker = resolveAttackerChar(rec.Model, root.Position)
+		if hurt and now >= rec.NextAlertAt and explicit and not brawlHit then
+			local attacker = resolveAttackerChar(rec.Model, root.Position, now)
 			if attacker then
 				rec.NextAlertAt = now + ALERT_CD
 				local barked = false
@@ -206,20 +210,36 @@ local function stepGangLoop()
 	end
 	for _, a in members do
 		local aRoot, aHum = getRoot(a.Model), a.Model:FindFirstChildOfClass("Humanoid")
-		if not aRoot or not aHum or aHum.Health <= 0 or isRagdolled(a.Model) then continue end
+		if not aRoot or not aHum or aHum.Health <= 0 or isRagdolled(a.Model) or a.Model:GetAttribute("IsFrozen")
+			or a.Model:GetAttribute("IsKnockedOut") or a.Model:GetAttribute("GrabbedByUserId")
+			or a.Model:GetAttribute("Mood")=="Fighting" or a.Model:GetAttribute("Mood")=="Chasing" then continue end
 		local best: MemberRec?, bestRoot: BasePart?, bestD = nil, nil, RIVAL_RADIUS
 		for _, b in members do
-			local bRoot = if b.Gang.Id ~= a.Gang.Id then getRoot(b.Model) else nil
+			local bHum=b.Model:FindFirstChildOfClass("Humanoid")
+			local bRoot = if b.Gang.Id ~= a.Gang.Id and bHum and bHum.Health>0 and not isRagdolled(b.Model)
+				and not b.Model:GetAttribute("IsKnockedOut") and not b.Model:GetAttribute("IsFrozen") then getRoot(b.Model) else nil
 			local d = if bRoot then (bRoot.Position - aRoot.Position).Magnitude else math.huge
 			if d < bestD then best, bestRoot, bestD = b, bRoot, d end
 		end
 		if best and bestRoot then
 			emitGangBark(a, a.Gang.RivalLines, now)
-			if bestD <= BRAWL_RANGE then shoveRival(a, best, aRoot, bestRoot, now) else aHum:MoveTo(bestRoot.Position) end
+			if bestD <= BRAWL_RANGE and NpcGunfire.HasLineOfSight(aRoot.Position,best.Model,bestRoot,{a.Model}) then
+				shoveRival(a, best, aRoot, bestRoot, now)
+			elseif depsRef.NpcBrain then depsRef.NpcBrain.TriggerAggro(a.Model,best.Model) end
 		end
 	end
 end
 
+local function spawnMember(gang: GangSpec, index: number, cf: CFrame): Model?
+	local npc=depsRef.DummySpawner.SpawnDummy("Hothead",cf,"Street")
+	if npc then
+		dressGangMember(npc,gang); npc:SetAttribute("GangLeader",index==1)
+		local hum=npc:FindFirstChildOfClass("Humanoid")
+		table.insert(members,{Model=npc,Gang=gang,LastHealth=if hum then hum.Health else 100,LastHitAt=0,
+			WasRagdolled=false,WasFighting=false,NextBarkAt=0,NextShoveAt=0,NextAlertAt=0})
+	end
+	return npc
+end
 local function spawnAllGangs(gen: number)
 	local spawner = depsRef.DummySpawner
 	if gen ~= spawnGen or not spawner or type(spawner.SpawnDummy) ~= "function" then return end
@@ -234,18 +254,14 @@ local function spawnAllGangs(gen: number)
 		end
 		for index, cf in gang.Spawns do
 			if type(spawner.GetActiveDummies) == "function" and #spawner.GetActiveDummies() >= GameConfig.Limits.MaxActiveDummies then break end
-			local npc = spawner.SpawnDummy("Hothead", cf, "Street")
-			if npc and npc:IsA("Model") then
-				dressGangMember(npc, gang)
-				npc:SetAttribute("GangLeader", index == 1)
-				local hum = npc:FindFirstChildOfClass("Humanoid")
-				table.insert(members, { Model = npc, Gang = gang, LastHealth = if hum then hum.Health else 100, LastHitAt = 0, WasRagdolled = false, WasFighting = false, NextBarkAt = 0, NextShoveAt = 0, NextAlertAt = 0 })
-			end
+			local npc = spawnMember(gang,index,cf)
+			if npc then Repopulation.Watch(npc,spawner,function() return spawnMember(gang,index,cf) end) end
 		end
 	end
 end
 
 function GangPatrolService.ClearAll()
+	Repopulation.Reset()
 	spawnGen += 1
 	local ds, vf = depsRef.DummySpawner, depsRef.VehicleFactory
 	for i = #members, 1, -1 do
@@ -259,6 +275,7 @@ function GangPatrolService.ClearAll()
 	table.clear(members); table.clear(vehicles)
 end
 function GangPatrolService.Init(deps: GangPatrolDeps?)
+	Repopulation.Reset()
 	depsRef = deps or {}
 	spawnGen += 1; local gen = spawnGen
 	task.delay(STARTUP_DELAY_SEC, function() spawnAllGangs(gen) end)

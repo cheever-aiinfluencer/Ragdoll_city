@@ -14,6 +14,9 @@ local NpcAnimator = require((script.Parent :: Instance):WaitForChild("NpcAnimato
 local CityLife = require(script.Parent.CityLife)
 local NpcGunfire = require((script.Parent :: Instance):WaitForChild("NpcGunfire") :: ModuleScript)
 local ShotResponse = require((script.Parent :: Instance):WaitForChild("ShotResponse") :: ModuleScript)
+local Navigation = require(script.Parent.NpcNavigation)
+local MedicRescue = require(script.Parent.MedicRescue)
+local Pursuit = require(script.Parent.NpcPursuit)
 
 export type NpcBrainDeps = {
 	DummySpawner: { [string]: any }?, RagdollRig: { [string]: any }?, LimbDamage: { [string]: any }?,
@@ -31,7 +34,6 @@ type BrainRecord = {
 
 local AI_TICK_SEC, FLEE_SEC, COMBAT_SEC, MELEE_CD = 0.2, 6.0, 14.0, 1.35
 local COP_RANGE = 6.5
-local CITIZEN_FIGHT_CHANCE = 0.30
 local LIMBS: { Types.LimbId } = { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
 local DISTRICT_GOALS: { [string]: { StreetGoal } } = {
@@ -122,6 +124,12 @@ local DISTRICT_GOALS: { [string]: { StreetGoal } } = {
 		{ Pos = Vector3.new(236, 2, 294), LookAt = Vector3.new(200, 2, 294) },
 		{ Pos = Vector3.new(304, 2, 268), LookAt = Vector3.new(260, 2, 268) },
 	},
+	Harbor = {
+		{Pos=Vector3.new(-72,4,363),LookAt=Vector3.new(-72,4,387)},
+		{Pos=Vector3.new(-30,4,363),LookAt=Vector3.new(-30,4,347)},
+		{Pos=Vector3.new(17,4,363),LookAt=Vector3.new(17,4,385)},
+		{Pos=Vector3.new(62,4,363),LookAt=Vector3.new(62,4,387)},
+	},
 	EastDocks = {
 		{ Pos = Vector3.new(334, 2, -96), LookAt = Vector3.new(380, 2, -96) },
 		{ Pos = Vector3.new(364, 2, -22), LookAt = Vector3.new(410, 2, -22) },
@@ -151,6 +159,7 @@ local DISTRICT_CENTERS: { { Name: string, Center: Vector3 } } = {
 	{ Name = "Overpass", Center = Vector3.new(208, 2, 0) },
 	{ Name = "NorthBlvd", Center = Vector3.new(0, 2, -212) },
 	{ Name = "SouthBlvd", Center = Vector3.new(0, 2, 286) },
+	{ Name = "Harbor", Center = Vector3.new(0, 4, 363) },
 	{ Name = "EastDocks", Center = Vector3.new(396, 2, 46) },
 	{ Name = "WestPrecinct", Center = Vector3.new(-396, 2, 24) },
 }
@@ -198,6 +207,11 @@ local function isGang(model: Model): boolean
 end
 
 local function setState(rec: BrainRecord, state: Types.NpcMood, duration: number?)
+	if rec.State ~= state then
+		Navigation.Cancel(rec.Model)
+		if state ~= "Chasing" and state ~= "Fighting" then Pursuit.Cancel(rec.Model) end
+		if state ~= "Reviving" then MedicRescue.Cancel(rec.Model) end
+	end
 	rec.State, rec.StateUntil = state, if duration then os.clock() + duration else 0
 	rec.Model:SetAttribute("Mood", state)
 	NpcAppearanceBuilder.SetFaceMood(rec.Model, state)
@@ -233,6 +247,7 @@ local function classifyDistrict(model: Model): string
 	local p = r.Position
 	if p.X >= 300 then return "EastDocks" end
 	if p.X <= -300 then return "WestPrecinct" end
+	if p.Z>=330 then return "Harbor" end
 	if p.Z <= -130 then return "NorthBlvd" end
 	if p.Z >= 230 then return "SouthBlvd" end
 	if p.X >= 140 then return if p.Y >= 10 then "OverpassDeck" else "Overpass" end
@@ -302,14 +317,14 @@ local function pickStreetGoal(rec: BrainRecord, root: BasePart, now: number)
 	end
 
 	local pool = DISTRICT_GOALS[rec.HomeDistrict] or DISTRICT_GOALS.MainStreet
-	local chosenIdx = math.random(1, #pool)
-	for _ = 1, 5 do
-		local idx = math.random(1, #pool)
-		if idx ~= rec.GoalIndex and (pool[idx].Pos - root.Position).Magnitude >= 10 then
-			chosenIdx = idx
-			break
-		end
+	local nearby: {number} = {}
+	local chosenIdx, nearest = 1, math.huge
+	for idx, point in pool do
+		local distance=(point.Pos-root.Position).Magnitude
+		if distance<nearest then chosenIdx,nearest=idx,distance end
+		if idx~=rec.GoalIndex and distance>=10 and distance<=75 then table.insert(nearby,idx) end
 	end
+	if #nearby>0 then chosenIdx=nearby[math.random(#nearby)] end
 	rec.GoalIndex = chosenIdx
 	local g = pool[chosenIdx]
 	local jitter = Vector3.new((math.random() - 0.5) * 3.0, 0, (math.random() - 0.5) * 2.0)
@@ -334,13 +349,14 @@ local function stepStroll(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 			rec.Model:SetAttribute("HomeDistrict", "MainStreet")
 			rec.GoalPos = nil
 		else
-			hum:MoveTo(exitPos)
+			Navigation.MoveTo(rec.Model, hum, exitPos, now)
 		end
 		return
 	end
 
 	if rec.State == "Idle" then
 		if now < rec.IdleUntil then
+			hum:MoveTo(root.Position)
 			if root.AssemblyLinearVelocity.Magnitude < 1.2 then
 				faceLookAt(root, rec.GoalLookAt)
 			end
@@ -370,7 +386,9 @@ local function stepStroll(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 		setState(rec, "Idle")
 		return
 	end
-	hum:MoveTo(goal)
+	if not Navigation.MoveTo(rec.Model, hum, goal, now) then
+		rec.GoalPos=nil; rec.IdleUntil=now+1+math.random()*2; setState(rec,"Idle")
+	end
 end
 
 local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: number)
@@ -387,24 +405,29 @@ local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 	end
 
 	local offset = tRoot.Position - root.Position
+	if not target:IsA("Model") then rec.Target=nil; setState(rec,"Stroll"); return end
+	local pursuitGoal, visible = Pursuit.Observe(rec.Model, target, root, tRoot, now)
+	if not pursuitGoal then rec.Target=nil; setState(rec,"Stroll"); return end
+	if not visible then Navigation.MoveTo(rec.Model,hum,pursuitGoal,now); return end
 	local dist = offset.Magnitude
 	local range = if rec.Archetype == "Cop" then COP_RANGE else GameConfig.Melee.PunchRangeStuds
 
 	-- Armed NPCs (Cops, SWAT, Juggernauts, Gang members) open fire at medium/long range with cover-respecting raycasts.
-	local gunProf = NpcGunfire.GetProfile(rec.Model)
+	local gunProf = if Pursuit.CanFire(rec.Model,target,now) then NpcGunfire.GetProfile(rec.Model) else nil
 	if gunProf and dist > range + 2 and dist <= gunProf.Range and target:IsA("Model") then
 		local muzzleOrigin = root.Position + Vector3.new(0, 1.1, 0)
 		local hasLos = NpcGunfire.HasLineOfSight(muzzleOrigin, target, tRoot, { rec.Model })
 		if hasLos then
 			local holdRange = math.min(gunProf.Range * 0.72, 46)
 			if dist <= holdRange then
+				Navigation.Cancel(rec.Model)
 				hum:MoveTo(root.Position)
 				local flatLook = Vector3.new(tRoot.Position.X, root.Position.Y, tRoot.Position.Z)
 				if (flatLook - root.Position).Magnitude > 0.2 then
 					root.CFrame = CFrame.lookAt(root.Position, flatLook)
 				end
 			else
-				hum:MoveTo(tRoot.Position)
+				Navigation.MoveTo(rec.Model, hum, tRoot.Position, now)
 			end
 			if now >= rec.NextActionTime then
 				local onDummyHit = function(hitDummy: Model, _hitPart: BasePart, dmg: number, impulse: Vector3)
@@ -424,7 +447,8 @@ local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 		end
 	end
 
-	if dist > range then hum:MoveTo(tRoot.Position); return end
+	if dist > range then Navigation.MoveTo(rec.Model, hum, tRoot.Position, now); return end
+	Navigation.Cancel(rec.Model); hum:MoveTo(root.Position)
 	if now < rec.NextActionTime then return end
 	rec.NextActionTime = now + MELEE_CD
 
@@ -505,7 +529,7 @@ local function tickAll(now: number)
 	local hostility = getHostility()
 	local friendlyFire = isGangFriendlyFire()
 	for model, rec in brains do
-		if not model.Parent then NpcAnimator.Detach(model); brains[model] = nil; continue end
+		if not model.Parent then NpcBrain.UnregisterNpc(model); continue end
 		local root, hum = getRoot(model), model:FindFirstChildOfClass("Humanoid")
 		if not root or not hum then continue end
 		if model:GetAttribute("CityGreeter") then continue end
@@ -514,9 +538,18 @@ local function tickAll(now: number)
 		if syncTransient(rec, hum.Health <= 0 or model:GetAttribute("IsKnockedOut") == true, "Downed") then continue end
 		if syncTransient(rec, model:GetAttribute("GrabbedByUserId") ~= nil, "Grabbed") then continue end
 		if syncTransient(rec, ragdolled, "Ragdolled") then continue end
-		if model:GetAttribute("IsFrozen") then continue end
+		if model:GetAttribute("IsFrozen") then Navigation.Cancel(model); MedicRescue.Cancel(model); hum:MoveTo(root.Position); continue end
 		local dazedUntil = model:GetAttribute("SerumDazedUntil")
-		syncTransient(rec, typeof(dazedUntil) == "number" and dazedUntil > now, "SerumDazed")
+		if syncTransient(rec, typeof(dazedUntil) == "number" and dazedUntil > now, "SerumDazed") then hum:MoveTo(root.Position); continue end
+		if (rec.State=="Idle" or rec.State=="Stroll") and (tonumber(model:GetAttribute("BeingStabilizedUntil")) or 0) > now then
+			Navigation.Cancel(model); hum:MoveTo(root.Position); continue
+		end
+		if rec.Archetype=="Medic" and (rec.State=="Idle" or rec.State=="Stroll" or rec.State=="Reviving") then
+			if MedicRescue.Step(model,root,hum,now,depsRef) then
+				if rec.State~="Reviving" then setState(rec,"Reviving") end
+				continue
+			elseif rec.State=="Reviving" then setState(rec,"Stroll") end
+		end
 		if (rec.State=="Idle" or rec.State=="Stroll") and CityLife.step(model,root,hum,now,faceLookAt) then continue end
 		if hostility == "Peaceful" and (rec.State == "Fighting" or rec.State == "Chasing") then
 			rec.Target = nil; setState(rec, "Stroll")
@@ -554,7 +587,7 @@ local function tickAll(now: number)
 			else
 				local away = root.Position - (rec.ThreatOrigin or Vector3.zero)
 				local dir = if away.Magnitude > 0.5 then away.Unit else root.CFrame.LookVector
-				hum:MoveTo(root.Position + Vector3.new(dir.X, 0, dir.Z) * 18)
+				Navigation.MoveTo(model, hum, root.Position + Vector3.new(dir.X, 0, dir.Z) * 18, now)
 			end
 		elseif rec.State == "Fighting" or rec.State == "Chasing" then
 			stepCombat(rec, root, hum, now)
@@ -562,19 +595,6 @@ local function tickAll(now: number)
 			stepStroll(rec, root, hum, now)
 		end
 	end
-end
-
-local function findNearestPlayerChar(origin: Vector3, maxDist: number): Model?
-	local best: Model?, bestD = nil, maxDist
-	for _, p in Players:GetPlayers() do
-		local char = p.Character
-		local r = getRoot(char)
-		if char and r then
-			local d = (r.Position - origin).Magnitude
-			if d < bestD then best, bestD = char, d end
-		end
-	end
-	return best
 end
 
 function NpcBrain.RegisterNpc(model: Model, archetype: string)
@@ -587,7 +607,7 @@ function NpcBrain.RegisterNpc(model: Model, archetype: string)
 	local rec: BrainRecord = {
 		Model = model, Archetype = archetype :: Types.NpcArchetype,
 		State = if startIdle then "Idle" else "Stroll", HomeDistrict = homeDistrict,
-		Brave = math.random() < CITIZEN_FIGHT_CHANCE,
+		Brave = archetype == "Hothead",
 		StrollSpeed = strollSpeed, JogSpeed = jogSpeed, PanicSpeed = panicSpeed,
 		GoalPos = nil, GoalLookAt = nil, GoalIndex = math.random(1, #pool), GoalDeadline = 0,
 		IdleUntil = if startIdle then os.clock() + 1.5 + math.random() * 3.0 else 0,
@@ -606,6 +626,7 @@ function NpcBrain.RegisterNpc(model: Model, archetype: string)
 end
 
 function NpcBrain.UnregisterNpc(model: Model)
+	Navigation.Cancel(model); MedicRescue.Cancel(model); Pursuit.Cancel(model)
 	NpcAnimator.Detach(model)
 	brains[model] = nil
 end
@@ -613,7 +634,8 @@ end
 function NpcBrain.TriggerAggro(npc: Model, target: Instance)
 	if getHostility() == "Peaceful" then return end
 	local rec = brains[npc]
-	if not rec or isRagdolled(npc) then return end
+	local hum=npc:FindFirstChildOfClass("Humanoid")
+	if not rec or not hum or hum.Health<=0 or isRagdolled(npc) or npc:GetAttribute("IsKnockedOut") or npc:GetAttribute("IsFrozen") then return end
 	if not isGangFriendlyFire() and target:IsA("Model") and target:GetAttribute("IsDummy") == true then
 		if isPolice(rec) and (target:GetAttribute("Archetype") == "Cop" or target:GetAttribute("IsSwat") == true or target:GetAttribute("IsJuggernaut") == true) then
 			return
@@ -641,7 +663,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 	local isCrime = threatType == "Fight" or threatType == "Assault" or threatType == "RagdollHit"
 		or threatType == "Fire" or threatType == "Explosion" or threatType == "GunShot"
 	local resolvedInstigator: Instance? = if instigator and instigator:IsA("Player") then instigator.Character else instigator
-	local actor = resolvedInstigator or (if isCrime then findNearestPlayerChar(origin, math.max(radius * 1.4, 48)) else nil)
+	local actor = resolvedInstigator
 	local gunshot = threatType == "GunShot"
 	if gunshot and actor and ShotResponse.isRepeat(actor, origin, victim) then return end
 	local shooterRoot = if gunshot and actor then getRoot(actor) else nil
@@ -667,13 +689,14 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 	for model, rec in brains do
 		if model == actor or not model.Parent or model:GetAttribute("IsFrozen") or model:GetAttribute("IsKnockedOut") then continue end
 		local role=model:GetAttribute("CityRole")
-		if role=="Burger" or role=="Donuts" or role=="Pawn" or role=="Medic" then continue end
+		if role=="Burger" or role=="Donuts" or role=="Pawn" then continue end
 		local root = getRoot(model)
 		if not root then continue end
 		local dist = (root.Position - origin).Magnitude
 		-- One capped response for witnesses near either end of a shot.
 		if shooterRoot then dist = math.min(dist, (root.Position - danger).Magnitude) end
 		if dist <= effectiveRadius or (victim ~= nil and model == victim) then
+			if isPolice(rec) and actor and (gunshot or threatType=="Explosion") then model:SetAttribute("ArmedResponseUntil",os.clock()+COMBAT_SEC) end
 			table.insert(candidates, { Model = model, Rec = rec, Dist = dist })
 		end
 	end
@@ -712,6 +735,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 
 		-- Cap bystander reactions: up to 2 nearby patrol Cops (<= 38 studs on gunfire/crimes), 1 nearby citizen defender (<= 14 studs), 2 fleeing citizens (<= 18 studs).
 		if isPolice(rec) and isCrime and actor then
+			if rec.Target==actor then rec.StateUntil=os.clock()+COMBAT_SEC end
 			local isSpecial = model:GetAttribute("IsSwat") == true or model:GetAttribute("IsJuggernaut") == true
 			local copDistLimit = if threatType == "GunShot" or threatType == "Explosion" then 40 else 28
 			if isSpecial or (activePatrolCops + copsRecruited < 2 and dist <= copDistLimit) then
@@ -734,6 +758,7 @@ function NpcBrain.AlertNearby(origin: Vector3, radius: number, threatType: strin
 			if dist < bestWitnessD then bestWitness, bestWitnessD = model, dist end
 		elseif ((not isPolice(rec) and not isGang(model)) or threatType == "Explosion" or threatType == "Fire") and dist <= 18 and bystandersFled < 2 then
 			rec.ThreatOrigin = danger
+			rec.StateUntil=os.clock()+FLEE_SEC
 			if rec.State ~= "Panicking" then
 				setState(rec, "Panicking", FLEE_SEC)
 				bystandersFled += 1

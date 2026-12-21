@@ -132,6 +132,15 @@ function LimbDamage.ApplyLimbDamage(
 		impulse=(impulse or Vector3.new(-9,16,-15))*1.4
 	end
 	local dmg = math.max(0, amount)
+	if dmg > 0 then
+		if attacker then
+			model:SetAttribute("LastAttackerUserId", attacker.UserId)
+			model:SetAttribute("LastAttackerAt", os.clock())
+		else
+			model:SetAttribute("LastAttackerUserId", nil)
+			model:SetAttribute("LastAttackerAt", nil)
+		end
+	end
 	local limbId, hitPart = resolveLimb(partOrLimb)
 	local newHp = math.max(0, state.hp[limbId] - dmg)
 	state.hp[limbId] = newHp
@@ -223,6 +232,8 @@ function LimbDamage.HealDummy(model: Model)
 	end
 	state.isKnockedOut, state.fracturedCount = false, 0
 	model:SetAttribute("LastHitKind", nil)
+	model:SetAttribute("LastAttackerUserId", nil)
+	model:SetAttribute("LastAttackerAt", nil)
 	state.humanoid.Health = state.humanoid.MaxHealth
 	state.humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.DisplayWhenDamaged
 	syncMobility(state)

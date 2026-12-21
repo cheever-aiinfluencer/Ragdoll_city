@@ -8,7 +8,7 @@ local GameConfig, Remotes = require(Shared:WaitForChild("GameConfig")), require(
 local Types = require(Shared:WaitForChild("Types"))
 
 export type SpatialVoiceDeps = { GetPitchScale: (() -> number)? }
-type CacheEntry = { Slots: { AudioTextToSpeech }, State: "Loading" | "Ready", LastUsed: number }
+type CacheEntry = { Slots: { AudioTextToSpeech }, State: "Loading" | "Ready" | "Failed", LastUsed: number }
 type QueuedSpeech = {
 	DummyId: string,
 	Head: BasePart,
@@ -24,7 +24,7 @@ type QueuedSpeech = {
 }
 
 local MAX_CONCURRENT, QUEUE_GAP, QUEUE_MAX_AGE = 1, 0.15, 1.8
-local MAX_CACHE, MAX_SLOTS, TTS_VOL, BUBBLE_NAME, CACHE_NAME, BUBBLE_DIST = 180, 2, 2.8, "NpcVoiceBubble", "NpcTtsCache", 38
+local MAX_CACHE, TTS_VOL, BUBBLE_NAME, CACHE_NAME, BUBBLE_DIST = 180, 0.9, "NpcVoiceBubble", "NpcTtsCache", 38
 local rgb, u2, v2, v3 = Color3.fromRGB, UDim2.fromOffset, Vector2.new, Vector3.new
 local PRIO: { [string]: number } = {
 	Cop = 4,
@@ -241,63 +241,74 @@ local function playSlot(tts: AudioTextToSpeech, head: BasePart, pScale: number, 
 	local conn: RBXScriptConnection? = nil
 	local finished = false
 	local release: (() -> ())? = nil
-	local function done()
+	local emitter: AudioEmitter? = nil
+	local wire: Wire? = nil
+	local gone: RBXScriptConnection? = nil
+	local function cleanup()
 		if finished then return end
 		finished = true
 		if release then release() end
 		if conn then conn:Disconnect(); conn = nil end
+		if gone then gone:Disconnect(); gone=nil end
+		pcall(function() tts:Pause(); tts.TimePosition = 0 end)
+		if wire then wire:Destroy() end
+		if emitter then emitter:Destroy() end
+	end
+	local function done()
+		if finished then return end
+		cleanup()
 		onDone()
 	end
 	local ok = pcall(function()
 		for _, c in tts:GetChildren() do if c:IsA("Wire") then c:Destroy() end end
 		tts.Volume = TTS_VOL; local tp = pitchSemis(pScale); if math.abs(tts.Pitch - tp) > 0.05 then tts.Pitch = tp end
 		local em: AudioEmitter = mk("AudioEmitter", { Name = "NpcVoiceEmitter" }, head)
+		emitter=em
 		pcall(function() (em :: any).AcousticSimulationEnabled = false end)
-		pcall(function() em:SetDistanceAttenuation({ [0] = 1, [GameConfig.Voice.VoiceRollOffMin] = 1, [48] = 0.85, [85] = 0.35, [GameConfig.Voice.VoiceRollOffMax] = 0 }) end)
-		local wire: Wire = mk("Wire", { SourceInstance = tts, TargetInstance = em }, tts)
+		em:SetDistanceAttenuation({ [0] = 1, [GameConfig.Voice.VoiceRollOffMin] = 1, [48] = 0.45, [85] = 0.12, [GameConfig.Voice.VoiceRollOffMax] = 0 })
+		wire = mk("Wire", { SourceInstance = tts, TargetInstance = em }, tts)
+		gone=head.Destroying:Once(done)
 		tts.TimePosition = 0
 		local okE, c = pcall(function() return tts.Ended:Once(done) end)
 		if okE and typeof(c) == "RBXScriptConnection" then conn = c end
 		tts:Play()
 		if not finished and head and workspace.CurrentCamera and (workspace.CurrentCamera.CFrame.Position-head.Position).Magnitude < 75 then release = Mix.speech() end
-		task.delay(dur, done); Debris:AddItem(em, dur + 1); Debris:AddItem(wire, dur + 1)
+		local length=tts.TimeLength
+		task.delay(if length>0 then math.clamp(length+.35,.5,8) else dur, done)
 	end)
-	if not ok and conn then conn:Disconnect(); conn = nil end
+	if not ok then cleanup() end
 	return ok
 end
 
-local function finishEntry(entry: CacheEntry, folder: Folder, vid: string, text: string, head: BasePart, role: string, pScale: number, dur: number, hit: boolean, fb: boolean, turnId: number, onDone: () -> ())
-	if turnId ~= currentTurnId then onDone(); return end
+local function finishEntry(entry: CacheEntry, folder: Folder, head: BasePart, role: string, pScale: number, dur: number, hit: boolean, turnId: number, onDone: () -> ())
+	if turnId ~= currentTurnId or not head.Parent then onDone(); return end
 	entry.LastUsed = os.clock()
 	for _, slot in entry.Slots do
 		if slot.Parent == folder and not slot.IsPlaying then
 			if playSlot(slot, head, pScale, dur, onDone) then st.TtsPlayCount += 1; if hit then st.CacheHitCount += 1 end; syncStats()
-			elseif fb then playFallback(head, role, pScale, onDone) else onDone() end
+			else playFallback(head, role, pScale, onDone) end
 			return
 		end
 	end
-	if #entry.Slots < MAX_SLOTS then
-		local ex = createTts(folder, vid, text, pScale)
-		if ex then
-			table.insert(entry.Slots, ex)
-			task.spawn(function()
-				local ok, r = pcall(function() return ex:LoadAsync() end)
-				if turnId == currentTurnId and ok and (r ~= Enum.AssetFetchStatus.Failure or ex.IsLoaded) and playSlot(ex, head, pScale, dur, onDone) then
-					st.TtsPlayCount += 1; st.CacheHitCount += 1; syncStats()
-				else onDone() end
-			end); return
-		end
-	end
-	onDone()
+	playFallback(head, role, pScale, onDone)
 end
 
 local function loadEntry(folder: Folder, vid: string, text: string, pScale: number): (CacheEntry?, AudioTextToSpeech?)
 	local key = vid .. "|" .. text; evictIfFull()
+	if st.CachedCount>=MAX_CACHE then return nil,nil end
 	local tts = createTts(folder, vid, text, pScale); if not tts then return nil, nil end
 	local entry: CacheEntry = { Slots = { tts }, State = "Loading", LastUsed = os.clock() }
 	ttsCache[key] = entry; st.CachedCount += 1; syncStats()
+	task.delay(2.5,function()
+		if ttsCache[key]==entry and entry.State=="Loading" then
+			entry.State="Failed"
+			ttsCache[key]=nil; st.CachedCount=math.max(0,st.CachedCount-1)
+			tts:Destroy(); syncStats()
+		end
+	end)
 	local ok, r = pcall(function() return tts:LoadAsync() end)
-	if not ok or (r == Enum.AssetFetchStatus.Failure and not tts.IsLoaded) then
+	if not ok or not tts.Parent or ttsCache[key]~=entry or (r ~= Enum.AssetFetchStatus.Success and not tts.IsLoaded) then
+		entry.State = "Failed"
 		if ttsCache[key] == entry then ttsCache[key] = nil; st.CachedCount = math.max(0, st.CachedCount - 1) end
 		tts:Destroy(); syncStats(); return nil, nil
 	end
@@ -309,18 +320,27 @@ local function playSpatialTTS(head: BasePart, role: string, vid: string, text: s
 	local key = vid .. "|" .. text; local entry = ttsCache[key]
 	if entry and (#entry.Slots == 0 or entry.Slots[1].Parent ~= folder) then ttsCache[key] = nil; st.CachedCount = math.max(0, st.CachedCount - 1); entry = nil end
 	if entry then
-		if entry.State == "Ready" then finishEntry(entry, folder, vid, text, head, role, pScale, dur, true, true, turnId, onDone); return end
+		if entry.State == "Ready" then finishEntry(entry, folder, head, role, pScale, dur, true, turnId, onDone); return end
 		task.spawn(function()
 			local dl = os.clock() + 2.5; while entry.State == "Loading" and os.clock() < dl do task.wait(0.05) end
 			if turnId == currentTurnId and entry.State == "Ready" and entry.Slots[1] and entry.Slots[1].Parent == folder then
-				finishEntry(entry, folder, vid, text, head, role, pScale, dur, true, false, turnId, onDone)
-			else onDone() end
+				finishEntry(entry, folder, head, role, pScale, dur, true, turnId, onDone)
+			elseif turnId==currentTurnId then playFallback(head,role,pScale,onDone) else onDone() end
 		end); return
 	end
+	local loading=true
+	task.delay(2.6,function()
+		if loading and turnId==currentTurnId then
+			loading=false; currentTurnId+=1
+			playFallback(head,role,pScale,onDone)
+		end
+	end)
 	task.spawn(function()
 		local loaded = loadEntry(folder, vid, text, pScale)
+		if not loading then return end
+		loading=false
 		if not loaded then if turnId == currentTurnId then playFallback(head, role, pScale, onDone) else onDone() end; return end
-		finishEntry(loaded, folder, vid, text, head, role, pScale, dur, false, false, turnId, onDone)
+		finishEntry(loaded, folder, head, role, pScale, dur, false, turnId, onDone)
 	end)
 end
 
@@ -340,7 +360,8 @@ local function drainQueue()
 				head = foundHead
 			end
 		end
-		if not head then st.QueuedDroppedCount += 1; syncStats(); return end
+		local camera=workspace.CurrentCamera
+		if not head or (camera and (camera.CFrame.Position-head.Position).Magnitude>GameConfig.Voice.VoiceRollOffMax) then st.QueuedDroppedCount += 1; syncStats(); return end
 		req.Head = head; st.QueuedPlayedCount += 1; startSpeech(req)
 	end)
 end
@@ -352,7 +373,7 @@ startSpeech = function(req: QueuedSpeech)
 		if currentTurnId == turnId then currentTurnId += 1 end
 		activeVoices = math.max(0, activeVoices - 1); syncStats(); drainQueue()
 	end
-	task.delay(req.Duration + 3, finishTurn)
+	task.delay(11.5, finishTurn)
 	if req.UseTTS then playSpatialTTS(req.Head, req.Role, req.VoiceId, req.Text, req.PitchScale, req.Duration, turnId, finishTurn)
 	else playFallback(req.Head, req.Role, req.PitchScale, finishTurn) end
 end

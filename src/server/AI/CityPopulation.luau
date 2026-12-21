@@ -20,7 +20,9 @@ end
 
 local function safe(m:Model)
 	local mood=m:GetAttribute("Mood")
+	local hum=m:FindFirstChildOfClass("Humanoid")
 	return m.Parent and m.PrimaryPart and m:GetAttribute("Zone")=="Street"
+		and hum and hum.Health>0 and not m:GetAttribute("IsFrozen")
 		and not m:GetAttribute("IsRagdolled") and not m:GetAttribute("GrabbedByUserId")
 		and not m:GetAttribute("CityGreeter") and not m:GetAttribute("IsKnockedOut")
 		and not m:GetAttribute("IsGangMember") and not m:GetAttribute("GangId")

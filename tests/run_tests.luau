@@ -1218,6 +1218,8 @@ test("Vehicle shot aim corrects replication offset and rejects malformed points"
 	assert(aim.Direction(server,roblox.Vector3.new(0/0,0,0))==nil)
 	assert(aim.Direction(server,roblox.Vector3.new(math.huge,0,0))==nil)
 end)
+require("./npc_behavior")(test,loadModuleFromPath,roblox,assertEq)
+require("./npc_voice_behavior")(test,loadModuleFromPath,roblox,assertEq)
 print(string.format("\n=== LUNE TEST SUMMARY: %d passed, %d failed ===", passed, failed))
 if failed > 0 then
 	process.exit(1)

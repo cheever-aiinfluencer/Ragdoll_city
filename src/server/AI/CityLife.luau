@@ -4,6 +4,7 @@ local Tween=game:GetService("TweenService")
 local anchors=require(game.ReplicatedStorage.Shared.WorldAnchors).CityLife
 local populate=require(script.Parent.CityPopulation)
 local routines=require(script.Parent.StreetRoutines)
+local navigation=require(script.Parent.NpcNavigation)
 local Life={}
 local deps:any=nil
 local chase:any=nil
@@ -116,8 +117,7 @@ function Life.step(m:Model,root:BasePart,hum:Humanoid,now:number,face:(BasePart,
 	if not role then return false end
 	local home=anchors[role]
 	if not greetings[role] then return routines.step(m,root,hum,now,role,face,speak,pose) end
-	if role=="Medic" and routines.rescue(m,root,hum,now,deps,speak) then return true end
-	if (root.Position-home.Position).Magnitude>2.3 then hum:MoveTo(home.Position); return true end
+	if (root.Position-home.Position).Magnitude>2.3 then navigation.MoveTo(m,hum,home.Position,now); return true end
 	hum:Move(Vector3.zero)
 	local point=home.Position+home.LookVector*8
 	local best=18

@@ -94,7 +94,16 @@ local function evictOldest(preferZone: string?)
 	if pick or activeDummies[1] then DummySpawner.DespawnDummy((pick or activeDummies[1]) :: Model) end
 end
 
+local function pruneActive()
+	for i = #activeDummies, 1, -1 do
+		if not activeDummies[i].Parent then
+			table.remove(activeDummies, i)
+		end
+	end
+end
+
 local function countZone(zone: string): number
+	pruneActive()
 	local n = 0
 	for _, d in activeDummies do
 		if d:GetAttribute("Zone") == zone then n += 1 end
@@ -157,6 +166,12 @@ function DummySpawner.GetActiveDummies(): { Model }
 		if d.Parent then table.insert(out, d) end
 	end
 	return out
+end
+
+function DummySpawner.HasCapacity(zone: string): boolean
+	pruneActive()
+	local cap=if zone=="Lab" then GameConfig.Limits.MaxLabDummies else targetStreetCount
+	return #activeDummies<GameConfig.Limits.MaxActiveDummies and countZone(zone)<cap
 end
 
 function DummySpawner.SetTargetRagdollCount(count: number)
