@@ -78,11 +78,24 @@ end
 local function ensureCache()
 	if cacheReady then return end
 	cacheReady = true
+	
+	local count = 0
+	local completed = 0
+	for _, _ in FaceCatalog.Entries do count += 1 end
+	if count == 0 then return end
+	
+	local bindable = Instance.new("BindableEvent")
 	for key, entry in FaceCatalog.Entries do
-		local tex, ok = resolveEntry(entry)
-		resolvedTextures[key] = tex
-		if key == "Dizzy" then dizzyNeedsTint = not ok end
+		task.spawn(function()
+			local tex, ok = resolveEntry(entry)
+			resolvedTextures[key] = tex
+			if key == "Dizzy" then dizzyNeedsTint = not ok end
+			completed += 1
+			if completed == count then bindable:Fire() end
+		end)
 	end
+	if completed < count then bindable.Event:Wait() end
+	bindable:Destroy()
 end
 
 local function getTextureForKey(key: string): string

@@ -10,7 +10,7 @@ export type LockedTarget = { Model: Instance, Part: BasePart, Position: Vector3,
 
 local DEFAULT_RANGE, SCAN_INTERVAL_SEC, COS_HALF_CONE = 75, 0.08, math.cos(math.rad(30))
 local COS_VEHICLE_CONE, VEHICLE_MAX_RANGE = math.cos(math.rad(18)), 42
-local GLIDE_SPEED, IDLE_BOX_SIZE, LOCK_BOX_SIZE, BRACKET_LEN, BRACKET_THICK = 18, 22, 32, 11, 2
+local GLIDE_SPEED, IDLE_BOX_SIZE, LOCK_BOX_SIZE = 18, 22, 32
 local KIND_BIAS: { [TargetKind]: number } = { Dummy = 0, Vehicle = 2.2, Destructible = 2.4 }
 local KIND_COLORS: { [TargetKind]: Color3 } = { Dummy = Color3.fromRGB(110, 248, 255), Vehicle = Color3.fromRGB(255, 134, 72), Destructible = Color3.fromRGB(255, 162, 86) }
 local IDLE_COLOR = Color3.fromRGB(228, 242, 252)
@@ -163,13 +163,7 @@ local function scanBestTarget(maxRange: number, excludeModel: Instance?): Locked
 	return bestTarget
 end
 
-local function makeBar(parent: Frame, anchor: Vector2, pos: UDim2, size: UDim2): Frame
-	local bar = Instance.new("Frame")
-	bar.AnchorPoint, bar.Position, bar.Size, bar.BackgroundColor3, bar.BorderSizePixel = anchor, pos, size, IDLE_COLOR, 0
-	local s = Instance.new("UIStroke"); s.Color, s.Thickness, s.Transparency, s.Parent = Color3.fromRGB(6, 12, 18), 1, 0.55, bar
-	bar.Parent = parent
-	return bar
-end
+-- makeBar removed since brackets are disabled
 
 local function buildReticleGui()
 	local player = Players.LocalPlayer
@@ -179,11 +173,9 @@ local function buildReticleGui()
 	local root = Instance.new("Frame")
 	root.Name, root.AnchorPoint, root.BackgroundTransparency, root.Size, root.Position, root.Parent = "ReticleRoot", Vector2.new(0.5, 0.5), 1, UDim2.fromOffset(IDLE_BOX_SIZE, IDLE_BOX_SIZE), UDim2.fromScale(0.5, 0.5), gui
 	table.clear(bracketBars)
-	for _, c in { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } } do
-		local a, p = Vector2.new(c[1], c[2]), UDim2.fromScale(c[1], c[2])
-		table.insert(bracketBars, makeBar(root, a, p, UDim2.fromOffset(BRACKET_LEN, BRACKET_THICK)))
-		table.insert(bracketBars, makeBar(root, a, p, UDim2.fromOffset(BRACKET_THICK, BRACKET_LEN)))
-	end
+	
+	-- Note: Outer bracket UI lines intentionally skipped per design update; keeping center dot.
+	
 	local dot = Instance.new("Frame")
 	dot.Name, dot.AnchorPoint, dot.Position, dot.Size, dot.BackgroundColor3, dot.BorderSizePixel, dot.Parent = "CenterDot", Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(4, 4), Color3.fromRGB(245, 254, 255), 0, root
 	local corner = Instance.new("UICorner"); corner.CornerRadius, corner.Parent = UDim.new(1, 0), dot
