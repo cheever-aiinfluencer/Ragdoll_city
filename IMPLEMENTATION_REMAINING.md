@@ -1,4 +1,6 @@
 # Ragdoll City implementation follow-up
+
+See [driving evidence](DRIVING.md) for the continuous ground perimeter, Z345 segment, coastal recovery and exit fix. Elevated ring, multiplayer, physical controls and moving hit accuracy remain open.
 - **VM follow-up** Pushed `4daab29..b91f7bd` (incl. Codex's 12 files `4864b6a`, MicroProfiler trace, `Outer_Z345` 320-stud drive, `Dummy_7`/`Dummy_30` non-KO recovery, `VehicleHudGui`/`HudLayout` fix, `LadderRaycast 3780→0`, lights `253→53 on`, vehicle shadows `411→327`, server `phys p95 7.14→4.47 ms`). Local follow-up split `ArsenalModal` (`603` desc) and `CityChaosDrawer` (`219` desc) into culled `ScreenGui`s (`0/12` idle, enabled `PlayerGui` `1,221→399`, `-67.3%`, hidden refreshes gated); `microprofile-20261220-215210.html` showed `fillGuiVertices 1.037→1.008 ms` because Studio's 4 `PluginGui`s (`Prepare2dWindow 0.989 ms`) dominate UI work and Roblox already skips `Visible=false` subtrees. Integrated `origin/main` (`a3564a7`: `WhiteMannequinTemplate`, car parking-brake/lane/ramp fixes, `AutoAimController` vehicle-lock gate, UHD 620 non-RDP verification) with `src/shared/RagdollHandler.luau` (idempotent pre-built disabled `BallSocketConstraint`s, `0.6 s` stumble + Euphoria wobble, leg-shot `IsLimping` penalty, `8 s` death cleanup + respawn, `0–2` minimal gang/role accessories, `NpcAnimator`/`NpcBrain` keepers); verified live in Studio Play (23/23 R15 pure-white mannequins, `0` shadow-casting limbs, `0` state leaks, `0` errors) and `run-tests.bat` (Lune 21/21, Selene 0/0, Rojo build OK). Still open: standalone Roblox Player dedicated-GPU non-RDP 60 FPS soak, sustained loop driving, `StreamingEnabled`, physical touch/gamepad, and live multiplayer. See [PERFORMANCE.md](PERFORMANCE.md).
 
 Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. Phases A–D have working implementations. The items below distinguish differences from the plan and checks still outstanding.
@@ -7,7 +9,7 @@ Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. P
 
 | Plan item | Remaining work or decision |
 | --- | --- |
-| C.2 Ramp approaches | Studio overlap checks found no anchored collidable blockers in the four six-stud approach corridors. Driving all four ramps remains to be verified. |
+| C.2 Ramp approaches | Studio overlap checks found no anchored collidable blockers in the four six-stud approach corridors. All four launched with W after staged approaches in solo Studio. |
 | D.2 Session gifts | The gift ladder is implemented alongside the existing $50 paycheck to preserve payouts. The plan proposed replacing the paycheck. Keep both unless the owner approves a payout change. |
 | D.3 Stunt recap | Floating text is implemented. The planned crowd cheer and optional one-tap co-op rematch are outstanding. |
 | D.4 Bounties | Mutually opted-in PvP capture is implemented. Passive cop and trap assists still need a reliable server-side attribution rule. |

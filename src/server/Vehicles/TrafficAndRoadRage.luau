@@ -385,9 +385,9 @@ local function spawnTrafficCar()
 	local dir = if laneToggle == 0 then 1 else -1
 	local laneZ = if dir == 1 then WorldAnchors.Vehicles.EastboundZ else WorldAnchors.Vehicles.WestboundZ
 	local pos = Vector3.new(if dir == 1 then TRAFFIC_LANE_MIN_X + 6 else TRAFFIC_LANE_MAX_X - 4, TRAFFIC_SPAWN_Y, laneZ)
-	if coastal then pos = Vector3.new(-6, TRAFFIC_SPAWN_Y, 122) end
+	if coastal then pos = Vector3.new(0, TRAFFIC_SPAWN_Y, 303) end
 	if not spotClear(pos, 22, nil) then return end
-	local model: Model = factory.SpawnVehicle("CitySedan", if coastal then CFrame.lookAlong(pos, Vector3.zAxis) else CFrame.new(pos) * CFrame.Angles(0, if dir == 1 then math.rad(-90) else math.rad(90), 0), true)
+	local model: Model = factory.SpawnVehicle("CitySedan", if coastal then CFrame.lookAlong(pos, -Vector3.xAxis) else CFrame.new(pos) * CFrame.Angles(0, if dir == 1 then math.rad(-90) else math.rad(90), 0), true)
 	local chassis = model.PrimaryPart
 	if not chassis or not chassis:IsA("Part") then return end
 	hookImpact(model)
@@ -413,7 +413,7 @@ local function spawnTrafficCar()
 	}
 	if coastal then
 		rec.Waypoint=1
-		rec.DesiredLV=Vector2.new(0,GameConfig.Vehicles.TrafficSpeed)
+		rec.DesiredLV=Vector2.new(-GameConfig.Vehicles.TrafficSpeed,0)
 		model:SetAttribute("CoastalLoop",true)
 	end
 	trafficMap[model] = rec
@@ -536,6 +536,19 @@ local function stepTraffic(dt: number)
 		local blocked = hitRes ~= nil and hitRes.Position.Y > WorldAnchors.Y.RoadTop + 0.5
 		local fwdSpeed = vel.X * direction.X + vel.Z * direction.Z
 		local stalled = (not inGrace) and (not blocked) and (fwdSpeed < 3.5)
+		if rec.Waypoint and rec.BlockedSec >= 5 and (blocked or stalled) then
+			local restart = Vector3.new(0, TRAFFIC_SPAWN_Y, 303)
+			if not nearestPlayer(pos, 55) and not nearestPlayer(restart, 55) and spotClear(restart, 20, model) then
+				rec.Chassis.AssemblyLinearVelocity = Vector3.zero
+				rec.Chassis.AssemblyAngularVelocity = Vector3.zero
+				model:PivotTo(CFrame.lookAlong(restart, -Vector3.xAxis))
+				rec.Waypoint, rec.LastVel, rec.GraceUntil = 1, Vector3.zero, now + 0.85
+				rec.DesiredLV, rec.DesiredAV = Vector2.zero, Vector3.zero
+				rec.BlockedSec, rec.Warned = 0, false
+				continue
+			end
+			rec.BlockedSec = 0
+		end
 		Coastal.brake(model,blocked)
 		if blocked and not inGrace then
 			rec.BlockedSec += dt

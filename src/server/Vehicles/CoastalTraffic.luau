@@ -2,21 +2,14 @@
 local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 local Coastal = {}
 local v = Vector3.new
--- Bend around each end inside the wide coastal roadway, then rejoin South Ave.
+-- Bend around each end inside the wide coastal roadway, clear of the suburban cul-de-sac and south stunt ramp.
 local points = {
-	v(-6, 0, 297),
-	v(-12, 0, 303),
 	v(-120, 0, 303),
 	v(-128, 0, 310),
 	v(-120, 0, 317),
-	v(120, 0, 317),
-	v(128, 0, 310),
-	v(120, 0, 303),
-	v(14, 0, 303),
-	v(6, 0, 296),
-	v(6, 0, 48),
-	v(0, 0, 41),
-	v(-6, 0, 48),
+	v(84, 0, 317),
+	v(92, 0, 310),
+	v(84, 0, 303),
 }
 function Coastal.advance(index: number, pos: Vector3): (number, Vector3)
 	local planar = v(pos.X, 0, pos.Z)

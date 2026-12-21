@@ -301,6 +301,8 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	model.Parent = getFolder()
 	pcall(function() chassis:SetNetworkOwner(nil) end)
 	seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+		-- The Drive prompt consumes E before the seated exit action can receive it.
+		prompt.Enabled = seat.Occupant == nil
 		local occ = seat.Occupant
 		local r = activeByModel[model]
 		if occ and occ.Parent then
