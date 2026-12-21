@@ -49,3 +49,19 @@ Server per-shot instrumentation recorded a hit at 34.1 studs/s, reducing NPC HP 
 A second attempt added 0.15 steering input and recorded per-shot range, yaw and aim error, but the server and original Edit Studio process disconnected before results could be retrieved. Queries returned request_disconnected and unrecognized_instance_id. Process inspection found only the two client processes still running. Available log tails did not establish the cause. No application fix is justified by this evidence. The prior solo W+D+F test established firing during turning, while this follow-up established a moving target hit in multiplayer. A single measured shot combining steering, damage and movement remains unverified.
 
 No source fixes were made. run-tests.bat passed 22 Lune tests, Selene 0 errors/warnings/parse errors and Rojo build. Outstanding verification includes expressway access ramps, physical controls, manual moving aim, the interrupted steering accuracy repeat, a sustained multiplayer soak and GPU profiling. Temporary fixtures belonged to the terminated test server. The original Studio process is no longer available, so return to Edit and orderly multiplayer shutdown could not be confirmed.
+
+## Reconnected steering accuracy test
+
+Reopened place 75418939513887 and verified Rojo 34873 using a temporary disk module, then removed it. Solo firing used normal F input with automated continuous throttle and steering 0.1. A staged white mannequin and tracked camera held a clear torso aim.
+
+| Speed, studs/s | Yaw, rad/s | HP before | HP after |
+|---|---|---|---|
+| 18.54 | -0.26 | 64.90 | 53.20 |
+| 29.91 | -0.26 | 53.20 | 41.50 |
+| 42.75 | -0.26 | 41.50 | 29.80 |
+
+These server samples complete the combined movement, steering and damage check in solo. Camera tracking was automated, so manual aim difficulty remains unverified.
+
+A fresh two-client session connected successfully and ended with teardownConfirmed true. Multiplayer shots at about 44 studs/s and nonzero yaw repeatedly missed. Diagnostic rays sometimes intersected the target, and later samples identified gantry/clinic cover or no intersection. Repositioning and target replacement introduced additional uncertainty. No reliable combined moving-turning damage sample was obtained in multiplayer. Server-reconstructed firing origins differed from client origins by under 0.002 studs in sampled shots, ruling out material origin drift for those samples. Static shots damaged the staged target and replicated HP 88.3 to client 2. No source fix was made because the multiplayer miss cause was not isolated.
+
+Runtime logs showed the existing PlaytestCopilot localhost 34874 warning, with no gameplay errors in the queried Error-filtered entries. All fixtures were confined to Play. After confirmed multiplayer teardown, clients closed normally. The remaining reopened editor did not exit after CloseMainWindow, so its known process was terminated. No source edits were made in Studio and no cloud save was requested. Process inspection confirmed zero RobloxStudioBeta processes remaining.
