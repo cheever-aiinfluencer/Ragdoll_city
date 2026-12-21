@@ -94,3 +94,26 @@ For owner review, test bounded server-side reconciliation of seated muzzle posit
 
 Server and both client logs included asset 203785492 type mismatch. Server also logged PlaytestCopilot localhost 34874 ConnectFail. Player2 logged a CorePackages React script duration warning. Multiplayer teardown confirmed. Temporary hooks removed from disk and verified absent in Edit. Lune 22/22, Selene clean and Rojo build passed.
 Closed the test editor without saving synced changes to the cloud. Verified zero RobloxStudioBeta processes remaining.
+
+## Aim-point correction and multiplayer retest
+
+The client now includes its requested aim point. For seated gun shots, after existing seat, ownership, category and equipped-weapon checks, the server rejects malformed/nonfinite/degenerate points and computes direction from its own validated character origin toward that point. The actual ray origin, weapon range, first-hit cover filter, cooldown and damage code remain server controlled. Submitted points select direction only and cannot award a hit. Older requests without a point retain the original direction behavior. This corrects the direction error caused by replication position lag. It does not remove replication lag itself.
+
+Retested on the same temporary road and target-A geometry as the prior misses. Each row used a fresh registered mannequin and one firing-handler invocation with controlled camera tracking. Player1 owned the seated sedan. Actual UseGun ray and immediate damage were recorded before removing instrumentation. Player2 read matching shot timestamps and health.
+
+| Server timestamp | Pass | Server speed | Yaw | First hit | HP on server and Player2 |
+|---|---|---:|---:|---|---|
+| 1797818522.952 | Stationary | 0 | 0 | LeftLowerArm | 100 → 88.3 |
+| 1797818550.373 | Straight | 34.21 | 0 | LeftLowerArm | 100 → 88.3 |
+| 1797818565.237 | Steering 1 | 33.41 | -0.265 | LeftLowerArm | 100 → 88.3 |
+| 1797818586.214 | Steering 2 | 31.22 | -0.265 | LeftLowerArm | 100 → 88.3 |
+
+Left arm HP fell 100 → 74. Torso stayed 100. For steering 1, client X/Z (-37.30,-10.83) and server (-45.36,-11.68) still differed, but corrected direction (0.9703,-0.0011,0.2418) hit the target. The original parallel translated ray had missed comparable target-A passes.
+
+Validation checks in the two-client session
+- At 31.90 studs/s, the actual ray hit Cover604 and target HP stayed 100 on server and observer.
+- A direct request for the target at range 237.75 used the server ray range of 95, missed and left HP 100 on both peers.
+- String, NaN and infinite aim points produced no UseGun trace or damage. Repeated cooldown, non-gun seat and unlock guards are unchanged in source. These guards were inspected, not individually bypass-tested again.
+
+No gameplay error appeared in the collected server/client logs. Asset 203785492 type mismatch and PlaytestCopilot localhost 34874 warnings remained. There were zero dropped log entries in that read. Multiplayer teardown confirmed. Temporary hooks verified absent in Edit and disk. Manual aim and physical controller accuracy remain outside this controlled test.
+Final run-tests.bat passed 23/23 Lune tests, Selene 0/0 and Rojo build. Editor closed without cloud save. Verified zero Studio processes remaining.

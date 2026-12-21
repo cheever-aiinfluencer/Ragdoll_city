@@ -1207,6 +1207,17 @@ test("All src/ feature modules compile cleanly in Luau and avoid leading-paren a
 	assert(count >= 70, "Expected at least 70 .luau files in src/, found " .. tostring(count))
 end)
 
+test("Vehicle shot aim corrects replication offset and rejects malformed points", function()
+	local aim=loadModuleFromPath("src/server/Toys/VehicleShotAim.luau")
+	local server=roblox.Vector3.new(-51,403,-12)
+	local target=roblox.Vector3.new(0,403,0)
+	local direction=aim.Direction(server,target)
+	assert(direction and (server+direction*(target-server).Magnitude-target).Magnitude<0.001)
+	assert(aim.Direction(server,server)==nil)
+	assert(aim.Direction(server,"bad")==nil)
+	assert(aim.Direction(server,roblox.Vector3.new(0/0,0,0))==nil)
+	assert(aim.Direction(server,roblox.Vector3.new(math.huge,0,0))==nil)
+end)
 print(string.format("\n=== LUNE TEST SUMMARY: %d passed, %d failed ===", passed, failed))
 if failed > 0 then
 	process.exit(1)

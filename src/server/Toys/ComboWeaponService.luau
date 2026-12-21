@@ -126,7 +126,7 @@ local function useVacuumCannon(player: Player, origin: Vector3, dir: Vector3)
 	fireFx("VacuumPulse", origin, dir, if isBlast then "Blast" else "Suck")
 end
 
-local function onUseToy(player: Player, toyId: unknown, origin: unknown, dir: unknown, _hitPos: unknown)
+local function onUseToy(player: Player, toyId: unknown, origin: unknown, dir: unknown, hitPos: unknown)
 	if typeof(toyId) ~= "string" then return end
 	local spec = (GameConfig.Toys.Catalog :: { [string]: any })[toyId]
 	if not spec then return end
@@ -145,6 +145,11 @@ local function onUseToy(player: Player, toyId: unknown, origin: unknown, dir: un
 		if not seat:IsA("VehicleSeat") or seat.Occupant ~= hum or spec.Category ~= "Guns" then return end
 		if not Util.FindTagged(seat,"IsVehicle") or seat.CFrame.UpVector.Y < 0.25 then return end
 		if toyId ~= "Pistol9mm" and require(script.Parent.Parent.Data.ProgressionAndCrates).GetPlayerToyState(player).EquippedToy ~= toyId then return end
+	end
+	if seat and hitPos ~= nil then
+		local corrected = require(script.Parent.VehicleShotAim).Direction(safeOrigin, hitPos)
+		if not corrected then return end
+		unitDir = corrected
 	end
 	pCd[toyId] = now
 

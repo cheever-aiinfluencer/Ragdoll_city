@@ -122,7 +122,7 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 			return
 		end
 		nextShot = now + spec.Cooldown
-		remote:FireServer(gun, origin, delta.Unit)
+		remote:FireServer(gun, origin, delta.Unit, point)
 	end
 	local function begin(input: InputObject, button: boolean?)
 		if held or not context() then
