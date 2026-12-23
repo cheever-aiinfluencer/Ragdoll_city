@@ -17,6 +17,7 @@ local ShotResponse = require((script.Parent :: Instance):WaitForChild("ShotRespo
 local Navigation = require(script.Parent.NpcNavigation)
 local MedicRescue = require(script.Parent.MedicRescue)
 local Pursuit = require(script.Parent.NpcPursuit)
+local NpcBrawl = require(script.Parent.NpcBrawlHelper)
 local Bounties = require(script.Parent.Parent:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 
 export type NpcBrainDeps = {
@@ -33,7 +34,7 @@ type BrainRecord = {
 	Target: Instance?, ThreatOrigin: Vector3?, StateUntil: number, NextActionTime: number,
 }
 
-local AI_TICK_SEC, FLEE_SEC, COMBAT_SEC, MELEE_CD = 0.2, 6.0, 14.0, 1.35
+local AI_TICK_SEC, FLEE_SEC, COMBAT_SEC = 0.2, 6.0, 14.0
 local COP_RANGE = 6.5
 local LIMBS: { Types.LimbId } = { "Torso", "Head", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
@@ -207,10 +208,15 @@ local function isGang(model: Model): boolean
 	return model:GetAttribute("IsGangMember") == true
 end
 
+local onPlayerParryCb: ((Player, Model) -> ())? = nil
+function NpcBrain.SetOnPlayerParry(cb: ((Player, Model) -> ())?)
+	onPlayerParryCb = cb
+end
+
 local function setState(rec: BrainRecord, state: Types.NpcMood, duration: number?)
 	if rec.State ~= state then
 		Navigation.Cancel(rec.Model)
-		if state ~= "Chasing" and state ~= "Fighting" then Pursuit.Cancel(rec.Model) end
+		if state ~= "Chasing" and state ~= "Fighting" then Pursuit.Cancel(rec.Model); NpcBrawl.Clear(rec.Model) end
 		if state ~= "Reviving" then MedicRescue.Cancel(rec.Model) end
 	end
 	rec.State, rec.StateUntil = state, if duration then os.clock() + duration else 0
@@ -393,7 +399,9 @@ local function stepStroll(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 end
 
 local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: number)
-	local target, tRoot = rec.Target, getRoot(rec.Target)
+	local target = rec.Target
+	if target and target:IsA("Player") then target = target.Character; rec.Target = target end
+	local tRoot = getRoot(target)
 	if not target or not tRoot or not target.Parent or (rec.StateUntil > 0 and now > rec.StateUntil) then
 		rec.Target = nil; setState(rec, "Stroll"); return
 	end
@@ -448,65 +456,21 @@ local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 		end
 	end
 
-	if dist > range then Navigation.MoveTo(rec.Model, hum, tRoot.Position, now); return end
-	Navigation.Cancel(rec.Model); hum:MoveTo(root.Position)
-	if now < rec.NextActionTime then return end
-	rec.NextActionTime = now + MELEE_CD
-
-	local dir = if dist > 0.1 then offset.Unit else root.CFrame.LookVector
-	local flatDir = Vector3.new(dir.X, 0, dir.Z)
-	local baseDir = if flatDir.Magnitude > 0.05 then flatDir.Unit else dir
-	local speedVec = (baseDir + Vector3.new(0, 0.18, 0)).Unit * GameConfig.Melee.PunchImpulse
-	local imp = speedVec * tRoot.AssemblyMass
-	local isDummy = target:IsA("Model") and target:GetAttribute("IsDummy") == true
-	if isPolice(rec) then
-		if depsRef.OnBark then depsRef.OnBark(rec.Model, "Cop", nil) end
-		if isDummy then
-			if depsRef.RagdollRig and type(depsRef.RagdollRig.EnterRagdoll) == "function" then
-				depsRef.RagdollRig.EnterRagdoll(target, 3.5, speedVec, tRoot, tRoot.Position)
-			end
-			local tb = brains[target :: Model]
-			if tb then tb.Target = nil; setState(tb, "Ragdolled", 3.5) end
-			if depsRef.OnStuntEvent then depsRef.OnStuntEvent(Players:GetPlayers()[1], "CopArrestNpc", { Cop = rec.Model, Suspect = target }) end
-			rec.Target = nil; setState(rec, "Stroll"); return
-		else
-			local meleeDmg = if rec.Model:GetAttribute("IsJuggernaut") == true then 22
-				elseif rec.Model:GetAttribute("IsSwat") == true then 18
-				else 13
-			if tHum and tHum.Health > 0 then
-				local hitPlayer = Players:GetPlayerFromCharacter(target :: Model)
-				local armor = target:GetAttribute("BodyArmor")
-				if typeof(armor) == "number" and armor > 0 then
-					local absorbed = math.min(armor, meleeDmg)
-					target:SetAttribute("BodyArmor", math.max(0, armor - absorbed))
-					meleeDmg -= absorbed
-				end
-				if meleeDmg > 0 then tHum:TakeDamage(meleeDmg) end
-				if hitPlayer then Bounties.recordPoliceHit(hitPlayer, tHum.Health <= 0) end
-			end
-			tRoot:ApplyImpulse(imp * 0.45)
-		end
-		return
-	end
-	if depsRef.OnBark then depsRef.OnBark(rec.Model, "FightStart", nil) end
-	if isDummy then
-		if depsRef.LimbDamage and type(depsRef.LimbDamage.ApplyLimbDamage) == "function" then
-			depsRef.LimbDamage.ApplyLimbDamage(target, LIMBS[math.random(1, #LIMBS)], GameConfig.Melee.PunchDamage, speedVec * 0.5)
-		end
-		tRoot:ApplyImpulse(imp * 0.55)
-	else
-		if tHum and tHum.Health > 0 then
-			local dmg = 14
-			local armor = target:GetAttribute("BodyArmor")
-			if typeof(armor) == "number" and armor > 0 then
-				local absorbed = math.min(armor, dmg)
-				target:SetAttribute("BodyArmor", math.max(0, armor - absorbed))
-				dmg -= absorbed
-			end
-			if dmg > 0 then tHum:TakeDamage(dmg) end
-		end
-		tRoot:ApplyImpulse(imp * 0.4)
-	end
+	local nextAt, arrestDone = NpcBrawl.StepMelee(rec.Model, root, hum, target, tRoot, isPolice(rec), now, rec.NextActionTime, {
+		Navigation = Navigation,
+		RagdollRig = depsRef.RagdollRig,
+		LimbDamage = depsRef.LimbDamage,
+		Bounties = Bounties,
+		OnBark = depsRef.OnBark,
+		OnStuntEvent = depsRef.OnStuntEvent,
+		OnPlayerParry = onPlayerParryCb,
+		OnNpcDowned = function(downed: Model, dur: number)
+			local tb = brains[downed]
+			if tb then tb.Target = nil; setState(tb, "Ragdolled", dur) end
+		end,
+	})
+	rec.NextActionTime = nextAt
+	if arrestDone then rec.Target = nil; setState(rec, "Stroll") end
 end
 
 local function syncTransient(rec: BrainRecord, active: boolean, state: Types.NpcMood): boolean
@@ -629,13 +593,15 @@ function NpcBrain.RegisterNpc(model: Model, archetype: string)
 end
 
 function NpcBrain.UnregisterNpc(model: Model)
-	Navigation.Cancel(model); MedicRescue.Cancel(model); Pursuit.Cancel(model)
+	Navigation.Cancel(model); MedicRescue.Cancel(model); Pursuit.Cancel(model); NpcBrawl.Clear(model)
 	NpcAnimator.Detach(model)
 	brains[model] = nil
 end
 
-function NpcBrain.TriggerAggro(npc: Model, target: Instance)
+function NpcBrain.TriggerAggro(npc: Model, rawTarget: Instance)
 	if getHostility() == "Peaceful" then return end
+	local target: Instance? = if rawTarget:IsA("Player") then rawTarget.Character else rawTarget
+	if not target or not target.Parent then return end
 	local rec = brains[npc]
 	local hum=npc:FindFirstChildOfClass("Humanoid")
 	if not rec or not hum or hum.Health<=0 or isRagdolled(npc) or npc:GetAttribute("IsKnockedOut") or npc:GetAttribute("IsFrozen") then return end

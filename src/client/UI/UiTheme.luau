@@ -6,25 +6,35 @@ local Workspace = game:GetService("Workspace")
 local UiTheme = {}
 
 UiTheme.Colors = table.freeze({
-	PanelBg = Color3.fromRGB(20, 24, 34),
-	PillBg = Color3.fromRGB(14, 18, 24),
-	PanelLight = Color3.fromRGB(32, 39, 54),
-	PanelStroke = Color3.fromRGB(68, 82, 110),
-	TextMain = Color3.fromRGB(245, 248, 255),
-	TextMuted = Color3.fromRGB(165, 178, 204),
-	CashGreen = Color3.fromRGB(56, 214, 122),
-	StarLit = Color3.fromRGB(255, 202, 58),
-	StarDim = Color3.fromRGB(70, 78, 96),
-	SlowMoCyan = Color3.fromRGB(56, 208, 255),
-	AccentOrange = Color3.fromRGB(255, 122, 62),
-	AccentRed = Color3.fromRGB(235, 72, 88),
-	AccentBlue = Color3.fromRGB(66, 152, 245),
-	AccentPurple = Color3.fromRGB(168, 102, 245),
-	AccentGold = Color3.fromRGB(245, 186, 54),
-	ToastInfo = Color3.fromRGB(48, 134, 232),
-	ToastReward = Color3.fromRGB(42, 178, 102),
-	ToastAlert = Color3.fromRGB(224, 68, 78),
+	PanelBg = Color3.fromRGB(11, 16, 28),
+	PillBg = Color3.fromRGB(9, 13, 22),
+	PanelLight = Color3.fromRGB(20, 27, 42),
+	PanelStroke = Color3.fromRGB(72, 108, 162),
+	TextMain = Color3.fromRGB(244, 248, 255),
+	TextMuted = Color3.fromRGB(160, 178, 208),
+	CashGreen = Color3.fromRGB(58, 232, 148),
+	StarLit = Color3.fromRGB(255, 204, 62),
+	StarDim = Color3.fromRGB(64, 76, 98),
+	SlowMoCyan = Color3.fromRGB(56, 224, 255),
+	AccentOrange = Color3.fromRGB(255, 134, 62),
+	AccentRed = Color3.fromRGB(244, 76, 98),
+	AccentBlue = Color3.fromRGB(62, 168, 255),
+	AccentPurple = Color3.fromRGB(174, 112, 255),
+	AccentGold = Color3.fromRGB(255, 194, 58),
+	AccentPink = Color3.fromRGB(255, 84, 142),
+	AccentMint = Color3.fromRGB(48, 228, 192),
+	ToastInfo = Color3.fromRGB(48, 148, 245),
+	ToastReward = Color3.fromRGB(42, 192, 114),
+	ToastAlert = Color3.fromRGB(234, 72, 92),
 })
+
+function UiTheme.applyGlass(host: GuiObject, accent: Color3?, opts: { [string]: any }?): UIStroke
+	return require(script.Parent.GlassFx).attachGlass(host, accent or UiTheme.Colors.SlowMoCyan, opts)
+end
+
+function UiTheme.spawnRipple(host: GuiObject, accent: Color3?)
+	require(script.Parent.GlassFx).spawnRipple(host, accent)
+end
 
 function UiTheme.addCorner(parent: GuiObject, radiusPx: number)
 	local c = Instance.new("UICorner")
@@ -144,7 +154,7 @@ function UiTheme.makeIconTile(
 ): (TextButton, UIStroke)
 	local btn = Instance.new("TextButton")
 	btn.Name, btn.Text, btn.AutoButtonColor = name, "", false
-	btn.Size, btn.BackgroundTransparency = UDim2.fromOffset(78,78), 1
+	btn.Size, btn.BackgroundTransparency = UDim2.fromOffset(68, 68), 1
 	btn.Parent = parent
 	local stroke = require(script.Parent.DockTile).decorate(btn, imageId, hotkey or "", fallbackText or tooltipText or "", accentColor)
 	return btn, stroke

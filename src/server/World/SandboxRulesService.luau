@@ -255,6 +255,13 @@ end
 
 function SandboxRulesService.GetBaseGravity(): number return DEFAULT_GRAVITY * (state.GravityPercent / 100) end
 function SandboxRulesService.GetState(): Types.SandboxSettingsSnapshot return table.clone(state) end
+function SandboxRulesService.SetRule(ruleKey: string, value: unknown)
+	local dummy = Players:GetPlayers()[1]
+	if dummy then
+		ruleCooldowns[dummy] = 0
+		handleSandboxRule(dummy, ruleKey, value)
+	end
+end
 
 function SandboxRulesService.Init(deps: SandboxRulesDeps?)
 	if deps then depsRef = deps end

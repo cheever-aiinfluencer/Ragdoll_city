@@ -87,8 +87,13 @@ function Live.Init()
 	end
 	Players.PlayerAdded:Connect(grantConsole)
 	for _, player in Players:GetPlayers() do grantConsole(player) end
-	Remotes.get(Remotes.Names.RequestCityLive).OnServerEvent:Connect(function(player, action)
-		if type(action) ~= "string" or #action > 8 or not Live.canRun(player) then return end
+	Remotes.get(Remotes.Names.RequestCityLive).OnServerEvent:Connect(function(player, action, payload)
+		if type(action) ~= "string" then return end
+		if string.sub(action, 1, 6) == "Admin:" and #action <= 36 then
+			require(script.Parent.CreatorAdminService).HandleRequest(player, string.sub(action, 7), payload)
+			return
+		end
+		if #action > 8 or not Live.canRun(player) then return end
 		local ok, message = Live.run(player, action)
 		if not ok then Remotes.get(Remotes.Names.ToastEvent):FireClient(player, message, "Info") end
 	end)

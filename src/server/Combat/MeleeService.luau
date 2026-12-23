@@ -6,6 +6,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local DuelHit = require(script.Parent.DuelHit)
+local FighterMovesService = require(script.Parent.FighterMovesService)
+local NpcBrawl = require(script.Parent.Parent:WaitForChild("AI"):WaitForChild("NpcBrawlHelper") :: ModuleScript)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -18,7 +20,7 @@ export type MeleeDeps = {
 		EnableRagdoll: ((Model, number?, Vector3?, BasePart?, Vector3?) -> ())?,
 	}?,
 	LimbDamage: { ApplyLimbDamage: ((Model, Types.LimbId, number, Vector3?, Player?) -> any)? }?,
-	NpcBrain: { TriggerAggro: ((Model, Player, string?) -> ())?, AlertNearby: ((Vector3, number, Player?, string?) -> ())? }?,
+	NpcBrain: { TriggerAggro: ((Model, Instance, string?) -> ())?, AlertNearby: ((Vector3, number, string, Instance?, Model?) -> ())? }?,
 	StuntClipboard: { RecordEvent: ((Player?, string, { [string]: any }?) -> ())? }?,
 }
 
@@ -26,6 +28,7 @@ local MeleeService = {}
 local deps: MeleeDeps = {}
 local initialized = false
 local lastPunchAt: { [Player]: number }, lastShoveAt: { [Player]: number } = {}, {}
+local lastDodgeAt: { [Player]: number }, comboStep: { [Player]: number }, comboAt: { [Player]: number } = {}, {}, {}
 local activeDebris: { BasePart } = {}
 
 local LIMB_MAP: { [string]: Types.LimbId } = {
@@ -103,7 +106,7 @@ local function smashDestructible(player: Player, target: Instance, aimDir: Vecto
 	if hitPos then
 		emitImpactVfx(hitPos, -aimDir, 0.65, false, nil)
 		if deps.NpcBrain and deps.NpcBrain.AlertNearby then
-			deps.NpcBrain.AlertNearby(hitPos, GameConfig.Provocation.BystanderNoticeRadius, player, "PropSmash")
+			deps.NpcBrain.AlertNearby(hitPos, GameConfig.Provocation.BystanderNoticeRadius, "PropSmash", player)
 		end
 	end
 	if deps.StuntClipboard and deps.StuntClipboard.RecordEvent then
@@ -111,16 +114,49 @@ local function smashDestructible(player: Player, target: Instance, aimDir: Vecto
 	end
 end
 
-local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action: "Punch" | "Shove", aimDir: Vector3)
+local function isGroundedDummy(dummy: Model, hitPart: BasePart, hrp: BasePart): boolean
+	return dummy:GetAttribute("IsRagdolled") == true
+		or dummy:GetAttribute("IsCrawling") == true
+		or dummy:GetAttribute("IsKnockedOut") == true
+		or hitPart.Position.Y <= hrp.Position.Y - 1.35
+end
+
+local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action: "Punch" | "Shove", aimDir: Vector3, step: number, grounded: boolean)
 	local isShove = action == "Shove"
-	local damage = if isShove then 8 else GameConfig.Melee.PunchDamage
-	local force = if isShove then GameConfig.Melee.ShoveImpulse else GameConfig.Melee.PunchImpulse
+	local isStomp = grounded and (isShove or step == 3)
+	local isKick = grounded and not isStomp
+	local isFinisher = (not isShove) and step == 3
+	local dmgMult, forceMult = FighterMovesService.GetRankMultipliers(player)
+	local now = os.clock()
+	local countered = NpcBrawl.TryInterrupt(dummy)
+	local npcBlocked = NpcBrawl.IsBlocking(dummy, now) and not isShove and not isFinisher and not countered and not grounded
+	if isShove or isFinisher or countered or grounded then dummy:SetAttribute("NpcBlockingUntil", nil) end
+
+	local baseDmg = if isStomp then GameConfig.Melee.PunchDamage * 1.4
+		elseif isKick then GameConfig.Melee.PunchDamage * 1.1
+		elseif isShove then 8
+		elseif isFinisher then GameConfig.Melee.PunchDamage * 1.45
+		else GameConfig.Melee.PunchDamage
+	local baseForce = if isStomp then GameConfig.Melee.PunchImpulse * 1.25
+		elseif isKick then GameConfig.Melee.PunchImpulse * 1.15
+		elseif isShove then GameConfig.Melee.ShoveImpulse
+		elseif isFinisher then GameConfig.Melee.PunchImpulse * 1.4
+		else GameConfig.Melee.PunchImpulse
+	local damage = baseDmg * dmgMult * (if npcBlocked then 0.35 elseif countered then 1.35 else 1)
+	local force = baseForce * forceMult * (if npcBlocked then 0.4 elseif countered then 1.3 else 1)
 	local limb: Types.LimbId = LIMB_MAP[hitPart.Name] or "Torso"
 	local flatAim = Vector3.new(aimDir.X, 0, aimDir.Z)
 	local baseDir = if flatAim.Magnitude > 0.05 then flatAim.Unit else aimDir
-	local liftY = if isShove then 0.20 else 0.16
-	local impulseVec = (baseDir + Vector3.new(0, liftY, 0)).Unit * force * (if (player:GetAttribute("HeavyUntil") or 0) > os.clock() then 1.25 else 1)
+	local liftY = if isStomp then 0.32 elseif isKick then 0.24 elseif isFinisher then 0.44 elseif isShove then 0.22 else 0.16
+	local impulseVec = (baseDir * (if isStomp then 0.45 else 1) + Vector3.new(0, liftY, 0)).Unit * force * (if (player:GetAttribute("HeavyUntil") or 0) > now then 1.25 else 1)
 	local hitPos = hitPart.Position - baseDir * (math.min(hitPart.Size.X, hitPart.Size.Z) * 0.35) + Vector3.new(0, hitPart.Size.Y * 0.12, 0)
+	if isStomp then
+		Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterStomp", hitPart.Position, baseDir, { Actor = player.Character })
+	elseif npcBlocked then
+		Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterBlock", hitPos, -baseDir, { Actor = dummy })
+	elseif countered then
+		Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterParry", hitPos, baseDir, { Actor = player.Character, Attacker = dummy })
+	end
 
 	local fractured = false
 	if deps.LimbDamage and deps.LimbDamage.ApplyLimbDamage then
@@ -154,32 +190,71 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 	if deps.NpcBrain then
 		if deps.NpcBrain.TriggerAggro then deps.NpcBrain.TriggerAggro(dummy, player, action) end
 		if deps.NpcBrain.AlertNearby then
-			deps.NpcBrain.AlertNearby(hitPart.Position, GameConfig.Provocation.BystanderNoticeRadius, player, "Assault")
+			deps.NpcBrain.AlertNearby(hitPart.Position, GameConfig.Provocation.BystanderNoticeRadius, "Assault", player, dummy)
 		end
 	end
 	if deps.StuntClipboard and deps.StuntClipboard.RecordEvent then
 		deps.StuntClipboard.RecordEvent(player, if isShove then "MeleeShove" else "MeleePunch", { Dummy = dummy, Limb = limb, Fractured = fractured })
 		if fractured then deps.StuntClipboard.RecordEvent(player, "Fracture", { Dummy = dummy, Limb = limb }) end
 	end
+	FighterMovesService.AwardXp(player, if countered then 12 elseif isStomp then 9 elseif isFinisher then 8 elseif isKick then 6 elseif isShove then 5 else 4, if isStomp then "Stomp" elseif isKick then "Kick" elseif countered then "Counter" else action)
 end
 
-local function onRequestMelee(player: Player, action: unknown, lookDir: unknown)
-	if action ~= "Punch" and action ~= "Shove" then return end
+local function onRequestMelee(player: Player, action: unknown, arg2: unknown)
+	if type(action) ~= "string" then return end
 	local now = os.clock()
+	if action == "BlockStart" then
+		player:SetAttribute("IsBlocking", true); player:SetAttribute("BlockStartedAt", now)
+		if player.Character then player.Character:SetAttribute("PlayerCombatPose", "Block") end
+		return
+	elseif action == "BlockEnd" then
+		player:SetAttribute("IsBlocking", false)
+		if player.Character then player.Character:SetAttribute("PlayerCombatPose", nil) end
+		return
+	elseif action == "UnlockMove" then
+		FighterMovesService.UnlockMoveWithCash(player, arg2); return
+	elseif string.sub(action, 1, 8) == "Special:" then
+		FighterMovesService.ExecuteMove(player, string.sub(action, 9), arg2); return
+	elseif action == "Dodge" then
+		if now - (lastDodgeAt[player] or 0) < 1.05 then return end
+		local ch = player.Character; local hrp = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
+		local hum = if ch then ch:FindFirstChildOfClass("Humanoid") else nil
+		if not (ch and hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 and not hum.Sit) then return end
+		lastDodgeAt[player] = now; player:SetAttribute("DodgeUntil", now + 0.35); player:SetAttribute("IsBlocking", false)
+		local raw = if typeof(arg2) == "Vector3" and arg2.Magnitude > 0.01 then Vector3.new(arg2.X, 0, arg2.Z) else -Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+		local dDir = if raw.Magnitude > 0.05 then raw.Unit else Vector3.new(0, 0, 1)
+		hrp:ApplyImpulse((dDir * 44 + Vector3.new(0, 8, 0)) * hrp.AssemblyMass)
+		Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterDodge", hrp.Position, dDir, { Actor = ch })
+		return
+	end
+	if action ~= "Punch" and action ~= "Shove" then return end
 	local cdTable = if action == "Punch" then lastPunchAt else lastShoveAt
 	local cd = if action == "Punch" then GameConfig.Melee.PunchCooldownSec else GameConfig.Melee.ShoveCooldownSec
 	if now - (cdTable[player] or 0) < cd then return end
 	cdTable[player] = now
+	player:SetAttribute("IsBlocking", false)
 	local char = player.Character
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
 	if not (char and hrp and hrp:IsA("BasePart") and hum and hum.Health > 0) then return end
+	char:SetAttribute("PlayerCombatPose", nil)
 
-	local aimDir = if typeof(lookDir) == "Vector3" and lookDir.Magnitude < 1e6 and lookDir.Magnitude > 0.01 then lookDir.Unit else hrp.CFrame.LookVector
-	local range = if action == "Shove" then GameConfig.Melee.ShoveRangeStuds else GameConfig.Melee.PunchRangeStuds
-	if not hum.Sit and DuelHit(player, char, hrp, aimDir, range, action == "Shove") then return end
+	local step = 1
+	if action == "Punch" then
+		step = if now - (comboAt[player] or 0) <= 1.25 then ((comboStep[player] or 0) % 3) + 1 else 1
+		comboStep[player], comboAt[player] = step, now
+	end
+	local aimDir = if typeof(arg2) == "Vector3" and arg2.Magnitude < 1e6 and arg2.Magnitude > 0.01 then arg2.Unit else hrp.CFrame.LookVector
+	local range = if action == "Shove" then GameConfig.Melee.ShoveRangeStuds else GameConfig.Melee.PunchRangeStuds + (if step == 3 then 1.0 else 0)
+	if not hum.Sit and DuelHit(player, char, hrp, aimDir, range, action == "Shove") then
+		Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterSwing", hrp.Position + aimDir * 2, aimDir, {
+			Actor = char, Kind = if action == "Shove" then "Shove" elseif step == 3 then "Uppercut" elseif step == 2 then "Cross" else "Jab",
+			Side = if step == 2 then -1 else 1, Heavy = step == 3,
+		})
+		return
+	end
 	local force = if action == "Shove" then GameConfig.Melee.ShoveImpulse else GameConfig.Melee.PunchImpulse
-	local origin = hrp.Position + aimDir * (range * 0.5)
+	local origin = hrp.Position + aimDir * (range * 0.45) - Vector3.new(0, 0.85, 0)
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { char }
@@ -187,7 +262,7 @@ local function onRequestMelee(player: Player, action: unknown, lookDir: unknown)
 	local upVec = if math.abs(aimDir.Y) > 0.98 then Vector3.new(1, 0, 0) else Vector3.yAxis
 	local hitDummies: { [Model]: BasePart } = {}
 	local hitProps: { [Instance]: boolean } = {}
-	for _, part in Workspace:GetPartBoundsInBox(CFrame.lookAt(origin, origin + aimDir, upVec), Vector3.new(5.5, 6.0, range), params) do
+	for _, part in Workspace:GetPartBoundsInBox(CFrame.lookAt(origin, origin + aimDir, upVec), Vector3.new(5.5, 7.2, range), params) do
 		if part.Name == "HeavyBag" and part.Parent == Workspace:FindFirstChild("VenueGames")
 			and not hum.Sit and (hrp.Position - part.Position).Magnitude <= range + 1 then
 			require(script.Parent.Parent.World.VenueActivitiesService).hit(player, part, aimDir, force)
@@ -196,18 +271,25 @@ local function onRequestMelee(player: Player, action: unknown, lookDir: unknown)
 		local dummy = findDummyModel(part)
 		if dummy then
 			local prev = hitDummies[dummy]
-			if not prev or (part.Position - hrp.Position).Magnitude < (prev.Position - hrp.Position).Magnitude then
-				hitDummies[dummy] = part
-			end
+			if not prev or (part.Position - hrp.Position).Magnitude < (prev.Position - hrp.Position).Magnitude then hitDummies[dummy] = part end
 		else
 			local prop = findDestructible(part)
-			if prop and not hitProps[prop] then
-				hitProps[prop] = true
-				smashDestructible(player, prop, aimDir, force)
-			end
+			if prop and not hitProps[prop] then hitProps[prop] = true; smashDestructible(player, prop, aimDir, force) end
 		end
 	end
-	for dummy, bestPart in hitDummies do hitDummy(player, dummy, bestPart, action :: "Punch" | "Shove", aimDir) end
+	local anyGrounded = false
+	for dummy, bestPart in hitDummies do
+		if isGroundedDummy(dummy, bestPart, hrp) then anyGrounded = true; break end
+	end
+	local swingKind = if anyGrounded then (if action == "Shove" or step == 3 then "Stomp" else "Kick")
+		elseif action == "Shove" then "Shove"
+		elseif step == 3 then "Uppercut"
+		elseif step == 2 then "Cross"
+		else "Jab"
+	Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterSwing", hrp.Position + aimDir * 2, aimDir, {
+		Actor = char, Kind = swingKind, Side = if step == 2 then -1 else 1, Heavy = step == 3 or swingKind == "Stomp",
+	})
+	for dummy, bestPart in hitDummies do hitDummy(player, dummy, bestPart, action :: "Punch" | "Shove", aimDir, step, isGroundedDummy(dummy, bestPart, hrp)) end
 end
 
 function MeleeService.Init(serviceDeps: MeleeDeps?)
@@ -216,8 +298,7 @@ function MeleeService.Init(serviceDeps: MeleeDeps?)
 	deps = serviceDeps or {}
 	Remotes.get(Remotes.Names.RequestMelee).OnServerEvent:Connect(onRequestMelee)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		lastPunchAt[player] = nil
-		lastShoveAt[player] = nil
+		lastPunchAt[player], lastShoveAt[player], lastDodgeAt[player], comboStep[player], comboAt[player] = nil, nil, nil, nil, nil
 	end)
 end
 return MeleeService

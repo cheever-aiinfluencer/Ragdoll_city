@@ -157,6 +157,27 @@ function ProfileService.AddCash(player: Player, delta: number): number
 	return p.Cash
 end
 
+function ProfileService.AddXp(player: Player, delta: number): number
+	local p = profiles[player]
+	if not p then return 0 end
+	if ProfileSchema.IsFinite(delta) and delta > 0 then
+		p.Xp = math.max(0, math.floor(p.Xp + delta))
+		dirtyFlags[player] = true
+	end
+	return p.Xp
+end
+
+function ProfileService.UnlockPerk(player: Player, perkKey: string): boolean
+	local p = profiles[player]
+	if not p or not ProfileSchema.IsValidString(perkKey) or perkKey == "" then return false end
+	local perks = p.UnlockedPerks or {}
+	p.UnlockedPerks = perks
+	if perks[perkKey] then return false end
+	perks[perkKey] = true
+	dirtyFlags[player] = true
+	return true
+end
+
 function ProfileService.UnlockToy(player: Player, toyId: string)
 	local p = profiles[player]
 	if p and ProfileSchema.IsValidString(toyId) and toyId ~= "" and not p.UnlockedToys[toyId] then p.UnlockedToys[toyId] = true; dirtyFlags[player] = true end

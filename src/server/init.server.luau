@@ -333,7 +333,19 @@ local MissionAndUnlocksService = require((MissionsFolder :: Instance):WaitForChi
 local StuntRampsAndTrees = require(WorldFolder:WaitForChild("StuntRampsAndTrees", 10))
 local StuntChain = require(CombatFolder:WaitForChild("StuntChain", 10))
 local StuntRematchService = require(CombatFolder:WaitForChild("StuntRematchService", 10))
+local FighterMovesService = require(CombatFolder:WaitForChild("FighterMovesService", 10))
 local CityLife = require(AIFolder:WaitForChild("CityLife", 10))
+FighterMovesService.Init({
+	ProfileService = slice2.ProfileService,
+	StuntClipboard = StuntClipboard,
+	RagdollRig = RagdollRig,
+	LimbDamage = LimbDamage,
+	NpcBrain = NpcBrain,
+})
+NpcBrain.SetOnPlayerParry(function(player: Player, _attacker: Model)
+	FighterMovesService.AwardXp(player, 18, "Parry")
+	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, "⚡ PERFECT PARRY! +18 Fighter XP", "Reward")
+end)
 StuntRematchService.Init({
 	GetPartyMemberUserIds = slice5.PartyCoopService.GetPartyMemberUserIds,
 	Celebrate = CityLife.celebrate,
@@ -395,4 +407,18 @@ require(script.AI.StreetWelcome).init()
 require(script.World.VenueActivitiesService).init()
 require(script.Vault.ContainmentVault).Init(DummySpawner, slice2.ProfileService)
 require(script.LiveOps.LiveOpsService).Init()
+require(script.LiveOps.CreatorAdminService).Init({
+	ChaosBreachService = slice5.ChaosBreachService,
+	SandboxRulesService = slice6.SandboxRulesService,
+	WorldResetService = WorldResetService,
+	ProfileService = slice2.ProfileService,
+	ProgressionAndCrates = slice2.ProgressionAndCrates,
+	StuntClipboard = StuntClipboard,
+	FighterMovesService = FighterMovesService,
+	WantedEscalationService = slice2.WantedEscalationService,
+	VehicleFactory = slice2.VehicleFactory,
+	DummySpawner = DummySpawner,
+	RagdollRig = RagdollRig,
+	LimbDamage = LimbDamage,
+})
 require(script.Combat.SessionGifts).init(slice2.VehicleFactory)

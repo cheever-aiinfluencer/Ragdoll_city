@@ -6,21 +6,23 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 export type PlayerMeleeAnimConfig = { GetPitchScale: (() -> number)? }
-type SwingKind = "Punch" | "Shove"
+type SwingKind = "Punch" | "Shove" | "Uppercut" | "Kick" | "Stomp"
 type JointInst = AnimationConstraint | Motor6D
 type ActiveSwing = {
 	character: Model, isR15: boolean, kind: SwingKind, side: number,
 	startedAt: number, duration: number, joints: { [string]: JointInst },
 }
 
-local PUNCH_DUR, SHOVE_DUR = 0.26, 0.32
+local PUNCH_DUR, SHOVE_DUR, UPPERCUT_DUR, KICK_DUR, STOMP_DUR = 0.26, 0.32, 0.34, 0.30, 0.34
 local WHOOSH_SFX = "rbxasset://sounds/action_jump.mp3"
 
 local PlayerMeleeAnim = {}
 local config: PlayerMeleeAnimConfig = {}
-local initialized, nextPunchSide = false, 1
+local initialized, nextPunchSide, localCombo, lastPunchAt = false, 1, 0, 0
+local blocking, blockJoints: { [string]: JointInst }? = false, nil
 local activeSwing: ActiveSwing? = nil
 local steppedConn: RBXScriptConnection? = nil
+local blockConn: RBXScriptConnection? = nil
 local charRemovingConn: RBXScriptConnection? = nil
 
 local function stopActiveSwing()
@@ -42,8 +44,8 @@ end
 
 local function collectJoints(character: Model, isR15: boolean): { [string]: JointInst }
 	local names = if isR15
-		then { "RightShoulder", "RightElbow", "LeftShoulder", "LeftElbow", "Waist", "Root" }
-		else { "Right Shoulder", "Left Shoulder", "RootJoint" }
+		then { "RightShoulder", "RightElbow", "LeftShoulder", "LeftElbow", "RightHip", "RightKnee", "LeftHip", "LeftKnee", "Waist", "Root" }
+		else { "Right Shoulder", "Left Shoulder", "Right Hip", "Left Hip", "RootJoint" }
 	local joints: { [string]: JointInst } = {}
 	for _, name in names do
 		for _, desc in character:GetDescendants() do
@@ -122,7 +124,35 @@ end
 local function applyPose(swing: ActiveSwing, wind: number, thrust: number)
 	local j, s = swing.joints, swing.side
 	if swing.isR15 then
-		if swing.kind == "Punch" then
+		if swing.kind == "Kick" then
+			local actHip, actKnee = if s == 1 then "RightHip" else "LeftHip", if s == 1 then "RightKnee" else "LeftKnee"
+			applyJoint(j, actHip, CFrame.Angles(math.rad(-wind * 38 + thrust * 76), math.rad(thrust * s * -16), math.rad(thrust * s * 10)), false)
+			applyJoint(j, actKnee, CFrame.Angles(math.rad(-wind * 74 - thrust * 8), 0, 0), false)
+			applyJoint(j, "RightShoulder", CFrame.Angles(math.rad(thrust * -24), 0, math.rad(thrust * 22)), false)
+			applyJoint(j, "LeftShoulder", CFrame.Angles(math.rad(thrust * -24), 0, math.rad(thrust * -22)), false)
+			applyJoint(j, "Waist", CFrame.Angles(math.rad(-thrust * 12), math.rad(-thrust * s * 22), 0), true)
+			applyJoint(j, "Root", CFrame.new(0, 0, -thrust * 0.18) * CFrame.Angles(math.rad(thrust * 10), 0, 0), true)
+		elseif swing.kind == "Stomp" then
+			local actHip, actKnee = if s == 1 then "RightHip" else "LeftHip", if s == 1 then "RightKnee" else "LeftKnee"
+			applyJoint(j, actHip, CFrame.Angles(math.rad(wind * 96 + thrust * 24), 0, 0), false)
+			applyJoint(j, actKnee, CFrame.Angles(math.rad(-wind * 102 - thrust * 6), 0, 0), false)
+			applyJoint(j, "RightShoulder", CFrame.Angles(math.rad(wind * 32 - thrust * 18), 0, math.rad(18)), false)
+			applyJoint(j, "LeftShoulder", CFrame.Angles(math.rad(wind * 32 - thrust * 18), 0, math.rad(-18)), false)
+			applyJoint(j, "Waist", CFrame.Angles(math.rad(wind * 10 - thrust * 20), 0, 0), true)
+			applyJoint(j, "Root", CFrame.new(0, wind * 0.14 - thrust * 0.22, -thrust * 0.16) * CFrame.Angles(math.rad(-thrust * 10), 0, 0), true)
+		elseif swing.kind == "Uppercut" then
+			local actSh, actEl = if s == 1 then "RightShoulder" else "LeftShoulder", if s == 1 then "RightElbow" else "LeftElbow"
+			applyJoint(j, actSh, CFrame.new(0, thrust * 0.22, wind * 0.14 - thrust * 0.30)
+				* CFrame.Angles(math.rad(-wind * 36 + thrust * 144), math.rad(thrust * s * 16), math.rad(thrust * s * -12)), false)
+			applyJoint(j, actEl, CFrame.Angles(math.rad(wind * 84 + thrust * 42), 0, 0), false)
+			applyJoint(j, "Waist", CFrame.Angles(math.rad(wind * 10 - thrust * 22), math.rad(wind * s * -22 + thrust * s * 32), 0), true)
+			applyJoint(j, "Root", CFrame.new(0, thrust * 0.16, -thrust * 0.26) * CFrame.Angles(math.rad(-thrust * 12), 0, 0), true)
+		elseif swing.kind == "Kick" or swing.kind == "Stomp" then
+		local leg = if s == 1 then "Right Hip" else "Left Hip"
+		local ang = if swing.kind == "Stomp" then (wind * 84 + thrust * 24) else (-wind * 34 + thrust * 72)
+		applyJoint(j, leg, CFrame.Angles(0, 0, math.rad(s * ang)), false)
+		applyJoint(j, "RootJoint", CFrame.Angles(math.rad(if swing.kind == "Stomp" then thrust * 14 else -thrust * 10), 0, 0), false)
+	elseif swing.kind == "Punch" then
 			local actSh, actEl = if s == 1 then "RightShoulder" else "LeftShoulder", if s == 1 then "RightElbow" else "LeftElbow"
 			local grdSh, grdEl = if s == 1 then "LeftShoulder" else "RightShoulder", if s == 1 then "LeftElbow" else "RightElbow"
 			applyJoint(j, actSh, CFrame.new(0, thrust * 0.08, wind * 0.16 - thrust * 0.36)
@@ -143,6 +173,11 @@ local function applyPose(swing: ActiveSwing, wind: number, thrust: number)
 			applyJoint(j, "Waist", CFrame.Angles(math.rad(wind * 7 - thrust * 18), 0, 0), true)
 			applyJoint(j, "Root", CFrame.new(0, -thrust * 0.10, -thrust * 0.28) * CFrame.Angles(math.rad(-thrust * 10), 0, 0), true)
 		end
+	elseif swing.kind == "Kick" or swing.kind == "Stomp" then
+		local leg = if s == 1 then "Right Hip" else "Left Hip"
+		local ang = if swing.kind == "Stomp" then (wind * 84 + thrust * 24) else (-wind * 34 + thrust * 72)
+		applyJoint(j, leg, CFrame.Angles(0, 0, math.rad(s * ang)), false)
+		applyJoint(j, "RootJoint", CFrame.Angles(math.rad(if swing.kind == "Stomp" then thrust * 14 else -thrust * 10), 0, 0), false)
 	elseif swing.kind == "Punch" then
 		applyJoint(j, if s == 1 then "Right Shoulder" else "Left Shoulder",
 			CFrame.new(0, 0, -thrust * 0.25) * CFrame.Angles(0, 0, math.rad(s * (wind * 20 + thrust * 95))), false)
@@ -164,17 +199,18 @@ local function startSwing(kind: SwingKind)
 
 	stopActiveSwing()
 	local isR15, side = hum.RigType == Enum.HumanoidRigType.R15, nextPunchSide
-	if kind == "Punch" then nextPunchSide = -nextPunchSide end
-	local duration = if kind == "Shove" then SHOVE_DUR else PUNCH_DUR
+	if kind == "Punch" or kind == "Uppercut" or kind == "Kick" then nextPunchSide = -nextPunchSide end
+	local duration = if kind == "Shove" then SHOVE_DUR elseif kind == "Uppercut" then UPPERCUT_DUR elseif kind == "Stomp" then STOMP_DUR elseif kind == "Kick" then KICK_DUR else PUNCH_DUR
 
 	activeSwing = {
 		character = char, isR15 = isR15, kind = kind, side = side,
 		startedAt = os.clock(), duration = duration, joints = collectJoints(char, isR15),
 	}
-	playWhooshSfx(hrp, kind == "Shove")
+	playWhooshSfx(hrp, kind == "Shove" or kind == "Stomp")
 
-	local trailParts: { string } = if kind == "Shove"
-		then (if isR15 then { "RightHand", "LeftHand" } else { "Right Arm", "Left Arm" })
+	local trailParts: { string } = if kind == "Kick" or kind == "Stomp"
+		then (if side == 1 then (if isR15 then { "RightFoot" } else { "Right Leg" }) else (if isR15 then { "LeftFoot" } else { "Left Leg" }))
+		elseif kind == "Shove" then (if isR15 then { "RightHand", "LeftHand" } else { "Right Arm", "Left Arm" })
 		elseif side == 1 then (if isR15 then { "RightHand" } else { "Right Arm" })
 		else (if isR15 then { "LeftHand" } else { "Left Arm" })
 	for _, pName in trailParts do
@@ -200,10 +236,65 @@ function PlayerMeleeAnim.Init(initConfig: PlayerMeleeAnimConfig?)
 	if player then charRemovingConn = player.CharacterRemoving:Connect(stopActiveSwing) end
 end
 
-function PlayerMeleeAnim.PlayPunch() startSwing("Punch") end
+local function stopBlockPose()
+	if blockConn then blockConn:Disconnect(); blockConn = nil end
+	if blockJoints then
+		for _, joint in blockJoints do
+			if joint.Parent then
+				if joint:IsA("Motor6D") then
+					local base = joint:GetAttribute("_MeleeBaseC0")
+					if typeof(base) == "CFrame" then joint.C0 = base end
+				else joint.Transform = CFrame.identity end
+			end
+		end
+		blockJoints = nil
+	end
+end
+
+function PlayerMeleeAnim.SetBlocking(active: boolean)
+	blocking = active
+	if not active then stopBlockPose(); return end
+	local player = Players.LocalPlayer
+	local char = if player then player.Character else nil
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	if not (char and hum and hum.Health > 0) then return end
+	stopBlockPose()
+	local isR15 = hum.RigType == Enum.HumanoidRigType.R15
+	local joints = collectJoints(char, isR15)
+	blockJoints = joints
+	blockConn = RunService.Stepped:Connect(function()
+		if not blocking or not char.Parent or hum.Health <= 0 then stopBlockPose(); return end
+		if activeSwing then return end
+		if isR15 then
+			applyJoint(joints, "RightShoulder", CFrame.Angles(math.rad(82), math.rad(-20), math.rad(-10)), false)
+			applyJoint(joints, "RightElbow", CFrame.Angles(math.rad(92), 0, 0), false)
+			applyJoint(joints, "LeftShoulder", CFrame.Angles(math.rad(88), math.rad(20), math.rad(10)), false)
+			applyJoint(joints, "LeftElbow", CFrame.Angles(math.rad(98), 0, 0), false)
+		else
+			applyJoint(joints, "Right Shoulder", CFrame.Angles(0, 0, 1.25), false)
+			applyJoint(joints, "Left Shoulder", CFrame.Angles(0, 0, -1.25), false)
+		end
+	end)
+end
+
+function PlayerMeleeAnim.PlayPunch()
+	local now = os.clock()
+	localCombo = if now - lastPunchAt <= 1.25 then (localCombo % 3) + 1 else 1
+	lastPunchAt = now
+	startSwing(if localCombo == 3 then "Uppercut" else "Punch")
+end
+function PlayerMeleeAnim.PlayKick()
+	local now = os.clock()
+	localCombo = if now - lastPunchAt <= 1.25 then (localCombo % 3) + 1 else 1
+	lastPunchAt = now
+	startSwing(if localCombo == 3 then "Stomp" else "Kick")
+end
+function PlayerMeleeAnim.PlayStomp() startSwing("Stomp") end
 function PlayerMeleeAnim.PlayShove() startSwing("Shove") end
 function PlayerMeleeAnim.Destroy()
 	stopActiveSwing()
+	blocking = false
+	stopBlockPose()
 	if charRemovingConn then charRemovingConn:Disconnect(); charRemovingConn = nil end
 	initialized = false
 end

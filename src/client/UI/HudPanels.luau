@@ -89,10 +89,10 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	panel.Name = "TopLeftStatus"
 	UiTheme.attachResponsiveScale(panel, conns, .8)
 
-	-- ONE unified Status Card combining Cash + 5 Wanted Stars
-	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(158, 64), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.1, 12)
+	-- ONE unified Sleek Dark Glass Status Card combining Cash + 5 Wanted Stars
+	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(162, 70), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.14, 13)
 	statusCard.Name = "StatusCard"
-	UiTheme.addStroke(statusCard, UiTheme.Colors.CashGreen, 1.5, 0.25)
+	UiTheme.applyGlass(statusCard, UiTheme.Colors.CashGreen, { CornerRadius = 13, StrokeThickness = 1.6, SheenPeriod = 5.4 })
 	UiTheme.addPadding(statusCard, 10, 5)
 
 	local cashRow = UiTheme.makePanel(statusCard, UDim2.new(1, 0, 0, 28), UDim2.fromOffset(0, 0), nil, 1)
@@ -169,8 +169,8 @@ function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection },
 	UiTheme.attachResponsiveScale(holder, conns)
 
 	-- ONE unified Tasks card combining 3 Stunt Tasks + Next Unlock Goal footer
-	local card = UiTheme.makePanel(holder, UDim2.fromOffset(252, 194), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.1, 12)
-	UiTheme.addStroke(card, UiTheme.Colors.AccentGold, 1.5, 0.35)
+	local card = UiTheme.makePanel(holder, UDim2.fromOffset(252, 194), UDim2.fromOffset(0, 0), UiTheme.Colors.PanelBg, 0.12, 13)
+	UiTheme.applyGlass(card, UiTheme.Colors.AccentGold, { CornerRadius = 13, StrokeThickness = 1.6, SheenPeriod = 6.2 })
 	UiTheme.addPadding(card, 10, 8)
 
 	local header = UiTheme.makeLabel(card, "TASKS", 13, true, UiTheme.Colors.AccentGold)

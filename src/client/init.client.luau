@@ -20,6 +20,7 @@ local AutoAimController = require(PhysicsFolder:WaitForChild("AutoAimController"
 local GrabClient = require(PhysicsFolder:WaitForChild("GrabClient", 10))
 local LanyardClient = require(PhysicsFolder:WaitForChild("LanyardClient", 10))
 local PlayerMeleeAnim = require(PhysicsFolder:WaitForChild("PlayerMeleeAnim", 10))
+local CombatMotionClient = require(PhysicsFolder:WaitForChild("CombatMotionClient", 10))
 local SlowMoAndVfx = require(PhysicsFolder:WaitForChild("SlowMoAndVfx", 10))
 local SpatialVoiceClient = require(VoiceFolder:WaitForChild("SpatialVoiceClient", 10))
 local ModalManager = require(UIFolder:WaitForChild("ModalManager", 10))
@@ -47,6 +48,7 @@ SlowMoAndVfx.Init({
 PlayerMeleeAnim.Init({
 	GetPitchScale = SlowMoAndVfx.GetPitchScale,
 })
+CombatMotionClient.Init()
 
 -- 2. 3D Spatial Voice & TTS client (reads Slow-Mo pitch scale)
 SpatialVoiceClient.Init({
@@ -195,5 +197,6 @@ end)
 task.spawn(require(script.UI.StreetFriends))
 require(script.UI.CityEntry)()
 require(script.UI.CityLiveConsole)()
+require(script.UI.FighterDojoUi).Init()
 require(script.UI.IdleScreenGuiCuller).Init()
 require(script.Physics.WorldLightAndSignCuller).Init()

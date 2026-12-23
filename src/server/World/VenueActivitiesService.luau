@@ -102,6 +102,10 @@ function Activities.hit(p:Player,target:BasePart,dir:Vector3,force:number)
 	local text=meter and meter:FindFirstChildWhichIsA("TextLabel",true)
 	if text then text.Text=(if record then "BEST!  " else "")..power.." FORCE" end
 	sound(target,"action_jump_land.mp3")
+	if (p:GetAttribute("LastBagXpAt") or 0)+0.9<=os.clock() then
+		p:SetAttribute("LastBagXpAt",os.clock())
+		require(Server.Combat.FighterMovesService).AwardXp(p,10,"GymTraining")
+	end
 	if (p:GetAttribute("HeavyUntil") or 0)<=os.clock() then
 		p:SetAttribute("HeavyUntil",os.clock()+60)
 		pay(p,50,"Heavy Hands • 60s")

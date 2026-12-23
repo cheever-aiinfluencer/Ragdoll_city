@@ -20,17 +20,23 @@ export type ToyClientLike = { FireActiveWeapon: (() -> boolean)?, CycleWeapon: (
 export type InputBinderDeps = {
 	GrabClient: { ToggleGrab: (() -> ())?, StartGrab: (() -> ())?, EndGrab: (() -> ())?, ReleaseGrab: (() -> ())?, TryGrab: (() -> ())?, IsGrabbing: (() -> boolean)? }?,
 	SlowMoAndVfx: { ToggleSlowMo: (() -> ())?, ToggleXRay: (() -> boolean)? }?,
-	PlayerMeleeAnim: { PlayPunch: (() -> ())?, PlayShove: (() -> ())? }?,
+	PlayerMeleeAnim: { PlayPunch: (() -> ())?, PlayShove: (() -> ())?, PlayKick: (() -> ())?, PlayStomp: (() -> ())?, SetBlocking: ((boolean) -> ())? }?,
 	LanyardClient: LanyardClientLike?, ToyClient: ToyClientLike?, HudController: any?,
 }
 local InputBinder = {}
-local CAS_ACTIONS = { "RagdollPadFire", "RagdollPadLanyard", "RagdollPadX", "RagdollPadY", "RagdollPadCycle", "RagdollPadSlowMo" }
+local CAS_ACTIONS = { "RagdollPadFire", "RagdollPadLanyard", "RagdollPadX", "RagdollPadY", "RagdollPadCycle", "RagdollPadSlowMo", "RagdollPadBlock", "RagdollPadDodge" }
+local SPECIAL_KEYS: { [Enum.KeyCode]: string } = {
+	[Enum.KeyCode.Five] = "RisingUppercut",
+	[Enum.KeyCode.Six] = "WhirlingVortex",
+	[Enum.KeyCode.Seven] = "MeteorSlam",
+	[Enum.KeyCode.Eight] = "PhantomBarrage",
+}
 local deps: InputBinderDeps = {}
-local initialized, rmbHoldingGrab, lanyardHeld = false, false, false
+local initialized, rmbHoldingGrab, lanyardHeld, blockHeld = false, false, false, false
 local connections: { RBXScriptConnection } = {}
 local unsubModal: (() -> ())? = nil
 local touchGui: ScreenGui? = nil
-local lastPunchAt, lastShoveAt, lastTauntAt, lastSlowMoAt = 0, 0, 0, 0
+local lastPunchAt, lastShoveAt, lastTauntAt, lastSlowMoAt, lastDodgeAt = 0, 0, 0, 0, 0
 
 local function on(sig: RBXScriptSignal, fn: (...any) -> ()) table.insert(connections, sig:Connect(fn)) end
 local function getToyClient(): ToyClientLike?
@@ -66,8 +72,21 @@ local function releaseGrab()
 	local g = deps.GrabClient
 	if g then if g.ReleaseGrab then g.ReleaseGrab() elseif g.EndGrab then g.EndGrab() end end
 end
+local function stopBlockHold()
+	if not blockHeld then return end
+	blockHeld = false
+	if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.SetBlocking then deps.PlayerMeleeAnim.SetBlocking(false) end
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("BlockEnd")
+end
+local function startBlockHold()
+	if blockHeld or isGameplayBlocked() then return end
+	blockHeld = true
+	if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.SetBlocking then deps.PlayerMeleeAnim.SetBlocking(true) end
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("BlockStart")
+end
 local function cancelActiveHolds()
 	releaseLanyardHold()
+	stopBlockHold()
 	if rmbHoldingGrab then rmbHoldingGrab = false; releaseGrab() end
 end
 local function triggerLanyardTieOr(fallback: () -> ())
@@ -98,14 +117,39 @@ local function getMeleeDirection(baseRange: number): Vector3
 	return getLookDirection()
 end
 
+local function hasGroundedDummyInReach(range: number): boolean
+	local lp = Players.LocalPlayer
+	local hrp = if lp and lp.Character then lp.Character:FindFirstChild("HumanoidRootPart") else nil
+	if not hrp or not hrp:IsA("BasePart") then return false end
+	local locked = AutoAimController.GetLockedDummy()
+	local function check(m: Model): boolean
+		local r = m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso") or m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+		if not r or not r:IsA("BasePart") or (r.Position - hrp.Position).Magnitude > range + 2.5 then return false end
+		return m:GetAttribute("IsRagdolled") == true or m:GetAttribute("IsCrawling") == true or m:GetAttribute("IsKnockedOut") == true or r.Position.Y <= hrp.Position.Y - 1.35
+	end
+	if locked and check(locked) then return true end
+	local df = Workspace:FindFirstChild("Dummies")
+	if df then
+		for _, m in df:GetChildren() do
+			if m:IsA("Model") and check(m) then return true end
+		end
+	end
+	return false
+end
+
 local function triggerMelee(kind: "Punch" | "Shove", range: number, cd: number)
 	local now = os.clock()
 	local last = if kind == "Punch" then lastPunchAt else lastShoveAt
 	if now - last < cd * 0.85 then return end
+	local grounded = hasGroundedDummyInReach(range)
 	if kind == "Punch" then
-		lastPunchAt = now; if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayPunch then deps.PlayerMeleeAnim.PlayPunch() end
+		lastPunchAt = now
+		if grounded and deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayKick then deps.PlayerMeleeAnim.PlayKick()
+		elseif deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayPunch then deps.PlayerMeleeAnim.PlayPunch() end
 	else
-		lastShoveAt = now; if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayShove then deps.PlayerMeleeAnim.PlayShove() end
+		lastShoveAt = now
+		if grounded and deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayStomp then deps.PlayerMeleeAnim.PlayStomp()
+		elseif deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.PlayShove then deps.PlayerMeleeAnim.PlayShove() end
 	end
 	Remotes.get(Remotes.Names.RequestMelee):FireServer(kind, getMeleeDirection(range))
 end
@@ -133,6 +177,21 @@ function InputBinder.TriggerGrabToggle()
 	if g.ToggleGrab then g.ToggleGrab(); return end
 	if g.IsGrabbing and g.IsGrabbing() then releaseGrab()
 	elseif g.StartGrab then g.StartGrab() elseif g.TryGrab then g.TryGrab() end
+end
+function InputBinder.TriggerDodge()
+	local now = os.clock()
+	if now - lastDodgeAt < 1.0 or isGameplayBlocked() then return end
+	lastDodgeAt = now
+	stopBlockHold()
+	local lp = Players.LocalPlayer
+	local hum = if lp and lp.Character then lp.Character:FindFirstChildOfClass("Humanoid") else nil
+	local moveDir = if hum and hum.MoveDirection.Magnitude > 0.1 then hum.MoveDirection else -getLookDirection()
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("Dodge", moveDir)
+end
+function InputBinder.TriggerSpecialMove(moveId: string)
+	if isGameplayBlocked() then return end
+	stopBlockHold()
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("Special:" .. moveId, getMeleeDirection(16))
 end
 function InputBinder.TriggerSlowMo()
 	local now = os.clock()
@@ -187,6 +246,11 @@ local function buildTouchControls()
 	end)
 	on(makeArcBtn(arc, "TAUNT", C.AccentPurple, UDim2.fromOffset(50, 48), UDim2.fromOffset(58, 0), 16).Activated, function() triggerLanyardTieOr(InputBinder.TriggerTaunt) end)
 	on(makeArcBtn(arc, "SLOW", C.SlowMoCyan, UDim2.fromOffset(50, 48), UDim2.fromOffset(0, 60), 16, C.PanelBg).Activated, InputBinder.TriggerSlowMo)
+	local blkBtn = makeArcBtn(arc, "BLOCK", C.AccentBlue, UDim2.fromOffset(50, 44), UDim2.fromOffset(0, 4), 14)
+	on(blkBtn.MouseButton1Down, startBlockHold)
+	on(blkBtn.MouseButton1Up, stopBlockHold)
+	on(blkBtn.InputEnded, function(inp: InputObject) if inp.UserInputType == Enum.UserInputType.Touch then stopBlockHold() end end)
+	on(makeArcBtn(arc, "DODGE", C.CashGreen, UDim2.fromOffset(50, 38), UDim2.fromOffset(58, -42), 14, C.PanelBg).Activated, InputBinder.TriggerDodge)
 	refreshTouchVisibility()
 end
 local function bindPadTap(name: string, fn: (InputObject) -> (), ...: Enum.KeyCode)
@@ -211,9 +275,19 @@ local function bindGamepadActions()
 		if toy and toy.CycleWeapon then toy.CycleWeapon(if inp.KeyCode == Enum.KeyCode.ButtonL1 then -1 else 1) end
 	end, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
 	bindPadTap("RagdollPadSlowMo", function() InputBinder.TriggerSlowMo() end, Enum.KeyCode.DPadDown)
+	bindPadTap("RagdollPadDodge", function() InputBinder.TriggerDodge() end, Enum.KeyCode.ButtonR3)
+	ContextActionService:BindAction("RagdollPadBlock", function(_, st)
+		if st == Enum.UserInputState.Begin then startBlockHold(); return Enum.ContextActionResult.Sink
+		elseif st == Enum.UserInputState.End or st == Enum.UserInputState.Cancel then stopBlockHold() end
+		return Enum.ContextActionResult.Pass
+	end, false, Enum.KeyCode.ButtonL3)
 end
 local function onInputBegan(input: InputObject, gp: boolean)
 	if gp or isGameplayBlocked() then return end
+	local specialId = SPECIAL_KEYS[input.KeyCode]
+	if specialId then InputBinder.TriggerSpecialMove(specialId); return end
+	if input.KeyCode == Enum.KeyCode.LeftControl then startBlockHold(); return end
+	if input.KeyCode == Enum.KeyCode.LeftShift then InputBinder.TriggerDodge(); return end
 	if input.KeyCode == Enum.KeyCode.R then startLanyardHold()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then InputBinder.TriggerPrimaryAction()
 	elseif input.KeyCode == Enum.KeyCode.Q then InputBinder.TriggerShove()
@@ -238,6 +312,7 @@ function InputBinder.Init(binderDeps: InputBinderDeps?)
 	on(UserInputService.InputBegan, onInputBegan)
 	on(UserInputService.InputEnded, function(input: InputObject)
 		if input.KeyCode == Enum.KeyCode.R then releaseLanyardHold()
+		elseif input.KeyCode == Enum.KeyCode.LeftControl then stopBlockHold()
 		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and rmbHoldingGrab then rmbHoldingGrab = false; releaseGrab() end
 	end)
 	on(UserInputService.WindowFocusReleased, cancelActiveHolds)

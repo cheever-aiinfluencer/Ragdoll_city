@@ -329,7 +329,15 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 		end)
 	end
 	for _, sRef in refs.QuickSlots do
-		on(sRef.Button.Activated, function() activeSlotIndex = sRef.Index; if quickSlots[sRef.Index] then equipToyLocalAndServer(quickSlots[sRef.Index]) end end)
+		on(sRef.Button.Activated, function()
+			activeSlotIndex = sRef.Index
+			local id = quickSlots[sRef.Index]
+			if id then
+				local spec = CATALOG[id]
+				UiTheme.spawnRipple(sRef.Button, if spec then spec.Color else UiTheme.Colors.SlowMoCyan)
+				equipToyLocalAndServer(id)
+			end
+		end)
 	end
 	if deps == nil or deps.BindKeys ~= false then on(UserInputService.InputBegan, onInputBegan) end
 	on(Remotes.get(Remotes.Names.HudStateSync).OnClientEvent, applySnapshot)

@@ -1,0 +1,250 @@
+--!strict
+-- Deterministic Lune tests for Street Brawl AI, Block/Parry/Dodge, Fighter XP/Rank & Anime/FF Special Moves.
+
+return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
+	local function makeSig()
+		local fns: { (...any) -> () } = {}
+		local s = {}
+		function s:Connect(fn: (...any) -> ())
+			table.insert(fns, fn)
+			return { Disconnect = function() end }
+		end
+		function s:Fire(...: any) for _, fn in table.clone(fns) do fn(...) end end
+		return s
+	end
+
+	local fighterMoves = loadModuleFromPath("src/shared/FighterMoves.luau", {})
+
+	-- 1. FighterMoves catalog, rank scaling, and v1 ProfileSchema compatibility
+	test("FighterMoves ranks and XP/Cash unlocks are consistent and v1-schema compatible", function()
+		assertEq(#fighterMoves.Ranks, 5)
+		assertEq(#fighterMoves.Order, 4)
+		local r1, next1 = fighterMoves.GetRankForXp(0)
+		assertEq(r1.Rank, 1); assertEq(next1.Rank, 2)
+		local r3 = fighterMoves.GetRankForXp(200)
+		assertEq(r3.Rank, 3); assert(r3.DamageMult > r1.DamageMult)
+		local r5, next5 = fighterMoves.GetRankForXp(999)
+		assertEq(r5.Rank, 5); assertEq(next5, nil)
+
+		assertEq(fighterMoves.IsUnlocked(0, {}, "WhirlingVortex"), false)
+		assertEq(fighterMoves.IsUnlocked(150, {}, "WhirlingVortex"), true, "XP threshold must unlock move")
+		assertEq(fighterMoves.IsUnlocked(0, { FightMove_WhirlingVortex = true }, "WhirlingVortex"), true, "Cash perk must unlock move")
+	end)
+
+	-- 2. NpcBrawlHelper: Guard stance, telegraphed wind-up, counter-interrupt, Dodge, Timed Parry & Standard Block
+	test("NpcBrawlHelper telegraphs attacks, allows counter-interrupt, and resolves Dodge, Timed Parry, and Block", function()
+		local nowClock = 50.0
+		local fxEvents: { { kind: string, extra: any } } = {}
+		local parriedCount, ragdolledCount = 0, 0
+		local toyFxRemote = { FireAllClients = function(_, k: string, _p: any, _d: any, extra: any) table.insert(fxEvents, { kind = k, extra = extra }) end }
+		local vfxRemote = { FireAllClients = function() end }
+		local remotesStub = {
+			Names = { ToyFxEvent = "ToyFxEvent", VfxImpactEvent = "VfxImpactEvent" },
+			get = function(n: string) return if n == "ToyFxEvent" then toyFxRemote else vfxRemote end,
+		}
+		local gameConfigStub = { Melee = { PunchRangeStuds = 7, PunchImpulse = 60, PunchDamage = 15 } }
+		local targetAttrs: { [string]: any } = {}
+		local playerObj: any = {
+			UserId = 1, Name = "Brawler",
+			GetAttribute = function(_, k: string) return targetAttrs[k] end,
+			SetAttribute = function(_, k: string, v: any) targetAttrs[k] = v end,
+		}
+		local tHum = { Health = 100, TakeDamage = function(self: any, d: number) self.Health = math.max(0, self.Health - d) end }
+		local tRoot = { Position = roblox.Vector3.new(0, 4, 4), CFrame = roblox.CFrame.new(0, 4, 4), AssemblyMass = 5, impulses = 0, ApplyImpulse = function(self: any) self.impulses += 1 end }
+		local targetChar: any = {
+			Parent = true,
+			GetAttribute = function() return nil end,
+			SetAttribute = function() end,
+			FindFirstChildOfClass = function(_, c: string) return if c == "Humanoid" then tHum else nil end,
+		}
+		local playersSvc = {
+			GetPlayers = function() return { playerObj } end,
+			GetPlayerFromCharacter = function(_, ch: any) return if ch == targetChar then playerObj else nil end,
+		}
+		local fakeGame = {
+			GetService = function(_, svc: string)
+				if svc == "Players" then return playersSvc end
+				if svc == "ReplicatedStorage" then return { WaitForChild = function() return { WaitForChild = function(_, n: string) return n end } end } end
+				return {}
+			end,
+		}
+		local brawl = loadModuleFromPath("src/server/AI/NpcBrawlHelper.luau", {
+			game = fakeGame,
+			os = { clock = function() return nowClock end },
+			task = { delay = function() end },
+			require = function(k: any)
+				if k == "GameConfig" then return gameConfigStub end
+				if k == "Remotes" then return remotesStub end
+				error("Unexpected require: " .. tostring(k))
+			end,
+		})
+		local npcAttrs: { [string]: any } = {}
+		local npcModel: any = {
+			Parent = true,
+			GetAttribute = function(_, k: string) return npcAttrs[k] end,
+			SetAttribute = function(_, k: string, v: any) npcAttrs[k] = v end,
+		}
+		local npcRoot: any = { Position = roblox.Vector3.new(0, 4, 0), CFrame = roblox.CFrame.new(0, 4, 0), AssemblyMass = 5 }
+		local npcHum: any = { MoveTo = function() end }
+		local cb = {
+			Navigation = { MoveTo = function() end, Cancel = function() end },
+			RagdollRig = { EnterRagdoll = function() ragdolledCount += 1 end },
+			OnPlayerParry = function() parriedCount += 1 end,
+		}
+
+		-- Starts windup telegraph cleanly
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		assertEq(brawl.IsWindingUp(npcModel), true, "NPC must enter readable wind-up before hitting")
+		assertEq(npcAttrs.NpcAttackState, "Windup")
+		assertEq(fxEvents[#fxEvents].kind, "FighterWindup")
+
+		-- Counter-interrupt cancels active wind-up
+		assertEq(brawl.TryInterrupt(npcModel), true)
+		assertEq(brawl.IsWindingUp(npcModel), false)
+
+		-- Dodge I-frames avoid all damage
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		nowClock += 0.4
+		targetAttrs.DodgeUntil = nowClock + 0.2
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		assertEq(tHum.Health, 100, "Active DodgeUntil must evade NPC strike")
+		targetAttrs.DodgeUntil = nil
+
+		-- Timed Parry (<= 0.32s): 0 damage, ragdolls attacker, fires OnPlayerParry
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		nowClock += 0.4
+		targetAttrs.IsBlocking = true
+		targetAttrs.BlockStartedAt = nowClock - 0.12
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		assertEq(tHum.Health, 100, "Timed Parry must take 0 damage")
+		assertEq(parriedCount, 1, "Timed Parry must invoke OnPlayerParry")
+		assertEq(ragdolledCount, 1, "Timed Parry must ragdoll attacker")
+
+		-- Standard Block (> 0.32s): chip damage (<= 5) and zero knockback impulse
+		local impBefore = tRoot.impulses
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		nowClock += 0.4
+		targetAttrs.BlockStartedAt = nowClock - 1.0
+		brawl.StepMelee(npcModel, npcRoot, npcHum, targetChar, tRoot, false, nowClock, 0, cb)
+		assert(tHum.Health < 100 and tHum.Health >= 95, "Standard Block should reduce damage by ~75%, got HP " .. tostring(tHum.Health))
+		assertEq(tRoot.impulses, impBefore, "Standard Block must cancel knockback")
+	end)
+
+	-- 3. FighterMovesService: XP leveling, Cash early unlock, Passive protection & Special Move execution
+	test("FighterMovesService awards Fighter XP, supports Cash/XP unlocks, enforces cooldowns, and protects Passive players", function()
+		local nowClock, srvNow = 20.0, 500.0
+		local toasts: { string } = {}
+		local fxCalls: { { kind: string, extra: any } } = {}
+		local ragdolledDummies = 0
+		local profiles: { [any]: any } = {}
+		local playersList: { any } = {}
+		local playersSvc: any = {
+			PlayerAdded = makeSig(), PlayerRemoving = makeSig(),
+			GetPlayers = function() return playersList end,
+		}
+		local function makePlr(uid: number, name: string, pos: any, cash: number)
+			local attrs: { [string]: any } = {}
+			local hrp: any = {
+				Name = "HumanoidRootPart", Position = pos, CFrame = roblox.CFrame.new(pos),
+				AssemblyMass = 5, IsA = function(_, c: string) return c == "BasePart" end, ApplyImpulse = function() end,
+			}
+			local hum: any = { Health = 100, Sit = false, TakeDamage = function(self: any, d: number) self.Health = math.max(0, self.Health - d) end }
+			local ch: any = {
+				Parent = true,
+				FindFirstChild = function(_, n: string) return if n == "HumanoidRootPart" then hrp else nil end,
+				FindFirstChildOfClass = function(_, c: string) return if c == "Humanoid" then hum else nil end,
+				GetAttribute = function() return nil end, SetAttribute = function() end,
+			}
+			local p: any = { UserId = uid, Name = name, Parent = playersSvc, Character = ch, _hum = hum }
+			function p:GetAttribute(k: string) return attrs[k] end
+			function p:SetAttribute(k: string, v: any) attrs[k] = v end
+			profiles[p] = { Cash = cash, Xp = 0, UnlockedPerks = {} }
+			table.insert(playersList, p)
+			return p
+		end
+		local fighter = makePlr(11, "Hero", roblox.Vector3.new(0, 4, 0), 400)
+		local passivePlr = makePlr(12, "PassiveGuy", roblox.Vector3.new(0, 4, -4), 0)
+
+		local dummyRoot: any = { Position = roblox.Vector3.new(0, 4, -5), AssemblyLinearVelocity = roblox.Vector3.zero, IsA = function(_, c: string) return c == "BasePart" end }
+		local dummyHum: any = { Health = 100 }
+		local dummy: any = {
+			Name = "Dummy_1", PrimaryPart = dummyRoot,
+			IsA = function(_, c: string) return c == "Model" end,
+			FindFirstChild = function(_, n: string) return if n == "HumanoidRootPart" then dummyRoot else nil end,
+			FindFirstChildOfClass = function(_, c: string) return if c == "Humanoid" then dummyHum else nil end,
+			SetAttribute = function() end,
+		}
+		local fakeWs = {
+			GetServerTimeNow = function() return srvNow end,
+			FindFirstChild = function(_, n: string) return if n == "Dummies" then { GetChildren = function() return { dummy } end } else nil end,
+		}
+		local toastRemote = { FireClient = function(_, _p: any, m: string) table.insert(toasts, m) end }
+		local toyFxRemote = { FireAllClients = function(_, k: string, _pos: any, _dir: any, ex: any) table.insert(fxCalls, { kind = k, extra = ex }) end }
+		local remotesStub = {
+			Names = { ToastEvent = "ToastEvent", ToyFxEvent = "ToyFxEvent" },
+			get = function(n: string) return if n == "ToastEvent" then toastRemote else toyFxRemote end,
+		}
+		local fakeGame = {
+			GetService = function(_, svc: string)
+				if svc == "Players" then return playersSvc end
+				if svc == "Workspace" then return fakeWs end
+				if svc == "ReplicatedStorage" then return { WaitForChild = function() return { WaitForChild = function(_, n: string) return n end } end } end
+				return {}
+			end,
+		}
+		local fakeScript = {
+			Parent = {
+				Parent = {
+					WaitForChild = function(_, n: string)
+						return { WaitForChild = function(_, m: string) return n .. "/" .. m end }
+					end,
+				},
+			},
+		}
+		local svc = loadModuleFromPath("src/server/Combat/FighterMovesService.luau", {
+			game = fakeGame,
+			script = fakeScript,
+			os = { clock = function() return nowClock end },
+			task = { defer = function(fn: (...any) -> (), ...: any) fn(...) end, delay = function() end, spawn = function(fn: () -> ()) fn() end, wait = function() end },
+			require = function(k: any)
+				if k == "FighterMoves" then return fighterMoves end
+				if k == "Remotes" then return remotesStub end
+				if k == "Data/MultiplayerLobbyService" then return { CanDamagePlayer = function() return false end } end
+				if k == "Vehicles/Bounties" then return { claim = function() end, recordAssist = function() end } end
+				if k == "AI/NpcBrawlHelper" then return { TryInterrupt = function() return false end } end
+				error("Unexpected require: " .. tostring(k))
+			end,
+		})
+		svc.Init({
+			ProfileService = {
+				GetProfile = function(p: any) return profiles[p] end,
+				AddXp = function(p: any, d: number) profiles[p].Xp += d end,
+				AddCash = function(p: any, d: number) profiles[p].Cash += d end,
+				UnlockPerk = function(p: any, k: string) profiles[p].UnlockedPerks[k] = true; return true end,
+			},
+			StuntClipboard = { GetPlayerState = function() return nil end, SyncPlayer = function() end, RecordEvent = function() end },
+			RagdollRig = { EnterRagdoll = function() ragdolledDummies += 1 end },
+			LimbDamage = { ApplyLimbDamage = function() end },
+			NpcBrain = { TriggerAggro = function() end },
+		})
+
+		-- Locked move is rejected
+		assertEq(svc.ExecuteMove(fighter, "WhirlingVortex", roblox.Vector3.new(0, 0, -1)), false)
+
+		-- Cash buy unlocks WhirlingVortex ($350), leaves $50, rejects duplicate buy
+		assertEq(svc.UnlockMoveWithCash(fighter, "WhirlingVortex"), true)
+		assertEq(profiles[fighter].Cash, 50)
+		assertEq(svc.UnlockMoveWithCash(fighter, "WhirlingVortex"), false)
+
+		-- XP unlocks RisingUppercut (60 XP) & levels to Rank 2 (80 XP)
+		svc.AwardXp(fighter, 85, "GymTraining")
+		assertEq(fighter:GetAttribute("FighterRank"), 2)
+		assert(string.find(fighter:GetAttribute("FighterMoves") or "", "RisingUppercut", 1, true) ~= nil)
+
+		-- Execute RisingUppercut: ragdolls dummy, protects Passive player (0 damage), enforces cooldown
+		assertEq(svc.ExecuteMove(fighter, "RisingUppercut", roblox.Vector3.new(0, 0, -1)), true)
+		assertEq(ragdolledDummies, 1)
+		assertEq(passivePlr._hum.Health, 100, "Special move must never damage Passive player")
+		assertEq(svc.ExecuteMove(fighter, "RisingUppercut", roblox.Vector3.new(0, 0, -1)), false, "Cooldown must block spam")
+	end)
+end
