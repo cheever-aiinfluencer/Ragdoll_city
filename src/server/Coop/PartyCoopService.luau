@@ -3,12 +3,12 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
 local CoopModesRunner = require((script.Parent :: Instance):WaitForChild("CoopModesRunner") :: ModuleScript)
+local StuntRematchService = require(((script.Parent :: Instance).Parent :: Instance):WaitForChild("Combat"):WaitForChild("StuntRematchService") :: ModuleScript)
 
 export type PartyCoopDeps = {
 	DummySpawner: { SpawnDummy: (string, CFrame?, string?) -> Model?, DespawnDummy: (Model) -> (), GetActiveDummies: () -> { Model } }?,
@@ -166,14 +166,16 @@ local function handleAction(player: Player, action: unknown, payload: unknown)
 			Remotes.get(Remotes.Names.ToastEvent):FireAllClients("Returned to Free Roam sandbox.", "Info")
 		end
 		syncAll()
+	elseif action == "TriggerStuntRematch" or action == "CancelStuntRematch" then
+		StuntRematchService.HandleAction(player, action, data)
 	end
 end
-
-function PartyCoopService.CanCoopBuild(player: Player): boolean
-	local party = getPartyOf(player)
-	return if party then party.CoopBuildEnabled else soloCoopBuild[player.UserId] == true
+function PartyCoopService.GetPartyMemberUserIds(player: Player): { number }
+	local party = getPartyOf(player); return if party then table.clone(party.Members) else { player.UserId }
 end
-
+function PartyCoopService.CanCoopBuild(player: Player): boolean
+	local party = getPartyOf(player); return if party then party.CoopBuildEnabled else soloCoopBuild[player.UserId] == true
+end
 function PartyCoopService.RecordChaosScore(player: Player?, points: number)
 	CoopModesRunner.RecordScoreEvent(player, points)
 	if CoopModesRunner.GetModeState().ActiveMode == "ScoreAttack" and os.clock() - lastSyncAt >= 0.25 then syncAll() end

@@ -10,6 +10,7 @@ assert(Shared, "[TrapPhysicsRunner] Missing ReplicatedStorage.Shared")
 local Remotes = require(Shared:WaitForChild("Remotes", 10) :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types", 10) :: ModuleScript)
 local Util = require(script.Parent:WaitForChild("TrapPhysicsUtil", 10) :: ModuleScript)
+local TrapBounty = require(script.Parent:WaitForChild("TrapBountyAttribution", 10) :: ModuleScript)
 
 export type RunnerDeps = Util.RunnerDeps
 
@@ -31,7 +32,7 @@ local function setPartCF(model: Model, name: string, cf: CFrame)
 	if p and p:IsA("BasePart") then p.CFrame = cf end
 end
 
-local function stepConveyor(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, burst: boolean)
+local function stepConveyor(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, now: number, burst: boolean)
 	local push = entry.BaseCF.LookVector * (if burst then 54 else 38)
 	local scroll = (entry.Phase * 7) % 3.5
 	for idx, name in { "Arrow", "ChevronMid", "ChevronBack" } do
@@ -40,7 +41,13 @@ local function stepConveyor(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, 
 	for _, b in bodies do
 		local loc = entry.BaseCF:PointToObjectSpace(b.Root.Position)
 		if math.abs(loc.X) <= 3.2 and math.abs(loc.Z) <= 6.3 and loc.Y >= 0.2 and loc.Y <= 4.8 then
-			b.Root.AssemblyLinearVelocity = Vector3.new(push.X, b.Root.AssemblyLinearVelocity.Y, push.Z)
+			local vel = Vector3.new(push.X, b.Root.AssemblyLinearVelocity.Y, push.Z)
+			if b.Player then
+				if Util.CanHit(entry, b.Root, now, 0.5) then TrapBounty.StrikePlayer(depsRef, entry.OwnerUserId, b.Player, b.Root, vel, 0) end
+			else
+				b.Root.AssemblyLinearVelocity = vel
+				if b.Vehicle and Util.CanHit(entry, b.Root, now, 0.5) then TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) end
+			end
 		end
 	end
 	for _, p in Util.CollectLooseProps(entry.BaseCF.Position + Vector3.new(0, 1.5, 0), 6.5) do
@@ -61,8 +68,11 @@ local function stepFan(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, now: 
 			local vel = fwd * power + Vector3.new(0, 14, 0)
 			if b.Dummy and dist <= 15 and Util.CanHit(entry, b.Root, now, 0.55) then
 				Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, vel, 8, 2.2)
+			elseif b.Player then
+				if dist <= 18 and Util.CanHit(entry, b.Root, now, 0.55) then TrapBounty.StrikePlayer(depsRef, entry.OwnerUserId, b.Player, b.Root, vel, 8) end
 			else
 				b.Root.AssemblyLinearVelocity = b.Root.AssemblyLinearVelocity:Lerp(vel, 0.45)
+				if b.Vehicle and Util.CanHit(entry, b.Root, now, 0.55) then TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) end
 			end
 		end
 	end
@@ -84,10 +94,11 @@ local function stepPiston(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, no
 	end
 	if headY >= 3.6 then return end
 	for _, b in bodies do
-		if b.Dummy then
+		if b.Dummy or b.Player then
 			local loc = entry.BaseCF:PointToObjectSpace(b.Root.Position)
 			if math.abs(loc.X) <= 2.9 and math.abs(loc.Z) <= 2.9 and loc.Y <= headY + 1.0 and Util.CanHit(entry, b.Root, now, 0.65) then
-				Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, Vector3.new(0, -30, 0), 62, 3.4, "Head")
+				if b.Dummy then Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, Vector3.new(0, -30, 0), 62, 3.4, "Head")
+				elseif b.Player then TrapBounty.StrikePlayer(depsRef, entry.OwnerUserId, b.Player, b.Root, Vector3.new(0, -30, 0), 62) end
 			end
 		end
 	end
@@ -102,7 +113,9 @@ local function stepWreckingBall(entry: Util.TrapEntry, bodies: { Util.BodyTarget
 	local flingDir = (entry.BaseCF.LookVector * swingSign + Vector3.new(0, 0.35, 0)).Unit
 	for _, b in bodies do
 		if (b.Root.Position - ballPos).Magnitude <= 4.8 and Util.CanHit(entry, b.Root, now, 0.5) then
-			if b.Dummy then Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, flingDir * 82, 42, 3.2) else b.Root.AssemblyLinearVelocity = flingDir * 68 end
+			if b.Dummy then Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, flingDir * 82, 42, 3.2)
+			elseif b.Player then TrapBounty.StrikePlayer(depsRef, entry.OwnerUserId, b.Player, b.Root, flingDir * 82, 42)
+			else b.Root.AssemblyLinearVelocity = flingDir * 68; if b.Vehicle then TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) end end
 		end
 	end
 end
@@ -115,7 +128,9 @@ local function stepHammer(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, no
 	local tangent = (-spinCF.RightVector + Vector3.new(0, 0.3, 0)).Unit
 	for _, b in bodies do
 		if (b.Root.Position - headCF.Position).Magnitude <= 3.8 and Util.CanHit(entry, b.Root, now, 0.45) then
-			if b.Dummy then Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, tangent * 78, 36, 3.0) else b.Root.AssemblyLinearVelocity += tangent * 45 end
+			if b.Dummy then Util.StrikeDummy(depsRef, entry, b.Dummy, b.Root, tangent * 78, 36, 3.0)
+			elseif b.Player then TrapBounty.StrikePlayer(depsRef, entry.OwnerUserId, b.Player, b.Root, tangent * 78, 36)
+			else b.Root.AssemblyLinearVelocity += tangent * 45; if b.Vehicle then TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) end end
 		end
 	end
 	for _, p in Util.CollectLooseProps(headCF.Position, 3.8) do
@@ -128,7 +143,7 @@ local function stepTrap(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, dt: 
 	entry.Phase += dt * (if burst then 1.75 else 1.0)
 	local id = entry.PartId
 	if id == "SpringLauncher" then Util.FireSpring(depsRef, entry, bodies, now, 4.5, 95, false, fireFx)
-	elseif id == "ConveyorBelt" then stepConveyor(entry, bodies, burst)
+	elseif id == "ConveyorBelt" then stepConveyor(entry, bodies, now, burst)
 	elseif id == "IndustrialFan" then stepFan(entry, bodies, now, burst)
 	elseif id == "PistonCrusher" then stepPiston(entry, bodies, now)
 	elseif id == "WreckingBall" then stepWreckingBall(entry, bodies, now)
@@ -137,7 +152,9 @@ local function stepTrap(entry: Util.TrapEntry, bodies: { Util.BodyTarget }, dt: 
 		if entry.Model:GetAttribute("Exploded") == true then return end
 		local center = entry.BaseCF.Position + Vector3.new(0, 2.2, 0)
 		for _, b in bodies do
-			if (b.Root.Position - center).Magnitude <= 4.6 and b.Root.AssemblyLinearVelocity.Magnitude >= 22 then
+			local minSpeed = if b.Player then 10 else 22
+			if (b.Root.Position - center).Magnitude <= 4.6 and b.Root.AssemblyLinearVelocity.Magnitude >= minSpeed then
+				if b.Player and entry.OwnerUserId == b.Player.UserId then continue end
 				Util.DetonateBarrel(depsRef, entry, entries, fireFx); return
 			end
 		end

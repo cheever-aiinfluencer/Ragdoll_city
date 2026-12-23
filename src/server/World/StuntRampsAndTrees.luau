@@ -41,7 +41,7 @@ function StuntRampsAndTrees.ResolveVehicle(hit: BasePart): (Model?, BasePart?, P
 	return nil, nil, nil
 end
 
-function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amount: number, label: string, isTree: boolean?)
+function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amount: number, label: string, isTree: boolean?, retryCF: CFrame?)
 	if not driver or driver.Parent ~= Players then return end
 	ProfileService.AddCash(driver, amount)
 	Remotes.get(Remotes.Names.CashBurstEvent):FireClient(driver, pos, amount, label)
@@ -49,7 +49,12 @@ function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amoun
 		require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp")
 		require(script.Parent.Parent.Data.StarterOnboardingService).NotifyEvent(driver,"LaunchRamp")
 		local humanoid = driver.Character and driver.Character:FindFirstChildOfClass("Humanoid")
-		require(script.Parent.Parent.Combat.StuntClipboard).RecordEvent(driver, "VehicleRamp")
+		require(script.Parent.Parent.Combat.StuntClipboard).RecordEvent(driver, "VehicleRamp", {
+			Pos = pos,
+			RewardCash = amount,
+			Label = label,
+			RetryCF = retryCF,
+		})
 		if humanoid and humanoid.SeatPart then require(script.Parent.LaunchTrail)(humanoid.SeatPart) end
 	end
 	if onStuntJumpCb then

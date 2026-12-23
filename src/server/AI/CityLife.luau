@@ -10,6 +10,7 @@ local deps:any=nil
 local chase:any=nil
 local nextPopulation=0
 local nextCrowd=0
+local nextCelebrate=0
 local greetings:{[string]:{string}}={
 	Burger={"Welcome in! Extra fries?","We do burgers. Please park outside."},
 	Donuts={"Fresh batch! Want a sample?","Glazed or chocolate today?"},
@@ -19,6 +20,8 @@ local greetings:{[string]:{string}}={
 }
 local lines:{[string]:{string}}={
 	Jump={"Did you see that landing?","That car just flew!","Do it again!"},
+	Stunt={"Cleanest stunt all day!","Now THAT was sick!","Crowd's going wild!","Give it another run!"},
+	Coop={"Double stunt! Do it again!","What a team move!","Crowd loves a co-op rematch!"},
 	Explosion={"Whoa, get back!","There goes the neighborhood!"},
 	Brawl={"Hey, break it up!","Somebody call a ref!","Worldstar!"},
 	Honk={"Hey! I'm walking here!","Okay, okay! I'm moving!"},
@@ -96,6 +99,46 @@ function Life.react(kind:string,position:Vector3,player:Player?)
 		pose(m,true)
 		speak(m,"Robbery",{"Take it! Please, just go!","Help! Call the police!"})
 	end
+end
+
+function Life.celebrate(position:Vector3,player:Player?,intensity:number?):number
+	if not deps or not deps.DummySpawner then return 0 end
+	local now=os.clock()
+	if now<nextCelebrate then return 0 end
+	local level=math.clamp(math.floor(intensity or 1),1,3)
+	local maxCount=math.clamp(level+1,2,4)
+	local candidates:{{m:Model,d:number}}={}
+	for _,m in deps.DummySpawner.GetActiveDummies() do
+		if not free(m) or m:GetAttribute("Zone")~="Street" then continue end
+		if now<(cooldown[m] or 0) then continue end
+		local role=m:GetAttribute("CityRole")
+		if greetings[role]~=nil or m:GetAttribute("Archetype")=="Cop" or m:GetAttribute("IsGangMember") then continue end
+		local mood=m:GetAttribute("Mood")
+		if mood~="Stroll" and mood~="Idle" then continue end
+		local d=(m:GetPivot().Position-position).Magnitude
+		if d<=52 then table.insert(candidates,{m=m,d=d}) end
+	end
+	if #candidates==0 then return 0 end
+	table.sort(candidates,function(a,b) return a.d<b.d end)
+	nextCelebrate=now+3.5
+	nextCrowd=math.max(nextCrowd,now+2.5)
+	local point=if player and player.Character then player.Character:GetPivot().Position else position
+	local count=math.min(#candidates,maxCount)
+	for i=1,count do
+		local m=candidates[i].m
+		holds[m]={untilTime=now+2.4,point=point}
+		cooldown[m]=now+10
+		pose(m,level>=2)
+		if level>=2 then
+			local hum=m:FindFirstChildOfClass("Humanoid")
+			if hum and hum.Health>0 and not hum.Sit and hum.FloorMaterial~=Enum.Material.Air then
+				hum.Jump=true
+			end
+		end
+	end
+	local pool=if level>=3 then lines.Coop else lines.Stunt
+	speak(candidates[1].m,"Witness",pool)
+	return count
 end
 
 function Life.init(services:any,trigger:any)

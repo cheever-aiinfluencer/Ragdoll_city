@@ -11,6 +11,7 @@ local GameConfig = require(Shared:WaitForChild("GameConfig") :: ModuleScript)
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
 local Util = require(script.Parent:WaitForChild("ToyPhysicsUtil") :: ModuleScript)
+local Bounties = require(script.Parent.Parent:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 
 export type GadgetDeps = Util.ToyDeps
 type GadgetRecord = { Instances: { Instance }, Cleanup: (() -> ())?, ExpiresAt: number }
@@ -120,6 +121,7 @@ local function performLassoYank(player: Player, prev: PendingAnchor, fallbackOri
 		local veh = Util.FindTagged(prev.Part, "IsVehicle")
 		if veh then
 			veh:SetAttribute("HitCount", (tonumber(veh:GetAttribute("HitCount")) or 0) + 1)
+			Bounties.recordVehicleAssist(player, veh, "Police")
 		end
 		if depsRef.OnStuntEvent then depsRef.OnStuntEvent(player, "TetherYank", { Position = posA }) end
 		clearPending(player)

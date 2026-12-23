@@ -1220,6 +1220,8 @@ test("Vehicle shot aim corrects replication offset and rejects malformed points"
 end)
 require("./npc_behavior")(test,loadModuleFromPath,roblox,assertEq)
 require("./npc_voice_behavior")(test,loadModuleFromPath,roblox,assertEq)
+require("./multiplayer_bounties")(test,loadModuleFromPath,roblox,assertEq)
+require("./stunts_rematch")(test,loadModuleFromPath,roblox,assertEq)
 print(string.format("\n=== LUNE TEST SUMMARY: %d passed, %d failed ===", passed, failed))
 if failed > 0 then
 	process.exit(1)

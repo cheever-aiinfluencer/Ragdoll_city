@@ -17,6 +17,7 @@ local ShotResponse = require((script.Parent :: Instance):WaitForChild("ShotRespo
 local Navigation = require(script.Parent.NpcNavigation)
 local MedicRescue = require(script.Parent.MedicRescue)
 local Pursuit = require(script.Parent.NpcPursuit)
+local Bounties = require(script.Parent.Parent:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 
 export type NpcBrainDeps = {
 	DummySpawner: { [string]: any }?, RagdollRig: { [string]: any }?, LimbDamage: { [string]: any }?,
@@ -473,6 +474,7 @@ local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 				elseif rec.Model:GetAttribute("IsSwat") == true then 18
 				else 13
 			if tHum and tHum.Health > 0 then
+				local hitPlayer = Players:GetPlayerFromCharacter(target :: Model)
 				local armor = target:GetAttribute("BodyArmor")
 				if typeof(armor) == "number" and armor > 0 then
 					local absorbed = math.min(armor, meleeDmg)
@@ -480,6 +482,7 @@ local function stepCombat(rec: BrainRecord, root: BasePart, hum: Humanoid, now: 
 					meleeDmg -= absorbed
 				end
 				if meleeDmg > 0 then tHum:TakeDamage(meleeDmg) end
+				if hitPlayer then Bounties.recordPoliceHit(hitPlayer, tHum.Health <= 0) end
 			end
 			tRoot:ApplyImpulse(imp * 0.45)
 		end

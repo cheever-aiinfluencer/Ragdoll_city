@@ -737,6 +737,27 @@ local function reactToProvocation(player: Player, npc: Model, char: Model, sourc
 		if depsRef.NpcBrain then depsRef.NpcBrain.AlertNearby(pos, 12, "Threat", char) end
 		if depsRef.OnStuntEvent then depsRef.OnStuntEvent(player, "TauntProvoke", { Dummy = npc, Archetype = arch }) end
 	elseif arch == "Cop" then
+		if source == "Taunt" then
+			local Bounties = require(script.Parent.Parent.Vehicles.Bounties)
+			local bestTarget: Player?, bestChar: Model?, bestDist = nil, nil, 60
+			for _, other in Players:GetPlayers() do
+				if other ~= player and Bounties.isActive(other) and other.Character then
+					local oRoot = getRoot(other.Character)
+					local oHum = other.Character:FindFirstChildOfClass("Humanoid")
+					if oRoot and oHum and oHum.Health > 0 then
+						local d = (oRoot.Position - pos).Magnitude
+						if d <= bestDist then bestTarget, bestChar, bestDist = other, other.Character, d end
+					end
+				end
+			end
+			if bestTarget and bestChar and Bounties.recordAssist(player, bestTarget, "Police") then
+				npc:SetAttribute("ArmedResponseUntil", os.clock() + 18)
+				if depsRef.NpcBrain then depsRef.NpcBrain.TriggerAggro(npc, bestChar) end
+				ProvocationService.EmitBark(npc, "Cop", nil)
+				Remotes.get(Remotes.Names.ToastEvent):FireClient(player, "Police alerted to " .. bestTarget.DisplayName .. "!", "Info")
+				return
+			end
+		end
 		local strikes = (copStrikes[npc] or 0) + 1
 		copStrikes[npc] = strikes
 		ProvocationService.EmitBark(npc, if strikes >= 2 then "Cop" else "Provoke", nil)

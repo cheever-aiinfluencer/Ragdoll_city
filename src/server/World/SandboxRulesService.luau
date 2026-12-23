@@ -209,7 +209,16 @@ local function handleDoctorAction(player: Player, action: unknown, dummyModel: u
 	if now - (doctorCooldowns[player] or 0) < DOCTOR_COOLDOWN_SEC then return end
 	doctorCooldowns[player] = now
 
-	local hum = dummyModel:FindFirstChildOfClass("Humanoid"); if hum then hum.Health = hum.MaxHealth end
+	local hum = dummyModel:FindFirstChildOfClass("Humanoid")
+	local bloodAttr = dummyModel:GetAttribute("BloodPercent")
+	local wasInjuredOrDown = (hum ~= nil and hum.Health < hum.MaxHealth)
+		or dummyModel:GetAttribute("IsKnockedOut") == true
+		or dummyModel:GetAttribute("IsRagdolled") == true
+		or (typeof(bloodAttr) == "number" and bloodAttr < 100)
+	local isPoliceUnit = dummyModel:GetAttribute("Archetype") == "Cop"
+		or dummyModel:GetAttribute("IsSwat") == true
+		or dummyModel:GetAttribute("IsJuggernaut") == true
+	if hum then hum.Health = hum.MaxHealth end
 	if depsRef.LimbDamage and type(depsRef.LimbDamage.HealDummy) == "function" then depsRef.LimbDamage.HealDummy(dummyModel) end
 	dummyModel:SetAttribute("BloodPercent", 100); dummyModel:SetAttribute("IsKnockedOut", false)
 	if action == "Revive" then
@@ -217,6 +226,27 @@ local function handleDoctorAction(player: Player, action: unknown, dummyModel: u
 		dummyModel:SetAttribute("Mood", "Idle"); dummyModel:SetAttribute("Alive", true)
 	end
 	guardDummyHeadIntegrity(dummyModel)
+
+	if wasInjuredOrDown and isPoliceUnit then
+		local Bounties = require(script.Parent.Parent.Vehicles.Bounties)
+		local copPos = dummyModel:GetPivot().Position
+		local bestTarget: Player?, bestChar: Model?, bestDist = nil, nil, 75
+		for _, other in Players:GetPlayers() do
+			if other ~= player and Bounties.isActive(other) and other.Character then
+				local oHum = other.Character:FindFirstChildOfClass("Humanoid")
+				local oRoot = other.Character:FindFirstChild("HumanoidRootPart")
+				if oHum and oHum.Health > 0 and oRoot and oRoot:IsA("BasePart") then
+					local d = (oRoot.Position - copPos).Magnitude
+					if d <= bestDist then bestTarget, bestChar, bestDist = other, other.Character, d end
+				end
+			end
+		end
+		if bestTarget and bestChar and Bounties.recordAssist(player, bestTarget, "Police") then
+			if depsRef.NpcBrain and type(depsRef.NpcBrain.TriggerAggro) == "function" then
+				depsRef.NpcBrain.TriggerAggro(dummyModel, bestChar)
+			end
+		end
+	end
 
 	local label = tostring(dummyModel:GetAttribute("Archetype") or dummyModel.Name)
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, (if action == "Revive" then "Revived " else "Healed ") .. label .. "!", "Reward")

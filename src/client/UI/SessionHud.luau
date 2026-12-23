@@ -84,6 +84,7 @@ return function(gui:ScreenGui,tasks:TextButton,connections:{RBXScriptConnection}
 		table.insert(motion,Tween:Create(chain,TweenInfo.new(.4,Enum.EasingStyle.Quad,Enum.EasingDirection.In,0,false,.99),{TextTransparency=1,TextStrokeTransparency=1}))
 		for _,animation in motion do animation:Play() end
 	end
+	local renderRecap = require(script.Parent.StuntRecapHud)(gui, connections)
 	local ready=false
 	local nextClick=0
 	table.insert(connections,claim.Activated:Connect(function()
@@ -113,6 +114,7 @@ return function(gui:ScreenGui,tasks:TextButton,connections:{RBXScriptConnection}
 		event.TextColor3=if urgency or bounty>0 then Color3.fromRGB(255,141,112) else color.AccentGold
 		event.Text=if bounty>0 and not urgency then "⚑ "..clock(bounty).." $250" else "⚡ EVENT "..clock(deadline-now)
 		floatRecap(if state then "" else recap,compact,size.X)
+		renderRecap(state ~= nil, compact, driving, size, (not state) and recap ~= "", event.Visible)
 		local index=player:GetAttribute("GiftIndex") or 1
 		local start=player:GetAttribute("SessionStarted")
 		local goal=times[index]
@@ -135,6 +137,9 @@ return function(gui:ScreenGui,tasks:TextButton,connections:{RBXScriptConnection}
 			else "GIFT "..index.."/6   •   "..clock(remaining).."\n"..prizes[index]
 	end
 	table.insert(connections,player:GetAttributeChangedSignal("ChainRecap"):Connect(render))
+	table.insert(connections,player:GetAttributeChangedSignal("StuntRecapToken"):Connect(render))
+	table.insert(connections,player:GetAttributeChangedSignal("StuntRematchId"):Connect(render))
+	table.insert(connections,player:GetAttributeChangedSignal("StuntRematchLabel"):Connect(render))
 	table.insert(connections,player:GetAttributeChangedSignal("GiftIndex"):Connect(render))
 	task.spawn(function()
 		while gui.Parent do render();task.wait(.25) end

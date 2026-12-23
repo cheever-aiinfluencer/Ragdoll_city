@@ -298,11 +298,13 @@ end
 
 local function hookPlayerDeath(plr: Player)
 	local function bindChar(char: Model)
+		Bounties.onCharacterReset(plr)
 		local hum = char:WaitForChild("Humanoid", 5)
 		if hum and hum:IsA("Humanoid") then
 			hum.Died:Once(function()
-				-- Let the confirmed duel KO resolve its bounty before clearing the heat.
+				-- Let the confirmed duel KO resolve its bounty before resolving assists and clearing the heat.
 				task.defer(function()
+				Bounties.onVictimDied(plr)
 				local st = states[plr]
 				if st and st.Stars > 0 then
 					WantedEscalationService.ClearWanted(plr)

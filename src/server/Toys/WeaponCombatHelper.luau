@@ -8,6 +8,7 @@ local RagdollHandler = require(Shared:WaitForChild("RagdollHandler") :: ModuleSc
 local ServerRoot = script.Parent.Parent :: Instance
 local Util = require(script.Parent:WaitForChild("ToyPhysicsUtil") :: ModuleScript)
 local Progression = require((ServerRoot:WaitForChild("Data") :: Instance):WaitForChild("ProgressionAndCrates") :: ModuleScript)
+local Bounties = require((ServerRoot:WaitForChild("Vehicles") :: Instance):WaitForChild("Bounties") :: ModuleScript)
 
 type FxFn = (kind: string, pos: Vector3, dir: Vector3?, extra: any?) -> ()
 type WeaponSpec = { Name: string, Category: string, Kind: string, Cost: number, Cooldown: number, Range: number, Damage: number, Impulse: number }
@@ -63,6 +64,7 @@ local function detonateBlast(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: Folder,
 				local push = ((if d.Magnitude > 0.2 then d.Unit else Vector3.yAxis) + Vector3.new(0, 0.72, 0)).Unit
 				vRoot:ApplyImpulse(push * math.clamp(vRoot.AssemblyMass * speed * 0.65, 1400, 20000))
 				vRoot:ApplyAngularImpulse(Vector3.new(0.8, 0.5, -0.9).Unit * math.clamp(vRoot.AssemblyMass * 11, 220, 3200))
+				Bounties.recordVehicleAssist(player, veh, "Police")
 			end
 		elseif Util.IsLooseProp(p) then
 			local d = p.Position - pos
@@ -120,6 +122,7 @@ function WeaponCombatHelper.UseMelee(deps: Util.ToyDeps, fireFx: FxFn, fxFolder:
 			if veh and vRoot and not vRoot.Anchored then
 				hitVehs[veh] = true
 				vRoot:ApplyImpulse((swingDir + Vector3.new(0, 0.25, 0)).Unit * math.clamp(vRoot.AssemblyMass * 32, 600, 6500))
+				Bounties.recordVehicleAssist(player, veh, "Police")
 			end
 		end
 	end
@@ -226,7 +229,9 @@ function WeaponCombatHelper.UseGun(deps: Util.ToyDeps, fireFx: FxFn, fxFolder: F
 			else
 				local veh = Util.FindTagged(inst, "IsVehicle")
 				local vRoot = if veh then Util.GetRoot(veh) else nil
-				if vRoot and not vRoot.Anchored then vRoot:ApplyImpulse(rayDir * math.clamp(vRoot.AssemblyMass * propImp * 0.2, 180, 2600))
+				if vRoot and not vRoot.Anchored then
+					vRoot:ApplyImpulse(rayDir * math.clamp(vRoot.AssemblyMass * propImp * 0.2, 180, 2600))
+					Bounties.recordVehicleAssist(player, veh, "Police")
 				elseif Util.IsLooseProp(inst) then inst:ApplyImpulse((rayDir + Vector3.new(0, 0.12, 0)).Unit * math.clamp(inst.AssemblyMass * propImp * 0.7, 25, 1600)) end
 			end
 		end

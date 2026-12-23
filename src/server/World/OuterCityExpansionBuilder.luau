@@ -211,7 +211,8 @@ local function buildStuntRamp(parent: Instance, name: string, pos: Vector3, yawD
 		lastLaunch[veh] = now
 		local mass = math.max(root.AssemblyMass, 12)
 		root:ApplyImpulse((launchDir * math.clamp(speed * 0.48, 24, 46) + Vector3.new(0, math.clamp(speed * 0.68, 30, 48), 0)) * mass)
-		StuntRampsAndTrees.AwardDriverCash(driver, trigger.Position + Vector3.new(0, 3, 0), rewardCash, rewardLabel)
+		local approachPos = Vector3.new(pos.X, pos.Y + 2.2, pos.Z) - launchDir * (rampL * 0.5 + 24)
+		StuntRampsAndTrees.AwardDriverCash(driver, trigger.Position + Vector3.new(0, 3, 0), rewardCash, rewardLabel, false, CFrame.lookAt(approachPos, approachPos + launchDir))
 	end)
 	m.PrimaryPart = deck
 	m:SetAttribute("StuntRamp", true)

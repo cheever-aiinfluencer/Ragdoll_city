@@ -12,6 +12,7 @@ local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
 local Util = require(script.Parent:WaitForChild("ToyPhysicsUtil") :: ModuleScript)
 local Elemental = require(script.Parent:WaitForChild("ElementalEffects") :: ModuleScript)
 local Combat = require(script.Parent:WaitForChild("WeaponCombatHelper") :: ModuleScript)
+local Bounties = require(script.Parent.Parent:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 
 export type ComboWeaponDeps = {
 	GadgetService: { UseGadget: (Player, Types.GadgetId, Vector3, Vector3) -> boolean, ClearAll: () -> () }?,
@@ -61,6 +62,7 @@ local function useGravityGun(player: Player, origin: Vector3, dir: Vector3, rang
 		if vRoot and not vRoot.Anchored then
 			vRoot:ApplyImpulse(launch * math.clamp(vRoot.AssemblyMass * 72, 1200, 18000))
 			vRoot:ApplyAngularImpulse(Vector3.new(1, 0.6, -1).Unit * math.clamp(vRoot.AssemblyMass * 12, 200, 3200))
+			Bounties.recordVehicleAssist(player, veh, "Police")
 			Util.AlertNearby(depsRef, vRoot.Position, 36, "Explosion", player)
 			if depsRef.OnStuntEvent then depsRef.OnStuntEvent(player, "GravityFling", { Position = vRoot.Position }) end
 		end

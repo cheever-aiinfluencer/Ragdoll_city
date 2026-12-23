@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Types = require(Shared:WaitForChild("Types"))
 local StuntChain = require(script.Parent.StuntChain)
+local StuntRematchService = require(script.Parent.StuntRematchService)
 
 type StuntTemplate = {
 	Id: string, Title: string, Goal: number, RewardCash: number, RewardXP: number, Events: { [string]: boolean },
@@ -144,6 +145,7 @@ end
 
 function StuntClipboard.OnPlayerRemoving(player: Player)
 	StuntChain.clear(player)
+	StuntRematchService.ClearPlayer(player)
 	playerStates[player] = nil
 end
 function StuntClipboard.GetPlayerState(player: Player): PlayerSessionState? return playerStates[player] end
@@ -168,6 +170,7 @@ function StuntClipboard.RecordEvent(player: Player?, eventName: string, data: { 
 
 	local dirty = false
 	if eventName == "WorldReset" then
+		StuntRematchService.ClearPlayer(player)
 		if state.WantedStars > 0 or state.Heat > 0 then state.Heat, state.WantedStars, dirty = 0, 0, true end
 	elseif not useExternalWanted and EVENT_HEAT[eventName] then
 		state.Heat = math.clamp(state.Heat + EVENT_HEAT[eventName], 0, 100)
@@ -196,11 +199,22 @@ function StuntClipboard.RecordEvent(player: Player?, eventName: string, data: { 
 				sendToast(player, string.format("+$%d Stunt Complete: %s", rewardCash, tpl.Title), "Reward")
 				fireCashBurst(player, rewardCash, "STUNT COMPLETE!")
 				if onStuntCompletedCb then onStuntCompletedCb(player, entry.Id) end
+				StuntRematchService.OnStuntCompleted(player, { Title = tpl.Title, Kind = "Clipboard", Steps = tpl.Goal, RewardCash = rewardCash })
 				local exclude: { [string]: boolean } = { [entry.Id] = true }
 				for j, other in state.Stunts do if j ~= i then exclude[other.Id] = true end end
 				state.Stunts[i] = pickNextStunt(state, exclude)
 			end
 		end
+	end
+	if eventName == "VehicleRamp" or eventName == "AirParkLaunch" then
+		StuntRematchService.OnStuntCompleted(player, {
+			Title = if data and type(data.Label) == "string" then data.Label elseif eventName == "AirParkLaunch" then "SKY RING!" else "STUNT JUMP!",
+			Kind = if eventName == "AirParkLaunch" then "AirPark" else "Ramp",
+			Steps = 1,
+			Pos = if data and typeof(data.Pos) == "Vector3" then data.Pos else nil,
+			RetryCF = if data and typeof(data.RetryCF) == "CFrame" then data.RetryCF else nil,
+			RewardCash = if data and type(data.RewardCash) == "number" then data.RewardCash else nil,
+		})
 	end
 	if dirty then StuntClipboard.SyncPlayer(player) end
 end

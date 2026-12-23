@@ -22,10 +22,15 @@ local names: { [string]: string } = {
 	GunShot = "DIRECT HIT",
 }
 
-type Chain = { start: number, last: number, steps: { string }, character: Model? }
+type Chain = { start: number, last: number, steps: { string }, character: Model?, pos: Vector3?, retryCF: CFrame? }
 local chains: { [Player]: Chain } = {}
 local banners: { [Player]: Chain } = {}
+local onFinishCb: ((Player, string, number, Vector3?, CFrame?) -> ())? = nil
 local StuntChain = {}
+
+function StuntChain.setOnFinish(cb: ((Player, string, number, Vector3?, CFrame?) -> ())?)
+	onFinishCb = cb
+end
 
 local function finish(player: Player, chain: Chain)
 	if chains[player] ~= chain then return end
@@ -33,8 +38,10 @@ local function finish(player: Player, chain: Chain)
 	local n = #chain.steps
 	if n < 2 or not player.Parent or player.Character ~= chain.character then return end
 	local prefix = if n > 2 then string.format("%d×  ", n) else ""
+	local headline = prefix .. chain.steps[1] .. " × " .. chain.steps[n] .. "!"
 	banners[player] = chain
-	player:SetAttribute("ChainRecap", prefix .. chain.steps[1] .. " × " .. chain.steps[n] .. "!")
+	player:SetAttribute("ChainRecap", headline)
+	if onFinishCb then onFinishCb(player, headline, n, chain.pos, chain.retryCF) end
 	task.delay(1.8, function()
 		if banners[player] ~= chain then return end
 		banners[player] = nil
@@ -68,6 +75,10 @@ function StuntChain.record(player: Player, event: string, data: { [string]: any 
 	end
 	-- Repeated contacts cannot extend the link window.
 	if table.find(chain.steps, label) then return end
+	if data then
+		if typeof(data.Pos) == "Vector3" then chain.pos = data.Pos end
+		if typeof(data.RetryCF) == "CFrame" then chain.retryCF = data.RetryCF end
+	end
 	table.insert(chain.steps, label)
 	chain.last = now
 	local count = #chain.steps

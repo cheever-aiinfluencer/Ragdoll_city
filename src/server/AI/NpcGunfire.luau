@@ -6,6 +6,7 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RagdollHandler = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("RagdollHandler") :: ModuleScript)
+local Bounties = require(script.Parent.Parent:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 
 export type FireProfile = {
 	Bursts: number,
@@ -75,7 +76,8 @@ local function fireSingleShot(
 	targetRoot: BasePart,
 	exclude: { Instance },
 	prof: FireProfile,
-	onDummyHit: ((Model, BasePart, number, Vector3) -> ())?
+	onDummyHit: ((Model, BasePart, number, Vector3) -> ())?,
+	isPolice: boolean?
 )
 	if not targetRoot.Parent then return end
 	local aimPos = targetRoot.Position + Vector3.new(0, 0.4, 0)
@@ -96,7 +98,8 @@ local function fireSingleShot(
 	local hitHum = hitModel:FindFirstChildOfClass("Humanoid")
 	if not hitHum or hitHum.Health <= 0 then return end
 
-	if Players:GetPlayerFromCharacter(hitModel) then
+	local hitPlayer = Players:GetPlayerFromCharacter(hitModel)
+	if hitPlayer then
 		local dmg = prof.Damage
 		local armor = hitModel:GetAttribute("BodyArmor")
 		if typeof(armor) == "number" and armor > 0 then
@@ -106,6 +109,9 @@ local function fireSingleShot(
 		end
 		if dmg > 0 then
 			hitHum:TakeDamage(dmg)
+		end
+		if isPolice then
+			Bounties.recordPoliceHit(hitPlayer, hitHum.Health <= 0)
 		end
 		local hrp = hitModel:FindFirstChild("HumanoidRootPart")
 		if hrp and hrp:IsA("BasePart") then
@@ -142,17 +148,20 @@ function NpcGunfire.FireBurst(
 ): number
 	local prof = NpcGunfire.GetProfile(shooter)
 	if not prof then return 1.5 end
+	local isPolice = shooter:GetAttribute("Archetype") == "Cop"
+		or shooter:GetAttribute("IsSwat") == true
+		or shooter:GetAttribute("IsJuggernaut") == true
 	local muzzleOff = shooterRoot.CFrame.RightVector * 1.1 + Vector3.new(0, 0.85, 0) + shooterRoot.CFrame.LookVector * 1.1
 	local origin = shooterRoot.Position + muzzleOff
 	local exclude: { Instance } = { shooter }
-	fireSingleShot(origin, targetRoot, exclude, prof, onDummyHit)
+	fireSingleShot(origin, targetRoot, exclude, prof, onDummyHit, isPolice)
 	for b = 2, prof.Bursts do
 		task.delay((b - 1) * prof.BurstGap, function()
 			if not shooter.Parent or not shooterRoot.Parent or not targetModel.Parent or not targetRoot.Parent then return end
 			local hum = shooter:FindFirstChildOfClass("Humanoid")
 			if not hum or hum.Health <= 0 or shooter:GetAttribute("IsFrozen") or shooter:GetAttribute("IsRagdolled") == true or shooter:GetAttribute("IsKnockedOut") == true then return end
 			local liveOrigin = shooterRoot.Position + shooterRoot.CFrame.RightVector * 1.1 + Vector3.new(0, 0.85, 0) + shooterRoot.CFrame.LookVector * 1.1
-			fireSingleShot(liveOrigin, targetRoot, exclude, prof, onDummyHit)
+			fireSingleShot(liveOrigin, targetRoot, exclude, prof, onDummyHit, isPolice)
 		end)
 	end
 	return prof.Cooldown
@@ -162,10 +171,10 @@ function NpcGunfire.FireChopperBurst(heliModel: Model, muzzlePos: Vector3, targe
 	local prof = PROFILES.Chopper
 	local exclude: { Instance } = { heliModel }
 	if not NpcGunfire.HasLineOfSight(muzzlePos, targetModel, targetRoot, exclude) then return end
-	fireSingleShot(muzzlePos, targetRoot, exclude, prof, nil)
+	fireSingleShot(muzzlePos, targetRoot, exclude, prof, nil, true)
 	task.delay(prof.BurstGap, function()
 		if heliModel.Parent and targetRoot.Parent then
-			fireSingleShot(muzzlePos, targetRoot, exclude, prof, nil)
+			fireSingleShot(muzzlePos, targetRoot, exclude, prof, nil, true)
 		end
 	end)
 end

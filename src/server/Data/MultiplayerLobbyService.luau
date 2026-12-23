@@ -176,7 +176,7 @@ local function handleLobbyAction(player: Player, action: unknown, payload: unkno
 end
 
 function MultiplayerLobbyService.CanDamagePlayer(attacker: Player, victim: Player): boolean
-	if attacker == victim then return false end
+	if attacker == victim or attacker.Parent ~= Players or victim.Parent ~= Players then return false end
 	local aState, vState = playerStates[attacker.UserId], playerStates[victim.UserId]
 	if not aState or not vState or not aState.PvPEnabled or not vState.PvPEnabled then return false end
 	if getShieldRemaining(aState) > 0 or getShieldRemaining(vState) > 0 then return false end

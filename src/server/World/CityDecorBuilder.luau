@@ -192,7 +192,8 @@ local function buildSingleRamp(parent: Folder, name: string, pos: Vector3, yawDe
 		veh:SetAttribute("RampLaunch", workspace:GetServerTimeNow())
 		local mass = math.max(root.AssemblyMass, 12)
 		root:ApplyImpulse((launchDir * math.clamp(speed * 0.45, 22, 42) + Vector3.new(0, math.clamp(speed * 0.64, 28, 44), 0)) * mass)
-		StuntRampsAndTrees.AwardDriverCash(driver, trigger.Position + Vector3.new(0, 3, 0), 25, "+$25 STUNT JUMP!")
+		local approachPos = Vector3.new(pos.X, WorldAnchors.Y.RoadTop + 2.2, pos.Z) - launchDir * (RAMP_L * 0.5 + 24)
+		StuntRampsAndTrees.AwardDriverCash(driver, trigger.Position + Vector3.new(0, 3, 0), 25, "+$25 STUNT JUMP!", false, CFrame.lookAt(approachPos, approachPos + launchDir))
 	end)
 	m.PrimaryPart = deck
 	m:SetAttribute("StuntRamp", true); m:SetAttribute("RampName", name)

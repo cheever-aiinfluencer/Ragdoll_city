@@ -331,6 +331,22 @@ getSandboxBaseGravityFn = slice6.SandboxRulesService.GetBaseGravity
 local MissionsFolder = script:WaitForChild("Missions", 10)
 local MissionAndUnlocksService = require((MissionsFolder :: Instance):WaitForChild("MissionAndUnlocksService", 10))
 local StuntRampsAndTrees = require(WorldFolder:WaitForChild("StuntRampsAndTrees", 10))
+local StuntChain = require(CombatFolder:WaitForChild("StuntChain", 10))
+local StuntRematchService = require(CombatFolder:WaitForChild("StuntRematchService", 10))
+local CityLife = require(AIFolder:WaitForChild("CityLife", 10))
+StuntRematchService.Init({
+	GetPartyMemberUserIds = slice5.PartyCoopService.GetPartyMemberUserIds,
+	Celebrate = CityLife.celebrate,
+})
+StuntChain.setOnFinish(function(player: Player, headline: string, steps: number, pos: Vector3?, retryCF: CFrame?)
+	StuntRematchService.OnStuntCompleted(player, {
+		Title = headline,
+		Kind = "Chain",
+		Steps = steps,
+		Pos = pos,
+		RetryCF = retryCF,
+	})
+end)
 MissionAndUnlocksService.Init({
 	ProfileService = slice2.ProfileService,
 	ProgressionAndCrates = slice2.ProgressionAndCrates,

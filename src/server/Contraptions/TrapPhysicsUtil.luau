@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
 assert(Shared, "[TrapPhysicsUtil] Missing ReplicatedStorage.Shared")
 
 local Types = require(Shared:WaitForChild("Types", 10) :: ModuleScript)
+local TrapBounty = require(script.Parent:WaitForChild("TrapBountyAttribution", 10) :: ModuleScript)
 
 export type RunnerDeps = {
 	RagdollRig: { [string]: any }?,
@@ -28,13 +29,13 @@ export type TrapEntry = {
 	HitTimes: { [Instance]: number },
 }
 
-export type BodyTarget = { Root: BasePart, Dummy: Model?, Vehicle: Model? }
+export type BodyTarget = { Root: BasePart, Dummy: Model?, Vehicle: Model?, Player: Player? }
 export type FxFn = (kind: string, pos: Vector3, dir: Vector3?) -> ()
 
 local TrapPhysicsUtil = {}
 
 function TrapPhysicsUtil.GetOwner(uid: number): Player?
-	return if uid > 0 then Players:GetPlayerByUserId(uid) else nil
+	return if type(uid) == "number" and uid ~= 0 then Players:GetPlayerByUserId(uid) else nil
 end
 
 function TrapPhysicsUtil.GetRoot(model: Model): BasePart?
@@ -62,6 +63,7 @@ function TrapPhysicsUtil.CollectBodies(): { BodyTarget }
 			end
 		end
 	end
+	TrapBounty.CollectActiveBountyPlayers(out)
 	return out
 end
 
@@ -91,41 +93,17 @@ function TrapPhysicsUtil.CanHit(entry: TrapEntry, key: Instance, now: number, cd
 	return true
 end
 
-function TrapPhysicsUtil.StrikeDummy(
-	deps: RunnerDeps,
-	entry: TrapEntry,
-	dummy: Model,
-	root: BasePart,
-	vel: Vector3,
-	dmg: number,
-	dur: number,
-	limb: string?
-)
+function TrapPhysicsUtil.StrikeDummy(deps: RunnerDeps, entry: TrapEntry, dummy: Model, root: BasePart, vel: Vector3, dmg: number, dur: number, limb: string?)
 	local owner = TrapPhysicsUtil.GetOwner(entry.OwnerUserId)
 	local rig = deps.RagdollRig
-	if rig and type(rig.EnterRagdoll) == "function" then
-		rig.EnterRagdoll(dummy, dur, vel, root)
-	end
+	if rig and type(rig.EnterRagdoll) == "function" then rig.EnterRagdoll(dummy, dur, vel, root) end
 	root.AssemblyLinearVelocity = vel
 	local ld = deps.LimbDamage
-	if dmg > 0 and ld and type(ld.ApplyLimbDamage) == "function" then
-		ld.ApplyLimbDamage(dummy, limb or "Torso", dmg, vel, owner)
-	end
-	if deps.OnStuntEvent then
-		deps.OnStuntEvent(owner, "TrapHit", { PartId = entry.PartId, Position = root.Position })
-	end
+	if dmg > 0 and ld and type(ld.ApplyLimbDamage) == "function" then ld.ApplyLimbDamage(dummy, limb or "Torso", dmg, vel, owner) end
+	if deps.OnStuntEvent then deps.OnStuntEvent(owner, "TrapHit", { PartId = entry.PartId, Position = root.Position }) end
 end
 
-function TrapPhysicsUtil.FireSpring(
-	deps: RunnerDeps,
-	entry: TrapEntry,
-	bodies: { BodyTarget },
-	now: number,
-	radius: number,
-	launchY: number,
-	forceFx: boolean,
-	fireFx: FxFn
-)
+function TrapPhysicsUtil.FireSpring(deps: RunnerDeps, entry: TrapEntry, bodies: { BodyTarget }, now: number, radius: number, launchY: number, forceFx: boolean, fireFx: FxFn)
 	local pad = entry.Model:FindFirstChild("Pad")
 	local padPos = if pad and pad:IsA("BasePart") then pad.Position else entry.BaseCF.Position + Vector3.new(0, 1.2, 0)
 	local launched = false
@@ -133,8 +111,14 @@ function TrapPhysicsUtil.FireSpring(
 		if (b.Root.Position - padPos).Magnitude <= radius and TrapPhysicsUtil.CanHit(entry, b.Root, now, 0.45) then
 			local cur = b.Root.AssemblyLinearVelocity
 			local vel = Vector3.new(cur.X * 0.5, launchY, cur.Z * 0.5)
-			if b.Dummy then TrapPhysicsUtil.StrikeDummy(deps, entry, b.Dummy, b.Root, vel, 10, 2.8) else b.Root.AssemblyLinearVelocity = vel end
-			launched = true
+			if b.Dummy then
+				TrapPhysicsUtil.StrikeDummy(deps, entry, b.Dummy, b.Root, vel, 10, 2.8); launched = true
+			elseif b.Player then
+				if TrapBounty.StrikePlayer(deps, entry.OwnerUserId, b.Player, b.Root, vel, 10) then launched = true end
+			else
+				b.Root.AssemblyLinearVelocity = vel; launched = true
+				if b.Vehicle then TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) end
+			end
 		end
 	end
 	for _, p in TrapPhysicsUtil.CollectLooseProps(padPos, radius) do
@@ -168,8 +152,7 @@ function TrapPhysicsUtil.DetonateBarrel(deps: RunnerDeps, entry: TrapEntry, allE
 			desc.CanCollide = false
 		end
 	end
-	local owner = TrapPhysicsUtil.GetOwner(entry.OwnerUserId)
-	local hits = 0
+	local owner: Player?, hits: number, bountyChar: Model? = TrapPhysicsUtil.GetOwner(entry.OwnerUserId), 0, nil
 	for _, b in TrapPhysicsUtil.CollectBodies() do
 		local delta = b.Root.Position - pos
 		if delta.Magnitude <= 24 then
@@ -177,8 +160,16 @@ function TrapPhysicsUtil.DetonateBarrel(deps: RunnerDeps, entry: TrapEntry, allE
 			if b.Dummy then
 				hits += 1
 				TrapPhysicsUtil.StrikeDummy(deps, entry, b.Dummy, b.Root, dir.Unit * 88, 52, 3.6, "Torso")
+			elseif b.Player then
+				if TrapBounty.StrikePlayer(deps, entry.OwnerUserId, b.Player, b.Root, dir.Unit * 88, 52) then bountyChar = b.Player.Character end
 			else
 				b.Root.AssemblyLinearVelocity += dir.Unit * 56
+				if b.Vehicle and TrapBounty.RecordVehicleHit(entry.OwnerUserId, b.Vehicle) then
+					local seat = b.Vehicle:FindFirstChild("DriverSeat")
+					if seat and seat:IsA("VehicleSeat") and seat.Occupant and seat.Occupant.Parent and seat.Occupant.Parent:IsA("Model") then
+						bountyChar = seat.Occupant.Parent
+					end
+				end
 			end
 		end
 	end
@@ -188,7 +179,7 @@ function TrapPhysicsUtil.DetonateBarrel(deps: RunnerDeps, entry: TrapEntry, allE
 	end
 	fireFx("RocketBoom", pos)
 	local nb = deps.NpcBrain
-	if nb and type(nb.AlertNearby) == "function" then nb.AlertNearby(pos, 48, "Explosion", owner) end
+	if nb and type(nb.AlertNearby) == "function" then nb.AlertNearby(pos, 48, "Explosion", bountyChar or owner) end
 	if deps.OnStuntEvent then deps.OnStuntEvent(owner, "TrapExplosion", { Position = pos, Hits = hits }) end
 	for _, other in allEntries do
 		if other ~= entry and other.PartId == "ExplosiveBarrel" and other.Model:GetAttribute("Exploded") ~= true then

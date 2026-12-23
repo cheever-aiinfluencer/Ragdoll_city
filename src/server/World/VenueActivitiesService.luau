@@ -70,7 +70,12 @@ local function ring(folder:Folder,x:number,height:number,color:Color3)
 		p:SetAttribute(key,os.clock()+15)
 		sound(sensor,"electronicpingshort.wav")
 		pay(p,35,"Sky ring!")
-		Clipboard.RecordEvent(p,"AirParkLaunch")
+		Clipboard.RecordEvent(p,"AirParkLaunch",{
+			Pos=center,
+			RewardCash=35,
+			Label="SKY RING!",
+			RetryCF=CFrame.new(x,4.5,381)*CFrame.Angles(0,math.pi,0),
+		})
 		require(Server.AI.CityLife).react("Jump",center,p)
 	end)
 end
