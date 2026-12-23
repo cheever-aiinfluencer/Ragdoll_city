@@ -200,7 +200,7 @@ function FighterDojoUi.Init()
 	xpLabel.Size, xpLabel.Position, xpLabel.TextXAlignment = UDim2.new(0.4, 0, 0, 18), UDim2.fromScale(0.6, 0), Enum.TextXAlignment.Right
 	local xpBg = UiTheme.makePanel(rankCard, UDim2.new(1, 0, 0, 8), UDim2.fromOffset(0, 23), C.PanelBg, 0, 4)
 	xpFill = UiTheme.makePanel(xpBg, UDim2.fromScale(0, 1), nil, C.AccentGold, 0, 4)
-	local tip = UiTheme.makeLabel(rankCard, "Train: Fight NPCs • Kick/Stomp downed • Parry [LCtrl] • Dodge [LShift] • Gym Bag", 10, false, C.TextMuted)
+	local tip = UiTheme.makeLabel(rankCard, "[Z] Prism Tether Spin/Pull-Back • [V / Click] Throw/Slam • [LCtrl] Parry • [LShift] Dodge", 10, false, C.TextMuted)
 	tip.Position, tip.Size, tip.TextTruncate = UDim2.fromOffset(0, 35), UDim2.new(1, 0, 0, 14), Enum.TextTruncate.AtEnd
 
 	local listHost = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -100), UDim2.fromOffset(0, 98), nil, 1)

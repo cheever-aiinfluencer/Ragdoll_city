@@ -36,6 +36,7 @@ local MINT = Color3.fromRGB(58, 232, 148)
 local MOVEMENTS = { "UppercutHop", "SlamHop", "DashForward", "None" }
 local DELIVERIES = { "ConeBurst", "VortexOrbit", "DelayedShockwave", "MultiHitFlurry" }
 local VFX_PRESETS = { "Pillar", "Vortex", "Shockwave", "SlashFlurry", "RingBurst" }
+local RAGDOLL_SPINS = { "Backflip", "Cartwheel", "Corkscrew", "WildTumble", "None" }
 local COLOR_PAIRS = {
 	{ Name = "Solar Gold", C1 = Color3.fromRGB(255, 212, 68), C2 = Color3.fromRGB(255, 148, 48) },
 	{ Name = "Cyber Cyan", C1 = Color3.fromRGB(76, 232, 255), C2 = Color3.fromRGB(168, 128, 255) },
@@ -55,9 +56,11 @@ local moveState = {
 	MoveIdx = 3, -- DashForward
 	DelivIdx = 1, -- ConeBurst
 	VfxIdx = 5, -- RingBurst
+	SpinIdx = 1, -- Backflip
 	ColorIdx = 5, -- Neon Rose
 	GroundRipple = true,
 	ImpactFlash = true,
+	DominoBowling = true,
 	Damage = 32,
 	Impulse = 90,
 	Range = 14,
@@ -178,6 +181,16 @@ vfxBtn.Activated:Connect(function()
 	moveState.VfxIdx = (moveState.VfxIdx % #VFX_PRESETS) + 1
 	vfxBtn.Text = "VFX Preset: " .. VFX_PRESETS[moveState.VfxIdx]
 end)
+local spinBtn = makeBtn(moveScroll, "Ragdoll Spin: " .. RAGDOLL_SPINS[moveState.SpinIdx], CARD, MINT, 28, MINT)
+spinBtn.Activated:Connect(function()
+	moveState.SpinIdx = (moveState.SpinIdx % #RAGDOLL_SPINS) + 1
+	spinBtn.Text = "Ragdoll Spin: " .. RAGDOLL_SPINS[moveState.SpinIdx]
+end)
+local domBtn = makeBtn(moveScroll, "Domino Bowling: ON", CARD, GOLD, 26, GOLD)
+domBtn.Activated:Connect(function()
+	moveState.DominoBowling = not moveState.DominoBowling
+	domBtn.Text = "Domino Bowling: " .. (if moveState.DominoBowling then "ON" else "OFF")
+end)
 local colBtn = makeBtn(moveScroll, "Palette: " .. COLOR_PAIRS[moveState.ColorIdx].Name, CARD, COLOR_PAIRS[moveState.ColorIdx].C1, 28, COLOR_PAIRS[moveState.ColorIdx].C1)
 colBtn.Activated:Connect(function()
 	moveState.ColorIdx = (moveState.ColorIdx % #COLOR_PAIRS) + 1
@@ -274,14 +287,15 @@ local function exportMoveLuau(): string
 	local mv = MOVEMENTS[moveState.MoveIdx]
 	local dl = DELIVERIES[moveState.DelivIdx]
 	local vfx = VFX_PRESETS[moveState.VfxIdx]
+	local spin = RAGDOLL_SPINS[moveState.SpinIdx]
 	local fwd = if mv == "DashForward" then 40 elseif mv == "UppercutHop" then 16 elseif mv == "SlamHop" then 12 else 0
 	local up = if mv == "UppercutHop" then 34 elseif mv == "SlamHop" then 24 else 0
 	return string.format(
-		'%s = {\n  Id = "%s", Name = "%s", ShortName = "%s", Hotkey = "%s", KeyCodeName = "%s",\n  UnlockXp = %d, BuyCost = %d, CooldownSec = %.1f, Range = %d, Damage = %d, Impulse = %d, XpReward = 20,\n  Color = %s, Description = "Custom combo move.",\n  Movement = { Kind = "%s", Forward = %d, Up = %d },\n  Delivery = { Kind = "%s", ForwardOffset = 4, MinDot = 0.15, UpBias = 0.72, RagdollSec = 3.4 },\n  Vfx = { Preset = "%s", PrimaryColor = %s, SecondaryColor = %s, GroundRipple = %s, ImpactFlash = %s },\n  Animation = { AnimationId = "%s", Speed = 1.1 },\n},',
+		'%s = {\n  Id = "%s", Name = "%s", ShortName = "%s", Hotkey = "%s", KeyCodeName = "%s",\n  UnlockXp = %d, BuyCost = %d, CooldownSec = %.1f, Range = %d, Damage = %d, Impulse = %d, XpReward = 20,\n  Color = %s, Description = "Custom combo move.",\n  Movement = { Kind = "%s", Forward = %d, Up = %d },\n  Delivery = { Kind = "%s", ForwardOffset = 4, MinDot = 0.15, UpBias = 0.72, RagdollSec = 3.4 },\n  Vfx = { Preset = "%s", PrimaryColor = %s, SecondaryColor = %s, GroundRipple = %s, ImpactFlash = %s },\n  Animation = { AnimationId = "%s", Speed = 1.1 },\n  RagdollControl = { Spin = "%s", SpinSpeed = 26, DominoBowling = %s, KoLaunchMult = 1.75 },\n},',
 		moveState.Id, moveState.Id, moveState.Name, moveState.ShortName, moveState.Hotkey, moveState.KeyCodeName,
 		moveState.UnlockXp, moveState.BuyCost, moveState.Cooldown, moveState.Range, moveState.Damage, moveState.Impulse,
 		formatColor(pal.C1), mv, fwd, up, dl, vfx, formatColor(pal.C1), formatColor(pal.C2),
-		tostring(moveState.GroundRipple), tostring(moveState.ImpactFlash), moveState.AnimId
+		tostring(moveState.GroundRipple), tostring(moveState.ImpactFlash), moveState.AnimId, spin, tostring(moveState.DominoBowling)
 	)
 end
 

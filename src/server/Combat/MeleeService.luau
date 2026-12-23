@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 local DuelHit = require(script.Parent.DuelHit)
 local FighterMovesService = require(script.Parent.FighterMovesService)
+local RagdollJuggle = require(script.Parent.RagdollJugglePhysics)
 local NpcBrawl = require(script.Parent.Parent:WaitForChild("AI"):WaitForChild("NpcBrawlHelper") :: ModuleScript)
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
@@ -159,6 +160,8 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 	end
 
 	local fractured = false
+	local humBefore = dummy:FindFirstChildOfClass("Humanoid")
+	local wasAlive = humBefore ~= nil and humBefore.Health > 0 and dummy:GetAttribute("IsKnockedOut") ~= true
 	if deps.LimbDamage and deps.LimbDamage.ApplyLimbDamage then
 		local res = deps.LimbDamage.ApplyLimbDamage(dummy, limb, damage, baseDir * 0.5, player)
 		fractured = res == true or (typeof(res) == "table" and res.Fractured == true)
@@ -166,11 +169,20 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 		emitImpactVfx(hitPos, -baseDir, if isShove then 0.55 else 0.75, false, limb)
 	end
 
+	local isKoNow = wasAlive and ((humBefore ~= nil and humBefore.Health <= 0) or dummy:GetAttribute("IsKnockedOut") == true)
 	local appliedViaRig = false
-	if force >= GameConfig.Ragdoll.ImpactForceToRagdoll and deps.RagdollRig then
+	if isKoNow then
+		RagdollJuggle.TriggerKoOverdrive(player, dummy, baseDir, force, 1.75, {
+			RagdollRig = deps.RagdollRig, LimbDamage = deps.LimbDamage, NpcBrain = deps.NpcBrain,
+			StuntClipboard = deps.StuntClipboard, AwardXp = FighterMovesService.AwardXp,
+		})
+		appliedViaRig = true
+	elseif force >= GameConfig.Ragdoll.ImpactForceToRagdoll and deps.RagdollRig then
 		local enterFn = deps.RagdollRig.EnterRagdoll or deps.RagdollRig.EnableRagdoll
 		if enterFn then
 			enterFn(dummy, GameConfig.Ragdoll.RecoveryDelaySec, impulseVec, hitPart, hitPos)
+			if isFinisher then RagdollJuggle.ApplySpin(dummy, "Backflip", 22, baseDir)
+			elseif isKick then RagdollJuggle.ApplySpin(dummy, "Cartwheel", 18, baseDir) end
 			appliedViaRig = true
 		elseif deps.RagdollRig.SetRagdoll then
 			deps.RagdollRig.SetRagdoll(dummy, true, GameConfig.Ragdoll.RecoveryDelaySec)
@@ -213,6 +225,10 @@ local function onRequestMelee(player: Player, action: unknown, arg2: unknown)
 		return
 	elseif action == "UnlockMove" then
 		FighterMovesService.UnlockMoveWithCash(player, arg2); return
+	elseif action == "HandPull" then
+		FighterMovesService.ExecuteHandControl(player, "PullToHand", arg2); return
+	elseif action == "HandWhip" then
+		FighterMovesService.ExecuteHandControl(player, "WhipBounce", arg2); return
 	elseif string.sub(action, 1, 8) == "Special:" then
 		FighterMovesService.ExecuteMove(player, string.sub(action, 9), arg2); return
 	elseif action == "Dodge" then

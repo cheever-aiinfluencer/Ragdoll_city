@@ -14,6 +14,7 @@ local Lobby = require(ServerRoot:WaitForChild("Data"):WaitForChild("MultiplayerL
 local Bounties = require(ServerRoot:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 local NpcBrawl = require(ServerRoot:WaitForChild("AI"):WaitForChild("NpcBrawlHelper") :: ModuleScript)
 local MoveRunner = require((script.Parent :: Instance):WaitForChild("MoveDeliveryRunner") :: ModuleScript)
+local RagdollJuggle = require((script.Parent :: Instance):WaitForChild("RagdollJugglePhysics") :: ModuleScript)
 
 export type FighterDeps = {
 	ProfileService: any,
@@ -147,16 +148,40 @@ local function collectTargets(player: Player, center: Vector3, radius: number, f
 	return dummies, pvpPlayers
 end
 
-local function strikeDummy(player: Player, m: Model, dmg: number, impulse: Vector3, ragSec: number)
+local function buildJuggleDeps()
+	return {
+		RagdollRig = depsRef.RagdollRig,
+		LimbDamage = depsRef.LimbDamage,
+		NpcBrain = depsRef.NpcBrain,
+		StuntClipboard = depsRef.StuntClipboard,
+		AwardXp = FighterMovesService.AwardXp,
+	}
+end
+
+local function strikeDummy(player: Player, m: Model, dmg: number, impulse: Vector3, ragSec: number, ragCfg: any?)
 	local r = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
 	if not r or not r:IsA("BasePart") then return end
 	NpcBrawl.TryInterrupt(m)
 	m:SetAttribute("NpcBlockingUntil", nil)
+	local humBefore = m:FindFirstChildOfClass("Humanoid")
+	local wasAlive = humBefore ~= nil and humBefore.Health > 0 and m:GetAttribute("IsKnockedOut") ~= true
 	if depsRef.LimbDamage and depsRef.LimbDamage.ApplyLimbDamage then
 		depsRef.LimbDamage.ApplyLimbDamage(m, "Torso", dmg, impulse.Unit * 0.6, player)
 	end
 	if depsRef.RagdollRig and depsRef.RagdollRig.EnterRagdoll then
 		depsRef.RagdollRig.EnterRagdoll(m, ragSec, impulse, r, r.Position)
+	end
+	local isKoNow = wasAlive and ((humBefore ~= nil and humBefore.Health <= 0) or m:GetAttribute("IsKnockedOut") == true)
+	local jDeps = buildJuggleDeps()
+	if isKoNow then
+		RagdollJuggle.TriggerKoOverdrive(player, m, impulse.Unit, impulse.Magnitude, if ragCfg then ragCfg.KoLaunchMult else 1.75, jDeps)
+	else
+		if ragCfg and ragCfg.Spin and ragCfg.Spin ~= "None" then
+			RagdollJuggle.ApplySpin(m, ragCfg.Spin, ragCfg.SpinSpeed, impulse.Unit)
+		end
+		if ragCfg and ragCfg.DominoBowling then
+			RagdollJuggle.EnableDominoBowling(player, m, jDeps)
+		end
 	end
 	if depsRef.NpcBrain and depsRef.NpcBrain.TriggerAggro then depsRef.NpcBrain.TriggerAggro(m, player, "Special") end
 end
@@ -207,7 +232,7 @@ function FighterMovesService.ExecuteMove(player: Player, moveId: unknown, lookDi
 	MoveRunner.Execute({
 		Player = player, Character = ch, Humanoid = hum, Hrp = hrp,
 		CollectTargets = function(c, rad, fwd, dot) return collectTargets(player, c, rad, fwd, dot) end,
-		StrikeDummy = function(m, d, v, rs) strikeDummy(player, m, d, v, rs) end,
+		StrikeDummy = function(m, d, v, rs) strikeDummy(player, m, d, v, rs, spec.RagdollControl) end,
 		StrikePvp = function(v, d, push) strikePvpPlayer(player, v, d, push) end,
 		ChipDummy = function(m, d, f)
 			if depsRef.LimbDamage and depsRef.LimbDamage.ApplyLimbDamage then depsRef.LimbDamage.ApplyLimbDamage(m, "Torso", d, f, player) end
@@ -224,13 +249,17 @@ function FighterMovesService.ExecuteMove(player: Player, moveId: unknown, lookDi
 	return true
 end
 
+function FighterMovesService.ExecuteHandControl(player: Player, mode: "PullToHand" | "WhipBounce", lookDir: unknown): boolean
+	return RagdollJuggle.ExecuteHandControl(player, mode, lookDir, buildJuggleDeps())
+end
+
 function FighterMovesService.Init(deps: FighterDeps)
 	depsRef = deps
 	if initialized then return end
 	initialized = true
 	for _, p in Players:GetPlayers() do task.defer(FighterMovesService.SyncPlayer, p) end
 	Players.PlayerAdded:Connect(function(p: Player) task.delay(0.5, FighterMovesService.SyncPlayer, p) end)
-	Players.PlayerRemoving:Connect(function(p: Player) moveCooldowns[p] = nil; activeVortex[p] = nil end)
+	Players.PlayerRemoving:Connect(function(p: Player) moveCooldowns[p] = nil; activeVortex[p] = nil; RagdollJuggle.OnPlayerRemoving(p) end)
 end
 
 return FighterMovesService

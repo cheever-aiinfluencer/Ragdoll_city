@@ -11,6 +11,7 @@ local camera: Camera? = nil
 local base, lastWritten = 70, 70
 local slowActive, slowFrom, slowDepth, slowStart = false, 0, 0, 0
 local pulseStart, amplitude, side = -math.huge, 0, 0
+local shakeStart, shakeDur, shakeMag = -math.huge, 0.25, 0
 local shoulder, ranged, gun = 0, false, false
 local held: InputObject? = nil
 local params = RaycastParams.new()
@@ -58,6 +59,17 @@ function Director.hit(position: Vector3)
 	pulseStart, amplitude = os.clock(), 2
 end
 
+function Director.shake(intensity: number, duration: number?, fovPunch: number?)
+	if not View.allowMotion() then return end
+	local mag = math.clamp(intensity, 0.05, 1.4)
+	if mag >= shakeMag * 0.5 or os.clock() - shakeStart >= shakeDur then
+		shakeStart, shakeDur, shakeMag = os.clock(), math.clamp(duration or 0.26, 0.08, 0.65), mag
+	end
+	if type(fovPunch) == "number" and fovPunch > 0 and not Director.isPunching() then
+		pulseStart, amplitude = os.clock(), math.clamp(fovPunch, 1.5, 9)
+	end
+end
+
 local function translate(cam: Camera, offset: number)
 	if math.abs(offset) < 0.001 then return end
 	local cf = cam.CFrame
@@ -103,7 +115,18 @@ local function render(dt: number)
 	local target = if (gun or held) and ranged and allowed then 1.65 else 0
 	shoulder += (target - shoulder) * (1 - math.exp(-dt * 21))
 	local kick = if amplitude == 2 and age < 0.11 then side * 0.11 * math.sin(math.pi * age / 0.11) else 0
-	translate(cam, shoulder + kick)
+	local sAge = now - shakeStart
+	local sX, sY = 0, 0
+	if allowed and shakeMag > 0 and sAge < shakeDur then
+		local decay = (1 - sAge / shakeDur) ^ 2
+		sX = math.sin(sAge * 58) * shakeMag * 0.42 * decay
+		sY = math.cos(sAge * 71 + 1.3) * shakeMag * 0.34 * decay
+	end
+	translate(cam, shoulder + kick + sX)
+	if math.abs(sY) > 0.001 then
+		local cf = cam.CFrame
+		cam.CFrame = cf + cf.UpVector * sY
+	end
 end
 
 function Director.init()

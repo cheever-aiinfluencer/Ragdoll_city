@@ -126,6 +126,19 @@ local function applySwingPose(anim: ActiveAnim, alpha: number)
 		applyJoint(j, "RightElbow", CFrame.Angles(math.rad(30), 0, 0))
 		applyJoint(j, "LeftElbow", CFrame.Angles(math.rad(30), 0, 0))
 		applyJoint(j, "Waist", CFrame.Angles(math.rad(-22 * t), 0, 0))
+	elseif m == "HandPull" then
+		local yank = if alpha < 0.4 then alpha / 0.4 else 1 - (alpha - 0.4) / 0.6
+		applyJoint(j, "RightShoulder", CFrame.Angles(math.rad(105 * yank + 35), math.rad(-18 * (1 - yank)), 0))
+		applyJoint(j, "RightElbow", CFrame.Angles(math.rad(12 + 86 * (1 - yank)), 0, 0))
+		applyJoint(j, "LeftShoulder", CFrame.Angles(math.rad(48 * yank), math.rad(20), 0))
+		applyJoint(j, "Waist", CFrame.Angles(math.rad(10 * (1 - yank)), math.rad(-28 * (1 - yank)), 0))
+	elseif m == "HandWhip" then
+		local sweep = math.sin(alpha * math.pi)
+		applyJoint(j, "RightShoulder", CFrame.Angles(math.rad(135 - alpha * 170), math.rad(-26 * sweep), math.rad(-22 * sweep)))
+		applyJoint(j, "LeftShoulder", CFrame.Angles(math.rad(125 - alpha * 160), math.rad(26 * sweep), math.rad(22 * sweep)))
+		applyJoint(j, "RightElbow", CFrame.Angles(math.rad(22), 0, 0))
+		applyJoint(j, "LeftElbow", CFrame.Angles(math.rad(22), 0, 0))
+		applyJoint(j, "Waist", CFrame.Angles(math.rad(-24 * sweep), math.rad(34 * (alpha - 0.5)), 0))
 	elseif m == "WhirlingVortex" then
 		applyJoint(j, "RightShoulder", CFrame.Angles(math.rad(10), 0, math.rad(82)))
 		applyJoint(j, "LeftShoulder", CFrame.Angles(math.rad(10), 0, math.rad(-82)))
@@ -199,7 +212,7 @@ function CombatMotionClient.Init()
 	initialized = true
 	table.insert(connections, Remotes.get(Remotes.Names.ToyFxEvent).OnClientEvent:Connect(function(kind: any, pos: any, dir: any, extra: any)
 		if type(kind) ~= "string" then return end
-		if kind == "FighterWindup" or kind == "FighterSwing" or kind == "FighterBlock" or kind == "FighterParry" or kind == "FighterDodge" or kind == "FighterSpecial" or kind == "FighterStomp" then
+		if kind == "FighterWindup" or kind == "FighterSwing" or kind == "FighterBlock" or kind == "FighterParry" or kind == "FighterDodge" or kind == "FighterSpecial" or kind == "FighterStomp" or kind == "HandTetherControl" or kind == "HandTetherRelease" or kind == "RagdollKoLaunch" then
 			local p = if typeof(pos) == "Vector3" then pos else Vector3.zero
 			local d = if typeof(dir) == "Vector3" then dir else Vector3.new(0, 0, -1)
 			CombatVfx.HandleEvent(kind, p, d, extra)
@@ -209,6 +222,9 @@ function CombatMotionClient.Init()
 			local localChar = Players.LocalPlayer and Players.LocalPlayer.Character
 			if kind == "FighterWindup" then
 				startModelAnim(actor, "Windup", 1, tonumber(tbl and tbl.Duration) or 0.36, false, false)
+			elseif kind == "HandTetherControl" then
+				local mode = if tbl and tbl.Mode == "PullToHand" then "HandPull" else "HandWhip"
+				startModelAnim(actor, mode, 1, 0.38, true, true)
 			elseif kind == "FighterSwing" and actor ~= localChar then
 				startModelAnim(actor, tostring(tbl and tbl.Kind or "Jab"), tonumber(tbl and tbl.Side) or 1, 0.28, true, (tbl and tbl.Heavy) == true)
 			elseif kind == "FighterSpecial" then

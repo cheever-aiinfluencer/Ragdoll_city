@@ -5,6 +5,14 @@
 export type MovementKind = "None" | "UppercutHop" | "SlamHop" | "DashForward"
 export type DeliveryKind = "ConeBurst" | "VortexOrbit" | "DelayedShockwave" | "MultiHitFlurry"
 export type VfxPreset = "Pillar" | "Vortex" | "Shockwave" | "SlashFlurry" | "RingBurst"
+export type RagdollSpinKind = "None" | "Backflip" | "Cartwheel" | "Corkscrew" | "WildTumble"
+
+export type RagdollControlBlock = {
+	Spin: RagdollSpinKind,
+	SpinSpeed: number,
+	DominoBowling: boolean,
+	KoLaunchMult: number,
+}
 
 export type MovementBlock = {
 	Kind: MovementKind,
@@ -65,6 +73,14 @@ FighterMoveBlocks.VALID_VFX_PRESETS = table.freeze({
 	RingBurst = true,
 })
 
+FighterMoveBlocks.VALID_RAGDOLL_SPINS = table.freeze({
+	None = true,
+	Backflip = true,
+	Cartwheel = true,
+	Corkscrew = true,
+	WildTumble = true,
+})
+
 local function isPos(v: unknown): boolean
 	return type(v) == "number" and v == v and math.abs(v) ~= math.huge and v > 0
 end
@@ -107,6 +123,15 @@ function FighterMoveBlocks.ValidateSpec(spec: any): (boolean, string)
 	local anim = spec.Animation
 	if anim ~= nil and (type(anim) ~= "table" or type(anim.AnimationId) ~= "string" or not isPos(anim.Speed)) then
 		return false, "Invalid Animation block"
+	end
+	local rag = spec.RagdollControl
+	if rag ~= nil then
+		if type(rag) ~= "table" or not (FighterMoveBlocks.VALID_RAGDOLL_SPINS :: any)[rag.Spin] then
+			return false, "Invalid RagdollControl.Spin"
+		end
+		if not isNonNeg(rag.SpinSpeed) or not isPos(rag.KoLaunchMult) then
+			return false, "Invalid RagdollControl numbers"
+		end
 	end
 	return true, "OK"
 end

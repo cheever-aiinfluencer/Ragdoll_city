@@ -198,9 +198,7 @@ function TrapBuilderUi.Init(_deps: { [string]: any }?)
 		if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
 			return
 		end
-		if input.KeyCode == Enum.KeyCode.V then
-			TrapBuilderUi.ToggleBuildMode()
-		elseif isOpen then
+		if isOpen then
 			if input.KeyCode == Enum.KeyCode.X then
 				TrapGhostPreview.RotateStep(45)
 			elseif input.KeyCode == Enum.KeyCode.P or input.UserInputType == Enum.UserInputType.MouseButton1 then

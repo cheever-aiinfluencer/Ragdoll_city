@@ -162,6 +162,10 @@ function InputBinder.TriggerPrimaryAction()
 		if deps.LanyardClient and deps.LanyardClient.TriggerThrow then lanyardHeld = false; deps.LanyardClient.TriggerThrow() end
 		return
 	end
+	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("PrismTetherActive") == true then
+		InputBinder.TriggerHandWhip()
+		return
+	end
 	local toy = getToyClient()
 	if toy and toy.FireActiveWeapon and toy.FireActiveWeapon() then return end
 	InputBinder.TriggerPunch()
@@ -192,6 +196,16 @@ function InputBinder.TriggerSpecialMove(moveId: string)
 	if isGameplayBlocked() then return end
 	stopBlockHold()
 	Remotes.get(Remotes.Names.RequestMelee):FireServer("Special:" .. moveId, getMeleeDirection(16))
+end
+function InputBinder.TriggerHandPull()
+	if isGameplayBlocked() then return end
+	stopBlockHold()
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("HandPull", getLookDirection())
+end
+function InputBinder.TriggerHandWhip()
+	if isGameplayBlocked() then return end
+	stopBlockHold()
+	Remotes.get(Remotes.Names.RequestMelee):FireServer("HandWhip", getLookDirection())
 end
 function InputBinder.TriggerSlowMo()
 	local now = os.clock()
@@ -288,6 +302,8 @@ local function onInputBegan(input: InputObject, gp: boolean)
 	if specialId then InputBinder.TriggerSpecialMove(specialId); return end
 	if input.KeyCode == Enum.KeyCode.LeftControl then startBlockHold(); return end
 	if input.KeyCode == Enum.KeyCode.LeftShift then InputBinder.TriggerDodge(); return end
+	if input.KeyCode == Enum.KeyCode.Z then InputBinder.TriggerHandPull(); return end
+	if input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.LeftAlt then InputBinder.TriggerHandWhip(); return end
 	if input.KeyCode == Enum.KeyCode.R then startLanyardHold()
 	elseif input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.F then InputBinder.TriggerPrimaryAction()
 	elseif input.KeyCode == Enum.KeyCode.Q then InputBinder.TriggerShove()

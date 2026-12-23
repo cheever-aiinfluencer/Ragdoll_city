@@ -26,6 +26,7 @@ export type FighterMoveSpec = {
 	Delivery: Blocks.DeliveryBlock,
 	Vfx: Blocks.VfxBlock,
 	Animation: Blocks.AnimationBlock,
+	RagdollControl: Blocks.RagdollControlBlock?,
 }
 
 export type FighterRankSpec = {
@@ -68,6 +69,7 @@ FighterMoves.Catalog = {
 		Delivery = { Kind = "ConeBurst", ForwardOffset = 4, MinDot = 0.15, UpBias = 0.9, RagdollSec = 3.2 },
 		Vfx = { Preset = "Pillar", PrimaryColor = Color3.fromRGB(255, 212, 68), SecondaryColor = Color3.fromRGB(255, 174, 48), GroundRipple = true, ImpactFlash = false },
 		Animation = { AnimationId = "", Speed = 1.15 },
+		RagdollControl = { Spin = "Backflip", SpinSpeed = 24, DominoBowling = true, KoLaunchMult = 1.65 },
 	},
 	WhirlingVortex = {
 		Id = "WhirlingVortex", Name = "Whirling Vortex", ShortName = "VORTEX",
@@ -79,6 +81,7 @@ FighterMoves.Catalog = {
 		Delivery = { Kind = "VortexOrbit", Pulses = 6, IntervalSec = 0.22, OrbitSpeed = 38, PullMax = 30, Lift = 14, UpBias = 0.65, RagdollSec = 3.6 },
 		Vfx = { Preset = "Vortex", PrimaryColor = Color3.fromRGB(76, 232, 255), SecondaryColor = Color3.fromRGB(168, 128, 255), GroundRipple = true, ImpactFlash = false },
 		Animation = { AnimationId = "", Speed = 1.0 },
+		RagdollControl = { Spin = "Corkscrew", SpinSpeed = 28, DominoBowling = true, KoLaunchMult = 1.7 },
 	},
 	MeteorSlam = {
 		Id = "MeteorSlam", Name = "Quake Slam", ShortName = "QUAKE",
@@ -90,6 +93,7 @@ FighterMoves.Catalog = {
 		Delivery = { Kind = "DelayedShockwave", DelaySec = 0.24, UpBias = 0.72, RagdollSec = 3.8 },
 		Vfx = { Preset = "Shockwave", PrimaryColor = Color3.fromRGB(255, 96, 52), SecondaryColor = Color3.fromRGB(255, 206, 72), GroundRipple = true, ImpactFlash = true },
 		Animation = { AnimationId = "", Speed = 1.1 },
+		RagdollControl = { Spin = "Cartwheel", SpinSpeed = 24, DominoBowling = true, KoLaunchMult = 1.75 },
 	},
 	PhantomBarrage = {
 		Id = "PhantomBarrage", Name = "Phantom Flurry", ShortName = "FLURRY",
@@ -101,6 +105,7 @@ FighterMoves.Catalog = {
 		Delivery = { Kind = "MultiHitFlurry", Hits = 5, IntervalSec = 0.13, StrikeRange = 11, ForwardOffset = 5, MinDot = 0.2, UpBias = 0.45, RagdollSec = 3.6 },
 		Vfx = { Preset = "SlashFlurry", PrimaryColor = Color3.fromRGB(186, 112, 255), SecondaryColor = Color3.fromRGB(255, 216, 82), GroundRipple = false, ImpactFlash = true },
 		Animation = { AnimationId = "", Speed = 1.25 },
+		RagdollControl = { Spin = "WildTumble", SpinSpeed = 32, DominoBowling = true, KoLaunchMult = 1.85 },
 	},
 } :: { [FighterMoveId]: FighterMoveSpec }
 
