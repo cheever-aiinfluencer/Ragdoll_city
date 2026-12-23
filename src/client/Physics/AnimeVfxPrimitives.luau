@@ -10,6 +10,41 @@ local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local AnimeVfxPrimitives = {}
+local INK_BLACK = Color3.fromRGB(10, 12, 18)
+
+-- Builds a 3-layer cel-shaded anime ribbon: bold black ink outline (back), vivid neon fill (mid), crisp white core (front).
+function AnimeVfxPrimitives.AddOutlinedBeam(
+	parent: Instance, a0: Attachment, a1: Attachment, c1: Color3, c2: Color3,
+	w0: number, w1: number, curve0: number, curve1: number, segs: number, faceCam: boolean,
+	name: string?, tracked: { Instance }?, dur: number?
+): Beam
+	local fade = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, 0.04),
+		NumberSequenceKeypoint.new(0.86, 0.04), NumberSequenceKeypoint.new(1, 1),
+	})
+	local function mk(n: string, col: ColorSequence, bw0: number, bw1: number, zOff: number, emit: number, trans: NumberSequence): Beam
+		local b = Instance.new("Beam")
+		b.Name, b.Attachment0, b.Attachment1 = n, a0, a1
+		b.Color, b.Width0, b.Width1 = col, bw0, bw1
+		b.CurveSize0, b.CurveSize1, b.Segments = curve0, curve1, segs
+		b.FaceCamera, b.ZOffset, b.LightEmission, b.LightInfluence = faceCam, zOff, emit, 0
+		b.Transparency, b.Parent = trans, parent
+		if tracked then table.insert(tracked, b) end
+		if dur then Debris:AddItem(b, dur) end
+		return b
+	end
+	local pad0, pad1 = math.max(0.26, w0 * 0.42), math.max(0.32, w1 * 0.40)
+	mk((name or "AnimeRibbon") .. "_Ink", ColorSequence.new(INK_BLACK), w0 + pad0, w1 + pad1, -0.18, 0, NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, 0.02),
+		NumberSequenceKeypoint.new(0.86, 0.02), NumberSequenceKeypoint.new(1, 1),
+	}))
+	local fill = mk(name or "AnimeRibbon", ColorSequence.new(c1, c2), w0, w1, 0, 0.78, fade)
+	mk((name or "AnimeRibbon") .. "_Core", ColorSequence.new(Color3.new(1, 1, 1)), w0 * 0.30, w1 * 0.26, 0.08, 1, NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.12),
+		NumberSequenceKeypoint.new(0.8, 0.12), NumberSequenceKeypoint.new(1, 1),
+	}))
+	return fill
+end
 
 local groundRayParams = RaycastParams.new()
 groundRayParams.FilterType = Enum.RaycastFilterType.Include
@@ -107,18 +142,8 @@ function AnimeVfxPrimitives.SpawnCrescentSlash(cf: CFrame, radius: number, c1: C
 	a0.Position, a1.Position = Vector3.new(-radius * 0.72, 0, -radius * 0.35), Vector3.new(radius * 0.72, 0, -radius * 0.35)
 	a0.Parent, a1.Parent = hub, hub
 
-	local function addArcBeam(colA: Color3, colB: Color3, w0: number, w1: number, curve: number)
-		local b = Instance.new("Beam")
-		b.Attachment0, b.Attachment1, b.LightEmission, b.FaceCamera = a0, a1, 1, false
-		b.Color = ColorSequence.new(colA, colB)
-		b.Width0, b.Width1, b.CurveSize0, b.CurveSize1, b.Segments = w0, w1, curve, curve, 18
-		b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.04), NumberSequenceKeypoint.new(0.8, 0.04), NumberSequenceKeypoint.new(1, 1) })
-		b.Parent = hub
-		return b
-	end
-	addArcBeam(c1, c2, 1.35, 1.35, -radius * 0.92)
+	AnimeVfxPrimitives.AddOutlinedBeam(hub, a0, a1, c1, c2, 1.35, 1.35, -radius * 0.92, -radius * 0.92, 18, false, "CrescentSlash", nil, nil)
 	if not reduced then
-		addArcBeam(Color3.new(1, 1, 1), c1:Lerp(Color3.new(1, 1, 1), 0.65), 0.45, 0.45, -radius * 0.96)
 		addFlashLight(hub, c1, 3.2, radius * 2.4, dur)
 	end
 
@@ -157,14 +182,9 @@ function AnimeVfxPrimitives.SpawnSpiralRibbons(anchor: BasePart, height: number,
 	for i = 1, ribbons do
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Parent, a1.Parent = anchor, anchor
-		local beam = Instance.new("Beam")
-		beam.Attachment0, beam.Attachment1, beam.LightEmission, beam.FaceCamera = a0, a1, 1, true
-		beam.Color = ColorSequence.new(if i % 2 == 0 then c1 else c2, Color3.new(1, 1, 1))
-		beam.Width0, beam.Width1, beam.Segments = 0.65, 1.35, 16
-		beam.CurveSize0, beam.CurveSize1 = radius * 0.55, -radius * 0.55
-		beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.12), NumberSequenceKeypoint.new(0.8, 0.18), NumberSequenceKeypoint.new(1, 1) })
-		beam.Parent = anchor
-		Debris:AddItem(beam, dur + 0.08); Debris:AddItem(a0, dur + 0.1); Debris:AddItem(a1, dur + 0.1)
+		local cA, cB = if i % 2 == 0 then c1 else c2, if i % 2 == 0 then c2 else c1
+		AnimeVfxPrimitives.AddOutlinedBeam(anchor, a0, a1, cA, cB, 0.68, 1.28, radius * 0.55, -radius * 0.55, 16, true, "SpiralRibbon", nil, dur + 0.08)
+		Debris:AddItem(a0, dur + 0.1); Debris:AddItem(a1, dur + 0.1)
 		table.insert(attachPairs, { a0 = a0, a1 = a1, phase = (i / ribbons) * math.pi * 2, y0 = -1.6 + (i - 1) * 1.1, y1 = height * (0.55 + i * 0.14), rMul = 0.55 + i * 0.16 })
 	end
 	addFlashLight(anchor, c1, 4.2, radius * 2.2, dur)

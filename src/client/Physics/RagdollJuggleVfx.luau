@@ -101,13 +101,12 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 		if fromP and fromP:IsA("BasePart") and toP and toP:IsA("BasePart") then
 			local a0, a1 = track(Instance.new("Attachment")), track(Instance.new("Attachment"))
 			a0.Parent, a1.Parent = fromP, toP
-			local b = track(Instance.new("Beam"))
-			b.Name, b.Attachment0, b.Attachment1 = "HandTetherBeam", a0, a1
-			b.Color = ColorSequence.new(spec[3] :: Color3, spec[4] :: Color3)
-			b.Width0, b.Width1, b.LightEmission, b.FaceCamera = (spec[6] :: number) * 0.65, spec[6] :: number, 1, true
-			b.CurveSize0, b.CurveSize1, b.Segments = spec[5] :: number, -(spec[5] :: number) * 0.7, 18
-			b.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.02), NumberSequenceKeypoint.new(0.85, 0.08), NumberSequenceKeypoint.new(1, 0.35) })
-			b.Parent = fromP
+			local w = spec[6] :: number
+			Prim.AddOutlinedBeam(
+				fromP, a0, a1, spec[3] :: Color3, spec[4] :: Color3,
+				w * 0.65, w, spec[5] :: number, -(spec[5] :: number) * 0.7, 18, true,
+				"HandTetherBeam", owned, nil
+			)
 			table.insert(beamPairs, { a = fromP, b = toP, col = spec[3] :: Color3 })
 		end
 	end
