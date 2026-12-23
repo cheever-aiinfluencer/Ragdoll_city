@@ -1,5 +1,5 @@
 --!strict
--- Server-authoritative Fighter XP, Ranks 1-5, XP/Cash move unlocks & Anime/FF Special Move execution.
+-- Server-authoritative Fighter XP, Ranks 1-5, XP/Cash move unlocks & composable Special Move dispatch.
 -- Preserves Passive protections & mutual PvP consent; zero DataStore schema changes.
 
 local Players = game:GetService("Players")
@@ -13,6 +13,7 @@ local ServerRoot = (script.Parent :: Instance).Parent :: Instance
 local Lobby = require(ServerRoot:WaitForChild("Data"):WaitForChild("MultiplayerLobbyService") :: ModuleScript)
 local Bounties = require(ServerRoot:WaitForChild("Vehicles"):WaitForChild("Bounties") :: ModuleScript)
 local NpcBrawl = require(ServerRoot:WaitForChild("AI"):WaitForChild("NpcBrawlHelper") :: ModuleScript)
+local MoveRunner = require((script.Parent :: Instance):WaitForChild("MoveDeliveryRunner") :: ModuleScript)
 
 export type FighterDeps = {
 	ProfileService: any,
@@ -82,12 +83,12 @@ function FighterMovesService.AwardXp(player: Player?, amount: number, _reason: s
 	local newRank = FighterMoves.GetRankForXp(newXp)
 	FighterMovesService.SyncPlayer(player)
 	if newRank.Rank > prevRank.Rank then
-		toast(player, string.format("🥊 FIGHTER RANK %d: %s!", newRank.Rank, newRank.Title), "Reward")
+		toast(player, string.format("FIGHTER RANK %d: %s!", newRank.Rank, newRank.Title), "Reward")
 	end
 	for _, id in FighterMoves.Order do
 		if not prevUnlocked[id] and FighterMoves.IsUnlocked(newXp, newPerks, id) then
 			local spec = FighterMoves.Catalog[id]
-			toast(player, string.format("⚡ MOVE UNLOCKED: %s [%s]!", spec.Name, spec.Hotkey), "Reward")
+			toast(player, string.format("MOVE UNLOCKED: %s [%s]!", spec.Name, spec.Hotkey), "Reward")
 		end
 	end
 end
@@ -111,7 +112,7 @@ function FighterMovesService.UnlockMoveWithCash(player: Player, moveId: unknown)
 	end
 	if st then st.Cash = math.max(0, st.Cash - spec.BuyCost); depsRef.StuntClipboard.SyncPlayer(player) end
 	FighterMovesService.SyncPlayer(player)
-	toast(player, string.format("⚡ LEARNED %s [%s]!", spec.Name, spec.Hotkey), "Reward")
+	toast(player, string.format("LEARNED %s [%s]!", spec.Name, spec.Hotkey), "Reward")
 	return true
 end
 
@@ -199,80 +200,26 @@ function FighterMovesService.ExecuteMove(player: Player, moveId: unknown, lookDi
 	local flat = if typeof(lookDir) == "Vector3" and lookDir.Magnitude > 0.01 then Vector3.new(lookDir.X, 0, lookDir.Z) else Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
 	local dir = if flat.Magnitude > 0.05 then flat.Unit else Vector3.new(0, 0, -1)
 	local dmg, imp = spec.Damage * dmgMult, spec.Impulse * forceMult
-	broadcastFx("FighterSpecial", hrp.Position, dir, { Actor = ch, MoveId = spec.Id, Radius = spec.Range })
+	broadcastFx("FighterSpecial", hrp.Position, dir, {
+		Actor = ch, MoveId = spec.Id, Radius = spec.Range, Vfx = spec.Vfx, Animation = spec.Animation,
+	})
 
-	if spec.Id == "RisingUppercut" then
-		hrp:ApplyImpulse((dir * 16 + Vector3.new(0, 34, 0)) * hrp.AssemblyMass)
-		local dummies, pvps = collectTargets(player, hrp.Position + dir * 4, spec.Range, dir, 0.15)
-		for _, m in dummies do strikeDummy(player, m, dmg, (dir * 0.45 + Vector3.new(0, 0.9, 0)).Unit * imp, 3.2) end
-		for _, v in pvps do strikePvpPlayer(player, v, dmg, (dir * 0.45 + Vector3.new(0, 0.9, 0)).Unit * imp) end
-		if #dummies + #pvps > 0 then FighterMovesService.AwardXp(player, spec.XpReward, spec.Id) end
-	elseif spec.Id == "WhirlingVortex" then
-		local tok = (activeVortex[player] or 0) + 1; activeVortex[player] = tok
-		local hitsAny = false
-		task.spawn(function()
-			local steps = 6
-			for s = 1, steps do
-				if activeVortex[player] ~= tok or not ch.Parent or hum.Health <= 0 then return end
-				local center = hrp.Position
-				local dummies, pvps = collectTargets(player, center, spec.Range, nil, nil)
-				for _, m in dummies do
-					hitsAny = true
-					local r = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
-					if r and r:IsA("BasePart") then
-						local rel = r.Position - center
-						local out = if rel.Magnitude > 0.2 then Vector3.new(rel.X, 0, rel.Z).Unit else Vector3.new(1, 0, 0)
-						local tangent = Vector3.new(-out.Z, 0, out.X)
-						if s < steps then
-							local pull = (tangent * 38 - out * math.clamp(rel.Magnitude * 2.2, 6, 30) + Vector3.new(0, 14, 0))
-							if s == 1 and depsRef.RagdollRig and depsRef.RagdollRig.EnterRagdoll then depsRef.RagdollRig.EnterRagdoll(m, 3.4, pull, r, r.Position)
-							else r.AssemblyLinearVelocity = pull end
-							if depsRef.LimbDamage then depsRef.LimbDamage.ApplyLimbDamage(m, "Torso", dmg * 0.18, tangent, player) end
-						else
-							strikeDummy(player, m, dmg * 0.45, (out * 0.75 + Vector3.new(0, 0.65, 0)).Unit * imp, 3.6)
-						end
-					end
-				end
-				if s == steps then
-					for _, v in pvps do hitsAny = true; strikePvpPlayer(player, v, dmg, (dir + Vector3.new(0, 0.6, 0)).Unit * imp) end
-				end
-				task.wait(0.22)
-			end
-			if hitsAny then FighterMovesService.AwardXp(player, spec.XpReward, spec.Id) end
-		end)
-	elseif spec.Id == "MeteorSlam" then
-		hrp:ApplyImpulse((dir * 12 + Vector3.new(0, 24, 0)) * hrp.AssemblyMass)
-		task.delay(0.24, function()
-			if not ch.Parent or hum.Health <= 0 then return end
-			local center = hrp.Position
-			local dummies, pvps = collectTargets(player, center, spec.Range, nil, nil)
-			for _, m in dummies do
-				local r = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
-				local away = if r and r:IsA("BasePart") and (r.Position - center).Magnitude > 0.2 then (r.Position - center).Unit else dir
-				strikeDummy(player, m, dmg, (Vector3.new(away.X, 0, away.Z).Unit * 0.7 + Vector3.new(0, 0.72, 0)).Unit * imp, 3.8)
-			end
-			for _, v in pvps do strikePvpPlayer(player, v, dmg, (dir + Vector3.new(0, 0.65, 0)).Unit * imp) end
-			if #dummies + #pvps > 0 then FighterMovesService.AwardXp(player, spec.XpReward, spec.Id) end
-		end)
-	elseif spec.Id == "PhantomBarrage" then
-		hrp:ApplyImpulse(dir * 42 * hrp.AssemblyMass)
-		local hitsAny = false
-		task.spawn(function()
-			for hitIdx = 1, 5 do
-				if not ch.Parent or hum.Health <= 0 then return end
-				local dummies, pvps = collectTargets(player, hrp.Position + dir * 5, 11, dir, 0.2)
-				local isLast = hitIdx == 5
-				for _, m in dummies do
-					hitsAny = true
-					if isLast then strikeDummy(player, m, dmg * 0.45, (dir * 0.85 + Vector3.new(0, 0.45, 0)).Unit * imp, 3.6)
-					elseif depsRef.LimbDamage then depsRef.LimbDamage.ApplyLimbDamage(m, "Torso", dmg * 0.16, dir, player) end
-				end
-				if isLast then for _, v in pvps do hitsAny = true; strikePvpPlayer(player, v, dmg, (dir + Vector3.new(0, 0.45, 0)).Unit * imp) end end
-				task.wait(0.13)
-			end
-			if hitsAny then FighterMovesService.AwardXp(player, spec.XpReward, spec.Id) end
-		end)
-	end
+	MoveRunner.Execute({
+		Player = player, Character = ch, Humanoid = hum, Hrp = hrp,
+		CollectTargets = function(c, rad, fwd, dot) return collectTargets(player, c, rad, fwd, dot) end,
+		StrikeDummy = function(m, d, v, rs) strikeDummy(player, m, d, v, rs) end,
+		StrikePvp = function(v, d, push) strikePvpPlayer(player, v, d, push) end,
+		ChipDummy = function(m, d, f)
+			if depsRef.LimbDamage and depsRef.LimbDamage.ApplyLimbDamage then depsRef.LimbDamage.ApplyLimbDamage(m, "Torso", d, f, player) end
+		end,
+		EnterRagdoll = function(m, dur, vel, r)
+			if depsRef.RagdollRig and depsRef.RagdollRig.EnterRagdoll then depsRef.RagdollRig.EnterRagdoll(m, dur, vel, r, r.Position) end
+		end,
+		AwardXp = function(a, reason) FighterMovesService.AwardXp(player, a, reason) end,
+		NextVortexToken = function() local t = (activeVortex[player] or 0) + 1; activeVortex[player] = t; return t end,
+		IsVortexToken = function(t) return activeVortex[player] == t end,
+	}, spec, dir, dmg, imp)
+
 	if depsRef.StuntClipboard then depsRef.StuntClipboard.RecordEvent(player, "MeleeHit", { Pos = hrp.Position }) end
 	return true
 end

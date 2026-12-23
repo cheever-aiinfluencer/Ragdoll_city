@@ -4,6 +4,7 @@
 
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 local View = require(script.Parent.Parent.Physics.PresentationView)
 
 export type GlassOptions = {
@@ -47,12 +48,17 @@ local function ensureLoop()
 		if #entries == 0 then return end
 		local allow = View.allowMotion(true)
 		local t = os.clock()
+		local periodOverride = Workspace:GetAttribute("GlassTuning_SheenPeriod")
+		local rimOverride = Workspace:GetAttribute("GlassTuning_RimSpeed")
+		local transOverride = Workspace:GetAttribute("GlassTuning_Transparency")
+		local rimSpeed = if type(rimOverride) == "number" then rimOverride else 28
 		for i = #entries, 1, -1 do
 			local e = entries[i]
 			if not e.Host.Parent or not e.SheenGrad.Parent then
 				table.remove(entries, i)
 				continue
 			end
+			if type(transOverride) == "number" then e.Host.BackgroundTransparency = math.clamp(transOverride, 0.04, 0.6) end
 			if not allow then
 				e.SheenGrad.Offset = Vector2.new(-1.35, 0)
 				if e.RimGrad then e.RimGrad.Rotation = 35 end
@@ -60,7 +66,8 @@ local function ensureLoop()
 			end
 			if not isEffectivelyVisible(e.Host) then continue end
 			-- Smooth reflection wave sweeps gently across glass, then rests cleanly
-			local cycle = ((t + e.Phase) % e.Period) / e.Period
+			local period = if type(periodOverride) == "number" and periodOverride >= 1.5 then periodOverride else e.Period
+			local cycle = ((t + e.Phase) % period) / period
 			if cycle < 0.36 then
 				local p = cycle / 0.36
 				local eased = p * p * (3 - 2 * p)
@@ -69,7 +76,7 @@ local function ensureLoop()
 				e.SheenGrad.Offset = Vector2.new(-1.35, 0)
 			end
 			if e.RimGrad then
-				e.RimGrad.Rotation = (t * 28 + e.Phase * 70) % 360
+				e.RimGrad.Rotation = (t * rimSpeed + e.Phase * 70) % 360
 			end
 			if e.CausticBar then
 				local wave = 0.5 + 0.5 * math.sin(t * 2.1 + e.Phase * 2.4)

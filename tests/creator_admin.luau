@@ -22,7 +22,11 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 			Names = { ToastEvent = "ToastEvent" },
 			get = function(n: string) assertEq(n, "ToastEvent"); return toastRemote end,
 		}
-		local fighterMoves = loadModuleFromPath("src/shared/FighterMoves.luau", {})
+		local moveBlocks = loadModuleFromPath("src/shared/FighterMoveBlocks.luau", {})
+		local fighterMoves = loadModuleFromPath("src/shared/FighterMoves.luau", {
+			script = { Parent = { WaitForChild = function(_, n: string) return n end } },
+			require = function(k: string) if k == "FighterMoveBlocks" then return moveBlocks end error("Unexpected: " .. tostring(k)) end,
+		})
 		local gameConfigStub = {
 			Toys = { Order = { "TetherRope", "BaseballBat", "Pistol9mm", "Balloon" } },
 			Breaches = { Catalog = { ZeroGOutage = { Name = "Zero-G" }, MeteorStrike = { Name = "Meteor" } } },

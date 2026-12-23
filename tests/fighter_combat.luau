@@ -13,12 +13,22 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		return s
 	end
 
-	local fighterMoves = loadModuleFromPath("src/shared/FighterMoves.luau", {})
+	local moveBlocks = loadModuleFromPath("src/shared/FighterMoveBlocks.luau", {})
+	local fighterMoves = loadModuleFromPath("src/shared/FighterMoves.luau", {
+		script = { Parent = { WaitForChild = function(_, n: string) return n end } },
+		require = function(k: string) if k == "FighterMoveBlocks" then return moveBlocks end error("Unexpected: " .. tostring(k)) end,
+	})
 
-	-- 1. FighterMoves catalog, rank scaling, and v1 ProfileSchema compatibility
-	test("FighterMoves ranks and XP/Cash unlocks are consistent and v1-schema compatible", function()
+	-- 1. FighterMoves catalog, composable blocks validation, rank scaling, and v1 ProfileSchema compatibility
+	test("FighterMoves ranks, composable blocks, and XP/Cash unlocks are consistent and v1-schema compatible", function()
 		assertEq(#fighterMoves.Ranks, 5)
 		assertEq(#fighterMoves.Order, 4)
+		for _, id in fighterMoves.Order do
+			local ok, reason = moveBlocks.ValidateSpec(fighterMoves.Catalog[id])
+			assertEq(ok, true, "Built-in move failed validation (" .. id .. "): " .. reason)
+		end
+		local badOk = moveBlocks.ValidateSpec({ Id = "Bad", Name = "Bad", CooldownSec = 5, Range = 10, Damage = 10, Impulse = 50, UnlockXp = 0, BuyCost = 0, XpReward = 0, Movement = { Kind = "Fly", Forward = 0, Up = 0 }, Delivery = { Kind = "ConeBurst", RagdollSec = 2 }, Vfx = { Preset = "Pillar" } })
+		assertEq(badOk, false, "Invalid Movement kind must be rejected")
 		local r1, next1 = fighterMoves.GetRankForXp(0)
 		assertEq(r1.Rank, 1); assertEq(next1.Rank, 2)
 		local r3 = fighterMoves.GetRankForXp(200)
@@ -192,8 +202,14 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 				return {}
 			end,
 		}
+		local moveRunner = loadModuleFromPath("src/server/Combat/MoveDeliveryRunner.luau", {
+			game = fakeGame,
+			task = { defer = function(fn: (...any) -> (), ...: any) fn(...) end, delay = function(_, fn: () -> ()) fn() end, spawn = function(fn: () -> ()) fn() end, wait = function() end },
+			require = function(k: any) if k == "FighterMoves" then return fighterMoves end error("Unexpected: " .. tostring(k)) end,
+		})
 		local fakeScript = {
 			Parent = {
+				WaitForChild = function(_, n: string) return n end,
 				Parent = {
 					WaitForChild = function(_, n: string)
 						return { WaitForChild = function(_, m: string) return n .. "/" .. m end }
@@ -208,6 +224,7 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 			task = { defer = function(fn: (...any) -> (), ...: any) fn(...) end, delay = function() end, spawn = function(fn: () -> ()) fn() end, wait = function() end },
 			require = function(k: any)
 				if k == "FighterMoves" then return fighterMoves end
+				if k == "MoveDeliveryRunner" then return moveRunner end
 				if k == "Remotes" then return remotesStub end
 				if k == "Data/MultiplayerLobbyService" then return { CanDamagePlayer = function() return false end } end
 				if k == "Vehicles/Bounties" then return { claim = function() end, recordAssist = function() end } end
@@ -246,5 +263,21 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		assertEq(ragdolledDummies, 1)
 		assertEq(passivePlr._hum.Health, 100, "Special move must never damage Passive player")
 		assertEq(svc.ExecuteMove(fighter, "RisingUppercut", roblox.Vector3.new(0, 0, -1)), false, "Cooldown must block spam")
+
+		-- Composable runtime registration: new custom move executes cleanly with zero runner code edits
+		local regOk = fighterMoves.RegisterMove({
+			Id = "DragonKick", Name = "Dragon Kick", ShortName = "DRAGON", Hotkey = "9", KeyCodeName = "Nine",
+			UnlockXp = 50, BuyCost = 100, CooldownSec = 4, Range = 12, Damage = 30, Impulse = 88, XpReward = 15,
+			Color = roblox.Color3.fromRGB(255, 84, 142), Description = "Custom test kick",
+			Movement = { Kind = "DashForward", Forward = 32, Up = 0 },
+			Delivery = { Kind = "ConeBurst", ForwardOffset = 4, MinDot = 0.15, UpBias = 0.65, RagdollSec = 3.0 },
+			Vfx = { Preset = "RingBurst", PrimaryColor = roblox.Color3.fromRGB(255, 84, 142), SecondaryColor = roblox.Color3.fromRGB(96, 224, 255), GroundRipple = true, ImpactFlash = true },
+			Animation = { AnimationId = "rbxassetid://123456", Speed = 1.1 },
+		})
+		assertEq(regOk, true)
+		assertEq(svc.ExecuteMove(fighter, "DragonKick", roblox.Vector3.new(0, 0, -1)), true)
+		assertEq(ragdolledDummies, 2, "Custom composable move must hit dummy through MoveDeliveryRunner")
+		assertEq(fxCalls[#fxCalls].extra.Vfx.Preset, "RingBurst")
+		assertEq(fxCalls[#fxCalls].extra.Animation.AnimationId, "rbxassetid://123456")
 	end)
 end
