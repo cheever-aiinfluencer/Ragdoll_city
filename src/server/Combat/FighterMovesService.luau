@@ -243,6 +243,12 @@ function FighterMovesService.ExecuteMove(player: Player, moveId: unknown, lookDi
 		AwardXp = function(a, reason) FighterMovesService.AwardXp(player, a, reason) end,
 		NextVortexToken = function() local t = (activeVortex[player] or 0) + 1; activeVortex[player] = t; return t end,
 		IsVortexToken = function(t) return activeVortex[player] == t end,
+		OnShockwaveHit = function(center, dummies)
+			broadcastFx("QuakeRagdollWatch", center, dir, {
+				Targets = dummies, Radius = spec.Range,
+				PrimaryColor = spec.Vfx.PrimaryColor, SecondaryColor = spec.Vfx.SecondaryColor,
+			})
+		end,
 	}, spec, dir, dmg, imp)
 
 	if depsRef.StuntClipboard then depsRef.StuntClipboard.RecordEvent(player, "MeleeHit", { Pos = hrp.Position }) end

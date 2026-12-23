@@ -19,6 +19,7 @@ export type DeliveryContext = {
 	AwardXp: (amount: number, reason: string) -> (),
 	NextVortexToken: () -> number,
 	IsVortexToken: (token: number) -> boolean,
+	OnShockwaveHit: ((center: Vector3, dummies: { Model }) -> ())?,
 }
 
 local MoveDeliveryRunner = {}
@@ -104,6 +105,7 @@ local function runDelayedShockwave(ctx: DeliveryContext, spec: FighterMoves.Figh
 			ctx.StrikeDummy(m, dmg, (Vector3.new(away.X, 0, away.Z).Unit * 0.7 + Vector3.new(0, upBias, 0)).Unit * imp, dl.RagdollSec)
 		end
 		for _, v in pvps do ctx.StrikePvp(v, dmg, (dir + Vector3.new(0, upBias, 0)).Unit * imp) end
+		if ctx.OnShockwaveHit and #dummies > 0 then ctx.OnShockwaveHit(center, dummies) end
 		if #dummies + #pvps > 0 then ctx.AwardXp(spec.XpReward, spec.Id) end
 	end)
 end

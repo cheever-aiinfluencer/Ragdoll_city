@@ -134,12 +134,54 @@ end
 local function spawnShockwave(pos: Vector3, radius: number, c1: Color3, c2: Color3, flash: boolean, reduced: boolean)
 	task.delay(0.24, function()
 		if flash then playImpactFlash(c1, reduced) end
-		local core = spawnRing(pos - Vector3.new(0, 2.0, 0), 3, radius * 1.85, c1, 0.46, 0.55)
-		playSfx(core, "impact_explosion_03.mp3", 0.62, 0.88, 0.95); playSfx(core, "action_jump_land.mp3", 0.58, 0.7, 0.65)
+		local core = spawnRing(pos - Vector3.new(0, 2.0, 0), 3, radius * 1.85, c1, 0.48, 0.55)
+		playSfx(core, "impact_explosion_03.mp3", 0.72, 0.84, 1.0); playSfx(core, "action_jump_land.mp3", 0.66, 0.65, 0.7)
+		Prim.SpawnForceFieldBlowout(pos, radius * 1.15, c1, c2, 0.58, reduced)
 		Prim.SpawnGroundCrater(pos, radius, c1, c2, 10, reduced)
 		Prim.SpawnRadialSparks(pos - Vector3.new(0, 1.2, 0), c2, c1, 10, 13, reduced)
-		if isNearCamera(pos, 60) then Director.shake(0.95, 0.35, 6.5) end
+		if isNearCamera(pos, 110) then Director.shake(2.7, 0.82, 10.5) end
 	end)
+end
+
+-- Watches Quake-launched ragdolls so when they smash into ground/walls, a ForceField dome blows out + whole camera shakes!
+local function watchQuakeRagdollImpacts(tbl: { [string]: any }, reduced: boolean)
+	local targets = tbl.Targets
+	if type(targets) ~= "table" then return end
+	local c1 = tbl.PrimaryColor or Color3.fromRGB(255, 96, 52)
+	local c2 = tbl.SecondaryColor or Color3.fromRGB(255, 206, 72)
+	local watched = 0
+	for _, m in targets :: { any } do
+		if watched >= 4 then break end
+		if typeof(m) ~= "Instance" or not m:IsA("Model") then continue end
+		local torso = m:FindFirstChild("UpperTorso") or m:FindFirstChild("Torso") or m.PrimaryPart
+		if not (torso and torso:IsA("BasePart")) then continue end
+		watched += 1
+		local t0 = os.clock()
+		local prevVel = torso.AssemblyLinearVelocity
+		local conn: RBXScriptConnection? = nil
+		conn = RunService.RenderStepped:Connect(function()
+			local elapsed = os.clock() - t0
+			if elapsed >= 2.4 or not m.Parent or not torso.Parent then
+				if conn then conn:Disconnect(); conn = nil end
+				return
+			end
+			local vel = torso.AssemblyLinearVelocity
+			local hardWall = elapsed >= 0.16 and prevVel.Magnitude >= 28 and (vel - prevVel).Magnitude >= 24
+			local groundHit = elapsed >= 0.22 and vel.Y <= 6 and Prim.IsOnGround(torso)
+			prevVel = vel
+			if hardWall or groundHit then
+				if conn then conn:Disconnect(); conn = nil end
+				local hitPos = torso.Position
+				Prim.SpawnForceFieldBlowout(hitPos, 13.5, c1, c2, 0.50, reduced)
+				Prim.SpawnGroundCrater(hitPos, 7.5, c1, c2, 5, reduced)
+				Prim.SpawnRadialSparks(hitPos, c2, c1, 8, 9.5, reduced)
+				local sfx = makeFx("QuakeImpactSfx", Enum.PartType.Ball, Vector3.new(0.2, 0.2, 0.2), CFrame.new(hitPos), c1, 1)
+				playSfx(sfx, "impact_explosion_03.mp3", 0.65, 0.92, 0.85)
+				Debris:AddItem(sfx, 0.9)
+				if isNearCamera(hitPos, 110) then Director.shake(2.2, 0.65, 8.5) end
+			end
+		end)
+	end
 end
 
 local function spawnSlashFlurry(pos: Vector3, dir: Vector3, c1: Color3, c2: Color3, flash: boolean, reduced: boolean)
@@ -193,6 +235,8 @@ function CombatVfxRenderer.HandleEvent(kind: string, pos: Vector3, dir: Vector3,
 		JuggleVfx.ClearTether(tbl.Actor)
 	elseif kind == "RagdollKoLaunch" then
 		JuggleVfx.PlayKoLaunch(pos, tbl, reduced)
+	elseif kind == "QuakeRagdollWatch" then
+		watchQuakeRagdollImpacts(tbl, reduced)
 	elseif kind == "FighterSpecial" then
 		local spec = if type(tbl.MoveId) == "string" then FighterMoves.Catalog[tbl.MoveId] else nil
 		local vfx = tbl.Vfx or (if spec then spec.Vfx else nil)

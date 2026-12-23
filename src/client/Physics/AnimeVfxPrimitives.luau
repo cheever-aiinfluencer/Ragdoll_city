@@ -5,22 +5,30 @@
 -- 100% Debris-cleaned, CastShadow = false, strictly respects ReducedMotion.
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+export type SpiralHandle = {
+	Release: () -> (),
+	Revive: (newDur: number) -> (),
+	Destroy: () -> (),
+}
+
 local AnimeVfxPrimitives = {}
 local INK_BLACK = Color3.fromRGB(10, 12, 18)
+local activeSpirals: { [BasePart]: SpiralHandle } = {}
 
--- Builds a 3-layer cel-shaded anime ribbon: bold black ink outline (back), vivid neon fill (mid), crisp white core (front).
+-- Builds a sleek 3-layer translucent cel-shaded ribbon: crisp black ink outline, airy neon fill, subtle white core.
 function AnimeVfxPrimitives.AddOutlinedBeam(
 	parent: Instance, a0: Attachment, a1: Attachment, c1: Color3, c2: Color3,
 	w0: number, w1: number, curve0: number, curve1: number, segs: number, faceCam: boolean,
 	name: string?, tracked: { Instance }?, dur: number?
 ): Beam
 	local fade = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, 0.04),
-		NumberSequenceKeypoint.new(0.86, 0.04), NumberSequenceKeypoint.new(1, 1),
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0.26),
+		NumberSequenceKeypoint.new(0.84, 0.26), NumberSequenceKeypoint.new(1, 1),
 	})
 	local function mk(n: string, col: ColorSequence, bw0: number, bw1: number, zOff: number, emit: number, trans: NumberSequence): Beam
 		local b = Instance.new("Beam")
@@ -33,21 +41,42 @@ function AnimeVfxPrimitives.AddOutlinedBeam(
 		if dur then Debris:AddItem(b, dur) end
 		return b
 	end
-	local pad0, pad1 = math.max(0.26, w0 * 0.42), math.max(0.32, w1 * 0.40)
+	local pad0, pad1 = math.max(0.16, w0 * 0.28), math.max(0.20, w1 * 0.28)
 	mk((name or "AnimeRibbon") .. "_Ink", ColorSequence.new(INK_BLACK), w0 + pad0, w1 + pad1, -0.18, 0, NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.14, 0.02),
-		NumberSequenceKeypoint.new(0.86, 0.02), NumberSequenceKeypoint.new(1, 1),
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.16, 0.22),
+		NumberSequenceKeypoint.new(0.84, 0.22), NumberSequenceKeypoint.new(1, 1),
 	}))
-	local fill = mk(name or "AnimeRibbon", ColorSequence.new(c1, c2), w0, w1, 0, 0.78, fade)
-	mk((name or "AnimeRibbon") .. "_Core", ColorSequence.new(Color3.new(1, 1, 1)), w0 * 0.30, w1 * 0.26, 0.08, 1, NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.12),
-		NumberSequenceKeypoint.new(0.8, 0.12), NumberSequenceKeypoint.new(1, 1),
+	local fill = mk(name or "AnimeRibbon", ColorSequence.new(c1, c2), w0, w1, 0, 0.72, fade)
+	mk((name or "AnimeRibbon") .. "_Core", ColorSequence.new(Color3.new(1, 1, 1)), w0 * 0.26, w1 * 0.22, 0.08, 0.9, NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.22, 0.32),
+		NumberSequenceKeypoint.new(0.78, 0.32), NumberSequenceKeypoint.new(1, 1),
 	}))
 	return fill
 end
 
-local groundRayParams = RaycastParams.new()
-groundRayParams.FilterType = Enum.RaycastFilterType.Include
+local function isAnchorOnGround(anchor: BasePart): boolean
+	local rp = RaycastParams.new()
+	rp.FilterType = Enum.RaycastFilterType.Exclude
+	local excl: { Instance } = {}
+	local dFolder = Workspace:FindFirstChild("Dummies")
+	if dFolder then table.insert(excl, dFolder) end
+	if anchor.Parent then table.insert(excl, anchor.Parent) end
+	for _, plr in Players:GetPlayers() do
+		if plr.Character then table.insert(excl, plr.Character) end
+	end
+	rp.FilterDescendantsInstances = excl
+	local hit = Workspace:Raycast(anchor.Position + Vector3.new(0, 0.6, 0), Vector3.new(0, -3.4, 0), rp)
+	return hit ~= nil and (hit.Distance - 0.6) <= 2.6
+end
+AnimeVfxPrimitives.IsOnGround = isAnchorOnGround
+
+local function makeBeamFade(peak: number, fade: number): NumberSequence
+	local mid = math.clamp(peak + (1 - peak) * fade, 0, 1)
+	return NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.15, mid),
+		NumberSequenceKeypoint.new(0.85, mid), NumberSequenceKeypoint.new(1, 1),
+	})
+end
 
 local function makePart(name: string, shape: Enum.PartType, size: Vector3, cf: CFrame, mat: Enum.Material, col: Color3, trans: number): Part
 	local p = Instance.new("Part")
@@ -63,6 +92,35 @@ local function addFlashLight(parent: BasePart, col: Color3, brightness: number, 
 	lt.Color, lt.Brightness, lt.Range, lt.Shadows, lt.Parent = col, brightness, range, false, parent
 	TweenService:Create(lt, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Brightness = 0 }):Play()
 	Debris:AddItem(lt, dur + 0.05)
+end
+
+-- Expanding layered ForceField shock dome blowout for Quake slams & heavy ragdoll impacts.
+function AnimeVfxPrimitives.SpawnForceFieldBlowout(pos: Vector3, maxRadius: number, c1: Color3, c2: Color3, dur: number, reduced: boolean)
+	local d = math.max(0.22, dur)
+	local targetD = math.clamp(maxRadius * 2.1, 12, 48)
+	local outer = makePart("QuakeForceField", Enum.PartType.Ball, Vector3.new(2.8, 2.8, 2.8), CFrame.new(pos), Enum.Material.ForceField, c1, 0.06)
+	addFlashLight(outer, c1, 5.5, targetD * 1.15, d * 0.75)
+	TweenService:Create(outer, TweenInfo.new(d, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = Vector3.new(targetD, targetD, targetD),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(outer, d + 0.08)
+	if reduced then return end
+
+	-- Secondary inner white-gold ForceField pressure wave + crisp equatorial ring
+	local inner = makePart("QuakeForceFieldCore", Enum.PartType.Ball, Vector3.new(1.8, 1.8, 1.8), CFrame.new(pos), Enum.Material.ForceField, c2:Lerp(Color3.new(1, 1, 1), 0.42), 0.14)
+	TweenService:Create(inner, TweenInfo.new(d * 0.82, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Size = Vector3.new(targetD * 0.74, targetD * 0.74, targetD * 0.74),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(inner, d + 0.05)
+
+	local eq = makePart("QuakeForceRing", Enum.PartType.Cylinder, Vector3.new(0.32, 3.2, 3.2), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), Enum.Material.Neon, c2, 0.2)
+	TweenService:Create(eq, TweenInfo.new(d * 0.9, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.1, targetD * 1.06, targetD * 1.06),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(eq, d + 0.05)
 end
 
 -- Raycasts downward to snap ground effects flush to the actual street/sidewalk/floor surface.
@@ -174,39 +232,153 @@ function AnimeVfxPrimitives.SpawnRadialSparks(pos: Vector3, c1: Color3, c2: Colo
 	end
 end
 
--- Helical multi-ribbon anime cyclone (curved vertical/orbital Beams wrapping an anchor + orbiting rubble).
-function AnimeVfxPrimitives.SpawnSpiralRibbons(anchor: BasePart, height: number, radius: number, c1: Color3, c2: Color3, dur: number, reduced: boolean)
-	if reduced then return end
-	local ribbons = 4
+-- Helical multi-ribbon anime cyclone; when groundDecay=true, halves immediately on ground hit, slowly dies, and revives on re-tether.
+function AnimeVfxPrimitives.SpawnSpiralRibbons(
+	anchor: BasePart, height: number, radius: number, c1: Color3, c2: Color3,
+	dur: number, reduced: boolean, groundDecay: boolean?
+): SpiralHandle?
+	if reduced then return nil end
+	local useGround = groundDecay == true
+	if useGround then
+		local existing = activeSpirals[anchor]
+		if existing then existing.Revive(dur); return existing end
+	end
+
+	local ribbons = 2
+	local owned: { Instance } = {}
+	local beamItems: { { beam: Beam, w0: number, w1: number, c0: number, c1: number, peak: number } } = {}
 	local attachPairs: { { a0: Attachment, a1: Attachment, phase: number, y0: number, y1: number, rMul: number } } = {}
 	for i = 1, ribbons do
 		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
 		a0.Parent, a1.Parent = anchor, anchor
+		table.insert(owned, a0); table.insert(owned, a1)
 		local cA, cB = if i % 2 == 0 then c1 else c2, if i % 2 == 0 then c2 else c1
-		AnimeVfxPrimitives.AddOutlinedBeam(anchor, a0, a1, cA, cB, 0.68, 1.28, radius * 0.55, -radius * 0.55, 16, true, "SpiralRibbon", nil, dur + 0.08)
-		Debris:AddItem(a0, dur + 0.1); Debris:AddItem(a1, dur + 0.1)
-		table.insert(attachPairs, { a0 = a0, a1 = a1, phase = (i / ribbons) * math.pi * 2, y0 = -1.6 + (i - 1) * 1.1, y1 = height * (0.55 + i * 0.14), rMul = 0.55 + i * 0.16 })
-	end
-	addFlashLight(anchor, c1, 4.2, radius * 2.2, dur)
-
-	local t0 = os.clock()
-	local conn: RBXScriptConnection? = nil
-	conn = RunService.RenderStepped:Connect(function()
-		local elapsed = os.clock() - t0
-		local alpha = math.clamp(elapsed / dur, 0, 1)
-		if alpha >= 1 or not anchor.Parent then
-			if conn then conn:Disconnect(); conn = nil end
-			return
+		local added: { Instance } = {}
+		AnimeVfxPrimitives.AddOutlinedBeam(anchor, a0, a1, cA, cB, 0.42, 0.84, radius * 0.52, -radius * 0.52, 16, true, "SpiralRibbon", added, nil)
+		for _, inst in added do
+			table.insert(owned, inst)
+			if inst:IsA("Beam") then
+				local peak = if string.find(inst.Name, "_Ink") then 0.22 elseif string.find(inst.Name, "_Core") then 0.32 else 0.26
+				table.insert(beamItems, { beam = inst, w0 = inst.Width0, w1 = inst.Width1, c0 = inst.CurveSize0, c1 = inst.CurveSize1, peak = peak })
+			end
 		end
+		table.insert(attachPairs, { a0 = a0, a1 = a1, phase = (i / ribbons) * math.pi * 2, y0 = -1.4 + (i - 1) * 1.5, y1 = height * (0.62 + i * 0.16), rMul = 0.64 + i * 0.18 })
+	end
+	local lt = Instance.new("PointLight")
+	lt.Color, lt.Brightness, lt.Range, lt.Shadows, lt.Parent = c1, 4.2, radius * 2.2, false, anchor
+	table.insert(owned, lt)
+
+	local t0, lastT, maxDur = os.clock(), os.clock(), dur
+	local tethered, releasedAt, releaseGraceUntil = useGround, nil :: number?, 0
+	local decayStart, reviveStart: number? = nil, nil
+	local DECAY_DUR, REVIVE_DUR = 1.6, 0.22
+	local curScale, curFade, reviveFromScale, reviveFromFade = 1.0, 0.0, 1.0, 0.0
+	local lastScaleApplied, lastFadeApplied, nextFadeApply, nextGroundCheck, spinAngle = 1.0, 0.0, 0, 0, 0
+	local conn: RBXScriptConnection? = nil
+	local alive = true
+
+	local handle: SpiralHandle
+	local function destroyAll()
+		if not alive then return end
+		alive = false
+		if conn then conn:Disconnect(); conn = nil end
+		if activeSpirals[anchor] == handle then activeSpirals[anchor] = nil end
+		for _, inst in owned do if inst.Parent then inst:Destroy() end end
+		table.clear(owned)
+	end
+
+	handle = {
+		Release = function()
+			if not alive or not tethered then return end
+			tethered = false
+			local now = os.clock()
+			releasedAt = now
+			releaseGraceUntil = if anchor.Parent and anchor.AssemblyLinearVelocity.Y > 10 then now + 0.18 else 0
+			nextGroundCheck = 0
+		end,
+		Revive = function(newDur: number)
+			if not alive then return end
+			local now = os.clock()
+			tethered, releasedAt, t0, maxDur = true, nil, now, newDur
+			if decayStart ~= nil or curScale < 0.99 or curFade > 0.01 then
+				decayStart, reviveStart = nil, now
+				reviveFromScale, reviveFromFade = curScale, curFade
+				nextFadeApply = 0
+			end
+		end,
+		Destroy = destroyAll,
+	}
+	if useGround then activeSpirals[anchor] = handle end
+
+	conn = RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local dt = math.clamp(now - lastT, 0, 0.05)
+		lastT = now
+		local elapsed = now - t0
+		if not anchor.Parent then destroyAll(); return end
+
+		local spinRate = 10.5
+		if useGround then
+			if not tethered and decayStart == nil and now >= nextGroundCheck then
+				nextGroundCheck = now + 0.05
+				if now >= releaseGraceUntil and (isAnchorOnGround(anchor) or (releasedAt ~= nil and now - releasedAt >= 2.8)) then
+					decayStart, reviveStart, nextFadeApply = now, nil, 0
+				end
+			end
+			if decayStart ~= nil then
+				local dAlpha = math.clamp((now - decayStart) / DECAY_DUR, 0, 1)
+				if dAlpha >= 1 then destroyAll(); return end
+				curScale = 0.5 * (1 - dAlpha * 0.84)
+				curFade = 0.24 + (dAlpha ^ 1.15) * 0.76
+				spinRate = 5.2 * (1 - dAlpha * 0.72)
+				lt.Brightness, lt.Range = 2.1 * (1 - dAlpha), radius * 2.2 * curScale
+			elseif reviveStart ~= nil then
+				local rAlpha = math.clamp((now - reviveStart) / REVIVE_DUR, 0, 1)
+				local e = 1 - (1 - rAlpha) * (1 - rAlpha)
+				curScale = reviveFromScale + (1 - reviveFromScale) * e
+				curFade = reviveFromFade * (1 - e)
+				spinRate = 5.5 + 5.0 * e
+				lt.Brightness, lt.Range = 4.2 * (0.5 + 0.5 * curScale), radius * 2.2 * curScale
+				if rAlpha >= 1 then reviveStart, curScale, curFade, nextFadeApply = nil, 1.0, 0.0, 0 end
+			elseif tethered and elapsed >= maxDur + 0.5 then
+				handle.Release()
+			else
+				curScale, curFade = 1.0, 0.0
+				lt.Brightness, lt.Range = 4.2, radius * 2.2
+			end
+		else
+			local alpha = math.clamp(elapsed / maxDur, 0, 1)
+			if alpha >= 1 then destroyAll(); return end
+			lt.Brightness = 4.2 * (1 - alpha)
+		end
+
+		spinAngle += dt * spinRate
+		local alpha = math.clamp(elapsed / math.max(0.05, maxDur), 0, 1)
+		local baseGrow = if useGround then (0.65 + math.min(1, elapsed / 0.45) * 0.28) else (0.5 + alpha * 0.65)
 		for _, item in attachPairs do
-			local ang0 = elapsed * 10.5 + item.phase
+			local ang0 = spinAngle + item.phase
 			local ang1 = ang0 + 2.1
-			local r0 = radius * item.rMul * (0.5 + alpha * 0.65)
+			local r0 = radius * item.rMul * baseGrow * curScale
 			local r1 = r0 * 1.45
-			item.a0.Position = Vector3.new(math.cos(ang0) * r0, item.y0, math.sin(ang0) * r0)
-			item.a1.Position = Vector3.new(math.cos(ang1) * r1, item.y1 + alpha * 2.5, math.sin(ang1) * r1)
+			item.a0.Position = Vector3.new(math.cos(ang0) * r0, item.y0 * curScale, math.sin(ang0) * r0)
+			item.a1.Position = Vector3.new(math.cos(ang1) * r1, (item.y1 + (if useGround then 0.6 else alpha * 2.5)) * curScale, math.sin(ang1) * r1)
+		end
+
+		local scaleChanged = math.abs(curScale - lastScaleApplied) > 0.002
+		local fadeChanged = (math.abs(curFade - lastFadeApplied) > 0.015 and now >= nextFadeApply) or (curFade == 0 and lastFadeApplied ~= 0)
+		if scaleChanged or fadeChanged then
+			for _, tb in beamItems do
+				if scaleChanged then
+					tb.beam.Width0, tb.beam.Width1 = tb.w0 * curScale, tb.w1 * curScale
+					tb.beam.CurveSize0, tb.beam.CurveSize1 = tb.c0 * curScale, tb.c1 * curScale
+				end
+				if fadeChanged then tb.beam.Transparency = makeBeamFade(tb.peak, curFade) end
+			end
+			if scaleChanged then lastScaleApplied = curScale end
+			if fadeChanged then lastFadeApplied = curFade; nextFadeApply = now + 0.045 end
 		end
 	end)
+	return handle
 end
 
 -- Jagged crackling anime lightning arc between two world points (hands -> ragdoll, uppercut surge, KO shock).

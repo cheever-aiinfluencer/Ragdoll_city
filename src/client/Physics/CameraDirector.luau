@@ -61,12 +61,12 @@ end
 
 function Director.shake(intensity: number, duration: number?, fovPunch: number?)
 	if not View.allowMotion() then return end
-	local mag = math.clamp(intensity, 0.05, 1.4)
+	local mag = math.clamp(intensity, 0.05, 3.2)
 	if mag >= shakeMag * 0.5 or os.clock() - shakeStart >= shakeDur then
-		shakeStart, shakeDur, shakeMag = os.clock(), math.clamp(duration or 0.26, 0.08, 0.65), mag
+		shakeStart, shakeDur, shakeMag = os.clock(), math.clamp(duration or 0.26, 0.08, 1.2), mag
 	end
 	if type(fovPunch) == "number" and fovPunch > 0 and not Director.isPunching() then
-		pulseStart, amplitude = os.clock(), math.clamp(fovPunch, 1.5, 9)
+		pulseStart, amplitude = os.clock(), math.clamp(fovPunch, 1.5, 12)
 	end
 end
 
@@ -116,16 +116,18 @@ local function render(dt: number)
 	shoulder += (target - shoulder) * (1 - math.exp(-dt * 21))
 	local kick = if amplitude == 2 and age < 0.11 then side * 0.11 * math.sin(math.pi * age / 0.11) else 0
 	local sAge = now - shakeStart
-	local sX, sY = 0, 0
+	local sX, sY, rPitch, rRoll = 0, 0, 0, 0
 	if allowed and shakeMag > 0 and sAge < shakeDur then
-		local decay = (1 - sAge / shakeDur) ^ 2
-		sX = math.sin(sAge * 58) * shakeMag * 0.42 * decay
-		sY = math.cos(sAge * 71 + 1.3) * shakeMag * 0.34 * decay
+		local decay = (1 - sAge / shakeDur) ^ 1.65
+		sX = math.sin(sAge * 62) * shakeMag * 0.58 * decay
+		sY = math.cos(sAge * 77 + 1.3) * shakeMag * 0.48 * decay
+		rPitch = math.sin(sAge * 51 + 0.6) * math.rad(math.min(3.8, shakeMag * 1.45)) * decay
+		rRoll = math.cos(sAge * 66 + 2.1) * math.rad(math.min(4.6, shakeMag * 1.85)) * decay
 	end
 	translate(cam, shoulder + kick + sX)
-	if math.abs(sY) > 0.001 then
+	if math.abs(sY) > 0.001 or math.abs(rRoll) > 0.0001 then
 		local cf = cam.CFrame
-		cam.CFrame = cf + cf.UpVector * sY
+		cam.CFrame = (cf + cf.UpVector * sY) * CFrame.Angles(rPitch, 0, rRoll)
 	end
 end
 

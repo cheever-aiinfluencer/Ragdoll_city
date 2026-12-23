@@ -155,7 +155,7 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		local function makePlr(uid: number, name: string, pos: any, cash: number)
 			local attrs: { [string]: any } = {}
 			local hrp: any = {
-				Name = "HumanoidRootPart", Position = pos, CFrame = roblox.CFrame.new(pos),
+				Name = "HumanoidRootPart", Parent = true, Position = pos, CFrame = roblox.CFrame.new(pos),
 				AssemblyMass = 5, IsA = function(_, c: string) return c == "BasePart" end, ApplyImpulse = function() end,
 			}
 			local hum: any = { Health = 100, Sit = false, TakeDamage = function(self: any, d: number) self.Health = math.max(0, self.Health - d) end }
@@ -292,6 +292,12 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		assertEq(ragdolledDummies, 2, "Custom composable move must hit dummy through MoveDeliveryRunner")
 		assertEq(fxCalls[#fxCalls].extra.Vfx.Preset, "RingBurst")
 		assertEq(fxCalls[#fxCalls].extra.Animation.AnimationId, "rbxassetid://123456")
+
+		-- Quake Slam (MeteorSlam) triggers QuakeRagdollWatch with hit targets for ForceField impact blowout
+		svc.AwardXp(fighter, 220, "UnlockQuake")
+		assertEq(svc.ExecuteMove(fighter, "MeteorSlam", roblox.Vector3.new(0, 0, -1)), true)
+		assertEq(fxCalls[#fxCalls].kind, "QuakeRagdollWatch")
+		assertEq(#fxCalls[#fxCalls].extra.Targets, 1)
 	end)
 
 	-- 4. RagdollJugglePhysics: Backflip/WildTumble spins, KO Overdrive launch, and Hand-Control [Z] Yoink & [V] Whip-Bounce

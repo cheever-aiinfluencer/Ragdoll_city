@@ -87,16 +87,14 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 		table.insert(owned, inst); return inst
 	end
 
-	-- 4 bold vibrant multi-colored curved energy tether Beams (Cyan, Violet, Magenta, Gold) from hands -> torso/head/foot/hand!
+	-- 2 sleek dual-hand translucent cel-outlined energy tethers (Cyan->Violet & Magenta->Gold) so the ragdoll reads cleanly!
 	local anchors = {
-		{ rHand, tTorso, PRISM[1], PRISM[2], 3.0, 0.72 },
-		{ lHand, target:FindFirstChild("Head") or tTorso, PRISM[3], PRISM[4], -2.8, 0.56 },
-		{ rHand, target:FindFirstChild("LeftFoot") or target:FindFirstChild("Left Leg") or tTorso, PRISM[2], PRISM[3], 3.8, 0.52 },
-		{ lHand, target:FindFirstChild("RightHand") or target:FindFirstChild("Right Arm") or tTorso, PRISM[4], PRISM[1], -3.4, 0.52 },
+		{ rHand, tTorso, PRISM[1], PRISM[2], 2.8, 0.44 },
+		{ lHand, target:FindFirstChild("Head") or tTorso, PRISM[3], PRISM[4], -2.6, 0.36 },
 	}
 	local beamPairs: { { a: BasePart, b: BasePart, col: Color3 } } = {}
 	for i, spec in anchors do
-		if reduced and i > 2 then break end
+		if reduced and i > 1 then break end
 		local fromP, toP = spec[1], spec[2]
 		if fromP and fromP:IsA("BasePart") and toP and toP:IsA("BasePart") then
 			local a0, a1 = track(Instance.new("Attachment")), track(Instance.new("Attachment"))
@@ -104,55 +102,50 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 			local w = spec[6] :: number
 			Prim.AddOutlinedBeam(
 				fromP, a0, a1, spec[3] :: Color3, spec[4] :: Color3,
-				w * 0.65, w, spec[5] :: number, -(spec[5] :: number) * 0.7, 18, true,
+				w * 0.65, w, spec[5] :: number, -(spec[5] :: number) * 0.7, 16, true,
 				"HandTetherBeam", owned, nil
 			)
 			table.insert(beamPairs, { a = fromP, b = toP, col = spec[3] :: Color3 })
 		end
 	end
 
-	-- Glowing prism energy orbs welded around your hands while controlling the spinning ragdoll
+	-- Sleek translucent prism energy orbs around hands while controlling the spinning ragdoll
 	local function addHandOrb(hand: BasePart, col: Color3): Part
 		local orb = track(Instance.new("Part"))
-		orb.Name, orb.Shape, orb.Material, orb.Color, orb.Transparency = "PrismHandOrb", Enum.PartType.Ball, Enum.Material.Neon, col, 0.18
-		orb.Size, orb.Anchored, orb.CanCollide, orb.CanTouch, orb.CanQuery, orb.CastShadow = Vector3.new(1.15, 1.15, 1.15), true, false, false, false, false
+		orb.Name, orb.Shape, orb.Material, orb.Color, orb.Transparency = "PrismHandOrb", Enum.PartType.Ball, Enum.Material.Neon, col, 0.34
+		orb.Size, orb.Anchored, orb.CanCollide, orb.CanTouch, orb.CanQuery, orb.CastShadow = Vector3.new(0.85, 0.85, 0.85), true, false, false, false, false
 		orb.CFrame, orb.Parent = hand.CFrame, Workspace
 		return orb
 	end
 	local orbR = addHandOrb(rHand, PRISM[1])
 	local orbL = addHandOrb(lHand, PRISM[3])
 
-	-- Two perpendicular glowing prism aura rings orbiting right around the spinning ragdoll body!
+	-- Single sleek translucent prism halo ring orbiting around the spinning ragdoll (clean silhouette!)
 	local ringA = track(Instance.new("Part"))
-	ringA.Name, ringA.Shape, ringA.Material, ringA.Color, ringA.Transparency = "PrismOrbitRingA", Enum.PartType.Cylinder, Enum.Material.Neon, PRISM[1], 0.32
+	ringA.Name, ringA.Shape, ringA.Material, ringA.Color, ringA.Transparency = "PrismOrbitRingA", Enum.PartType.Cylinder, Enum.Material.Neon, PRISM[1], 0.58
 	ringA.Anchored, ringA.CanCollide, ringA.CanTouch, ringA.CanQuery, ringA.CastShadow = true, false, false, false, false
-	ringA.Size, ringA.Parent = Vector3.new(0.22, 6.2, 6.2), Workspace
-	local ringB = track(Instance.new("Part"))
-	ringB.Name, ringB.Shape, ringB.Material, ringB.Color, ringB.Transparency = "PrismOrbitRingB", Enum.PartType.Cylinder, Enum.Material.Neon, PRISM[3], 0.36
-	ringB.Anchored, ringB.CanCollide, ringB.CanTouch, ringB.CanQuery, ringB.CastShadow = true, false, false, false, false
-	ringB.Size, ringB.Parent = Vector3.new(0.20, 5.4, 5.4), Workspace
+	ringA.Size, ringA.Parent = Vector3.new(0.12, 5.4, 5.4), Workspace
 
-	-- Vibrant pulsing color Highlight + orbiting prism sparks + dynamic PointLight wrapped around the spinning ragdoll!
+	-- Subtle pulsing prism outline Highlight + airy sparks + dynamic PointLight wrapped around the spinning ragdoll
 	local hl = track(Instance.new("Highlight"))
 	hl.Name, hl.FillColor, hl.OutlineColor = "TetherPrismGlow", PRISM[1], PRISM[3]
-	hl.FillTransparency, hl.OutlineTransparency, hl.Parent = 0.78, 0.05, target
+	hl.FillTransparency, hl.OutlineTransparency, hl.Parent = 0.86, 0.14, target
 	local lt = track(Instance.new("PointLight"))
-	lt.Color, lt.Brightness, lt.Range, lt.Shadows, lt.Parent = PRISM[1], 3.4, 16, false, tTorso
+	lt.Color, lt.Brightness, lt.Range, lt.Shadows, lt.Parent = PRISM[1], 2.8, 15, false, tTorso
 	local sparks = track(Instance.new("ParticleEmitter"))
 	sparks.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, PRISM[1]), ColorSequenceKeypoint.new(0.35, PRISM[2]), ColorSequenceKeypoint.new(0.7, PRISM[3]), ColorSequenceKeypoint.new(1, PRISM[4]) })
-	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(1, 0) })
-	sparks.Lifetime, sparks.Speed, sparks.Rate = NumberRange.new(0.28, 0.55), NumberRange.new(6, 16), if reduced then 18 else 60
+	sparks.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 0) })
+	sparks.Lifetime, sparks.Speed, sparks.Rate = NumberRange.new(0.24, 0.48), NumberRange.new(5, 13), if reduced then 10 else 22
 	sparks.SpreadAngle, sparks.RotSpeed, sparks.LightEmission, sparks.Parent = Vector2.new(180, 180), NumberRange.new(-360, 360), 1, tTorso
 
-	if not reduced then
-		Prim.SpawnSpiralRibbons(tTorso, 6.5, 4.2, PRISM[1], PRISM[3], dur, false)
-	end
+	local spiralHandle = if not reduced then Prim.SpawnSpiralRibbons(tTorso, 6.5, 4.2, PRISM[1], PRISM[3], dur, false, true) else nil
 	attachMultiColorTrails(target, dur + 0.8)
 
 	local t0, nextBolt = os.clock(), 0
 	local conn: RBXScriptConnection? = nil
 	local function cleanup()
 		if conn then conn:Disconnect(); conn = nil end
+		if spiralHandle then spiralHandle.Release() end
 		for _, inst in owned do if inst.Parent then inst:Destroy() end end
 		table.clear(owned)
 	end
@@ -170,18 +163,16 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 		local blend = (elapsed * 4) % 1
 		local curCol = PRISM[idx]:Lerp(PRISM[nextIdx], blend)
 		local altCol = PRISM[nextIdx]:Lerp(PRISM[(nextIdx % #PRISM) + 1], blend)
-		hl.OutlineColor, lt.Color = curCol, curCol
-		ringA.Color, ringB.Color = curCol, altCol
+		hl.OutlineColor, lt.Color, ringA.Color = curCol, curCol, curCol
 		orbR.Color, orbL.Color = curCol, altCol
 		if rHand.Parent then orbR.CFrame = rHand.CFrame end
 		if lHand.Parent then orbL.CFrame = lHand.CFrame end
-		ringA.CFrame = CFrame.new(tTorso.Position) * CFrame.Angles(elapsed * 5.2, elapsed * 3.8, math.rad(90))
-		ringB.CFrame = CFrame.new(tTorso.Position) * CFrame.Angles(-elapsed * 4.4, elapsed * 6.0, math.rad(35))
+		ringA.CFrame = CFrame.new(tTorso.Position) * CFrame.Angles(elapsed * 4.8, elapsed * 3.4, math.rad(90))
 		if not reduced and elapsed >= nextBolt then
-			nextBolt = elapsed + 0.24
+			nextBolt = elapsed + 0.42
 			local pair = beamPairs[(math.floor(elapsed * 5) % math.max(1, #beamPairs)) + 1]
 			if pair and pair.a.Parent and pair.b.Parent then
-				Prim.SpawnLightningArc(pair.a.Position, pair.b.Position, curCol, 0.16, 1.5)
+				Prim.SpawnLightningArc(pair.a.Position, pair.b.Position, curCol, 0.14, 1.2)
 			end
 		end
 	end)
