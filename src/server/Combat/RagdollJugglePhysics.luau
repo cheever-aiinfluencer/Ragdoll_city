@@ -125,6 +125,8 @@ function RagdollJugglePhysics.EnableDominoBowling(player: Player?, projectile: M
 					if deps.RagdollRig and deps.RagdollRig.EnterRagdoll then deps.RagdollRig.EnterRagdoll(other, 3.0, imp, oTorso, oTorso.Position) end
 					RagdollJugglePhysics.ApplySpin(other, "Cartwheel", 22, unit)
 					Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("FighterStomp", oTorso.Position, unit, {})
+					local voiceRemote = Remotes.get(Remotes.Names.NpcVoiceEvent)
+					if voiceRemote then voiceRemote:FireAllClients({ DummyId = tostring(other:GetAttribute("DummyId") or other.Name), Archetype = other:GetAttribute("Archetype") or "Coward", Category = "DominoStrike", Text = "STRIKE! WE'RE GOING DOWN!", UseTTS = true }) end
 					if player and deps.AwardXp then deps.AwardXp(player, 10, "DominoStrike") end
 					if player and deps.StuntClipboard and deps.StuntClipboard.RecordEvent then deps.StuntClipboard.RecordEvent(player, "BigThrow", { Dummy = other, Domino = true }) end
 					if player then Remotes.get(Remotes.Names.ToastEvent):FireClient(player, "DOMINO RAGDOLL STRIKE! +10 XP", "Reward") end
@@ -145,6 +147,8 @@ function RagdollJugglePhysics.TriggerKoOverdrive(player: Player?, dummy: Model, 
 	launchWholeRagdoll(dummy, launchVec, angVel, fDir, rDir)
 	RagdollJugglePhysics.EnableDominoBowling(player, dummy, deps)
 	Remotes.get(Remotes.Names.ToyFxEvent):FireAllClients("RagdollKoLaunch", torso.Position, fwd, { Target = dummy, Actor = if player then player.Character else nil })
+	local voiceRemote = Remotes.get(Remotes.Names.NpcVoiceEvent)
+	if voiceRemote then voiceRemote:FireAllClients({ DummyId = tostring(dummy:GetAttribute("DummyId") or dummy.Name), Archetype = dummy:GetAttribute("Archetype") or "Coward", Category = "WhipThrow", Text = "AAAAH! INCOMING!", UseTTS = true }) end
 end
 
 local function findRagdolledTarget(player: Player, hrp: BasePart, lookDir: Vector3, maxRange: number): Model?
@@ -211,6 +215,8 @@ function RagdollJugglePhysics.ExecuteHandControl(player: Player, mode: "PullToHa
 
 		-- Start live 5.0s multi-colored spinning tether hold: ragdoll hovers & spins in front of your hands as you turn!
 		local rec: ActiveTether = { Target = target, StartedAt = now, ExpiresAt = now + 5.0, Conn = nil }
+		local voiceRemote = Remotes.get(Remotes.Names.NpcVoiceEvent)
+		if voiceRemote then voiceRemote:FireAllClients({ DummyId = tostring(target:GetAttribute("DummyId") or target.Name), Archetype = target:GetAttribute("Archetype") or "Coward", Category = "Tether", Text = "Whoa, I'm stuck in a laser show!", UseTTS = true }) end
 		activeTethers[player] = rec
 		player:SetAttribute("PrismTetherActive", true)
 		if RunService and RunService.Heartbeat and type((RunService.Heartbeat :: any).Connect) == "function" then

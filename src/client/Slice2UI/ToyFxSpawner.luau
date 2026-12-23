@@ -197,7 +197,9 @@ function ToyFxSpawner.spawn(kind: string, pos: Vector3, dir: Vector3?, extra: an
 	elseif kind == "BalloonPop" then
 		local col = if typeof(extra) == "Color3" then extra else rgb(255, 96, 148)
 		ToyFxSpawner.spawnRing(pos, 1.0, 7.5, col, 0.35)
-	else ToyFxSpawner.spawnRing(pos, 1.2, 8.5, rgb(96, 214, 255), 0.45) end
+	elseif kind == "ToyEquip" or kind == "ToyUse" or kind == "ToyReload" then
+		ToyFxSpawner.spawnRing(pos, 1.2, 8.5, rgb(96, 214, 255), 0.45)
+	end
 end
 
 function ToyFxSpawner.cleanup() if fxFolder then fxFolder:Destroy(); fxFolder = nil end end

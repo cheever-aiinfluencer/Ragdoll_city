@@ -148,6 +148,16 @@ local function collectTargets(player: Player, center: Vector3, radius: number, f
 	return dummies, pvpPlayers
 end
 
+local function getDummies(): { Model }
+	local folder = Workspace:FindFirstChild("Dummies")
+	if not folder then return {} end
+	local out: { Model } = {}
+	for _, c in folder:GetChildren() do
+		if c:IsA("Model") and c:GetAttribute("IsDummy") == true then table.insert(out, c) end
+	end
+	return out
+end
+
 local function buildJuggleDeps()
 	return {
 		RagdollRig = depsRef.RagdollRig,
@@ -248,10 +258,21 @@ function FighterMovesService.ExecuteMove(player: Player, moveId: unknown, lookDi
 				Targets = dummies, Radius = spec.Range,
 				PrimaryColor = spec.Vfx.PrimaryColor, SecondaryColor = spec.Vfx.SecondaryColor,
 			})
+			for _, m in dummies do
+				Remotes.get(Remotes.Names.NpcVoiceEvent):FireAllClients({ DummyId = tostring(m:GetAttribute("DummyId") or m.Name), Archetype = m:GetAttribute("Archetype") or "Coward", Category = "QuakeSlam", Text = "EARTHQUAKE! TAKE COVER!", UseTTS = true })
+			end
 		end,
 	}, spec, dir, dmg, imp)
 
 	if depsRef.StuntClipboard then depsRef.StuntClipboard.RecordEvent(player, "MeleeHit", { Pos = hrp.Position }) end
+	if depsRef.NpcBrain and type(depsRef.NpcBrain.AlertNearby) == "function" then depsRef.NpcBrain.AlertNearby(hrp.Position, spec.Range + 15, "Fight", player) end
+	for _, m in getDummies() do
+		local r = m.PrimaryPart or m:FindFirstChild("HumanoidRootPart")
+		if r and (r.Position - hrp.Position).Magnitude <= spec.Range + 15 and m:GetAttribute("IsRagdolled") ~= true then
+			Remotes.get(Remotes.Names.NpcVoiceEvent):FireAllClients({ DummyId = tostring(m:GetAttribute("DummyId") or m.Name), Archetype = m:GetAttribute("Archetype") or "Coward", Category = "StreetBrawl", Text = "Main Street throwing down today!", UseTTS = true })
+			break
+		end
+	end
 	return true
 end
 

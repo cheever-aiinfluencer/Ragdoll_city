@@ -535,6 +535,48 @@ local FALLBACK: { [string]: { string } } = {
 		"ALARM'S TRIPPED! Cops will be here in seconds!",
 		"Hey! You didn't even pay for the snacks!",
 	},
+	Parry = {
+		"Whoa! Perfect block!",
+		"Didn't even flinch!",
+		"That's a brick wall right there!",
+		"Denied!",
+		"Countered like a pro!",
+	},
+	Tether = {
+		"Whoa, I'm stuck in a laser show!",
+		"Why am I floating?! Put me down!",
+		"I'm caught in a tractor beam!",
+		"Hey! Stop spinning me!",
+		"I'm getting dizzy! Help!",
+	},
+	WhipThrow = {
+		"AAAAH! INCOMING!",
+		"I CAN SEE MY HOUSE FROM HERE!",
+		"CLEAR THE LANDING ZONE!",
+		"WEEEEEEE! NO WAIT, AAAAH!",
+		"NOT THE PAVEMENT AGAIN!",
+	},
+	QuakeSlam = {
+		"EARTHQUAKE! TAKE COVER!",
+		"WHOA! THE WHOLE STREET IS SHAKING!",
+		"WHAT WAS THAT IMPACT?!",
+		"THE GROUND JUST EXPLODED!",
+		"I THINK MY TEETH ARE RATTLING!",
+	},
+	DominoStrike = {
+		"STRIKE! WE'RE GOING DOWN!",
+		"WATCH OUT! HUMAN BOWLING BALL!",
+		"TIMBERRRRR!",
+		"ONE GOES DOWN, WE ALL GO DOWN!",
+		"COLLATERAL DAMAGE! OUCH!",
+	},
+	StreetBrawl = {
+		"Main Street throwing down today!",
+		"It's a free-for-all! Get back!",
+		"Call it in, we got a full street brawl!",
+		"Keep swinging! Nobody back down!",
+		"Now this is a real city rumble!",
+	},
 	Medic = { "Patching you right up!", "Hold still, I've got bandages!" },
 	Cop = { "HEY YOU! FREEZE!!", "POLICE! DON'T MOVE!" },
 	Bystander = {
@@ -560,6 +602,8 @@ local PRIORITY_TTS: { [string]: boolean } = {
 	FightStart = true, Provoke = true, Cop = true, Panic = true,
 	Fire = true, Pain = true, Witness = true, Bystander = true,
 	Medic = true, CarDodge = true, Robbery = true,
+	Parry = true, Tether = true, WhipThrow = true, QuakeSlam = true,
+	DominoStrike = true, StreetBrawl = true,
 }
 
 local ProvocationService = {}

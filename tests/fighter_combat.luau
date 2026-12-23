@@ -296,8 +296,8 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		-- Quake Slam (MeteorSlam) triggers QuakeRagdollWatch with hit targets for ForceField impact blowout
 		svc.AwardXp(fighter, 220, "UnlockQuake")
 		assertEq(svc.ExecuteMove(fighter, "MeteorSlam", roblox.Vector3.new(0, 0, -1)), true)
-		assertEq(fxCalls[#fxCalls].kind, "QuakeRagdollWatch")
-		assertEq(#fxCalls[#fxCalls].extra.Targets, 1)
+		assertEq(fxCalls[#fxCalls - 1].kind, "QuakeRagdollWatch")
+		assertEq(#fxCalls[#fxCalls - 1].extra.Targets, 1)
 	end)
 
 	-- 4. RagdollJugglePhysics: Backflip/WildTumble spins, KO Overdrive launch, and Hand-Control [Z] Yoink & [V] Whip-Bounce
@@ -383,7 +383,7 @@ return function(test: any, loadModuleFromPath: any, roblox: any, assertEq: any)
 		juggle.TriggerKoOverdrive(plr, dummy, roblox.Vector3.new(0, 0, -1), 70, 1.75, jDeps)
 		assert(dummyTorso.AssemblyLinearVelocity.Magnitude >= 90, "KO Overdrive must launch crazily")
 		assert(dummyTorso.AssemblyAngularVelocity.Magnitude >= 25, "KO Overdrive must spin wildly")
-		assertEq(fxList[#fxList].kind, "RagdollKoLaunch")
+		assertEq(fxList[#fxList - 1].kind, "RagdollKoLaunch")
 		assert(xpAwarded >= 18)
 	end)
 end

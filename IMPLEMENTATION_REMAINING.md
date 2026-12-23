@@ -45,3 +45,27 @@ Reviewed against the post-`9bfcaac` Master Plan and gameplay commit `09cba9d`. P
 ## Phase E needs owner approval
 
 Offline Safehouse earnings, a permanent Day 7 cosmetic, and a saved talking mutant companion with Codex milestone unlocks remain unimplemented. These require explicit approval before additive profile schema changes and migration tests.
+
+## New Skills-Powered Structure & Monetization Plan (PLAN ONLY)
+
+This section outlines how the newly integrated Yoru plugin suite, our composable FighterMoveBlocks architecture, and potential monetization vectors will fit together in future passes. **No live Robux IDs, Developer Products, or DataStore schema changes will be enabled until explicitly approved by the owner.**
+
+### 1. The Plugin Ecosystem & Creator Lab Pipeline
+We have integrated 5 disabled-by-default Yoru plugins (yoru-mocap, yoru-vfx, yoru-gui, yoru-city-3d, yoru-characters) that complement our new FighterMoveBlocks engine:
+*   **Workflow:** The RagdollCityCreatorLab Studio plugin acts as the bridge. Using yoru-mocap and animate-roblox-characters, we will batch-process the actions listed in MOCAP_ACTION_LIBRARY.md.
+*   **Composability:** These generated animations are then plugged directly into new FighterMoveSpec entries via the AnimationBlock, paired with VfxBlock definitions authored via yoru-vfx. The engine (MoveDeliveryRunner, CombatVfxRenderer) handles execution without requiring structural code changes.
+
+### 2. Proposed Composable Fight Moves & Combos
+Leveraging the new engine, the following moves are proposed for implementation:
+*   **Gravity Well (Vortex Variant):** A slow-moving, high-pull vortex that gathers enemies before a concentrated implosion.
+*   **Seismic Stomp (Shockwave Variant):** A fast-cast, low-damage shockwave that guarantees knockdown (high RagdollSec) but low impulse.
+*   **Tether Slingshot (Hand Control Combo):** Utilizing the PullToHand tether mechanic, followed by a high-velocity WhipBounce targeting a clustered group for massive Domino Strike potential.
+
+### 3. Proposed Monetization (Game Passes & Dev Products)
+*   **Developer Products (Consumables):**
+    *   *City Cash Drops:* Small, medium, and large cash infusions (e.g., ,000, ,000, ,000) for players who want to bypass the street grind for Bio-Lab serums and Dojo unlocks.
+    *   *Stunt Rematch Tickets:* Allow bypassing the cooldown/stunt requirements to instantly launch a co-op stunt rematch.
+*   **Game Passes (Permanent Unlocks):**
+    *   *VIP Brawler Status:* Grants a permanent 1.25x multiplier to all Fighter XP earned, unlocking Dojo moves faster.
+    *   *Custom Tether Colors (Cosmetic):* Unlocks an RGB picker or alternate VFX presets (e.g., Shadow, Plasma) for the [Z] Prism Tether, replacing the default Cyan/Violet/Magenta/Gold.
+    *   *Lab Clearance Level 4:* Bypasses the mutation grind and grants immediate access to the Apex encounter in the Vault.

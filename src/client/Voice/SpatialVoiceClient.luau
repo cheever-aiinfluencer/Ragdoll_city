@@ -49,31 +49,31 @@ local ACCENT: { [string]: Color3 } = {
 	Gang = rgb(196, 68, 228),
 }
 local VOICE_POOLS: { [string]: { string } } = {
-	Cop = { "1", "5" },
-	Swat = { "7", "8" },
+	Cop = { "1", "5", "6" },
+	Swat = { "7", "8", "6" },
 	Juggernaut = { "7", "8" },
-	Hothead = { "2", "6" },
-	Gang = { "2", "6" },
-	Coward = { "4", "9" },
-	Medic = { "3", "10" },
+	Hothead = { "2", "6", "1" },
+	Gang = { "2", "6", "5" },
+	Coward = { "4", "9", "3" },
+	Medic = { "3", "10", "4" },
 }
 local BASE_PITCH: { [string]: number } = {
-	Hothead = 0.96,
-	Gang = 0.94,
-	Coward = 1.18,
-	Medic = 1.06,
+	Hothead = 0.88,
+	Gang = 0.90,
+	Coward = 1.15,
+	Medic = 1.05,
 	Cop = 0.92,
-	Swat = 0.84,
-	Juggernaut = 0.72,
+	Swat = 0.82,
+	Juggernaut = 0.65,
 }
 local TTS_PITCH: { [string]: number } = {
-	Hothead = 1.0,
-	Gang = 0.96,
-	Coward = 1.10,
-	Medic = 1.03,
-	Cop = 0.96,
-	Swat = 0.84,
-	Juggernaut = 0.72,
+	Hothead = 0.92,
+	Gang = 0.94,
+	Coward = 1.15,
+	Medic = 1.05,
+	Cop = 0.95,
+	Swat = 0.82,
+	Juggernaut = 0.65,
 }
 local PREWARM: { { string } } = {
 	{ "4", "AAAAH! PUT ME OUT!" },
@@ -385,7 +385,8 @@ local function onVoiceEvent(p: Types.VoiceLinePayload)
 	local role = resolveVoiceRole(model, arch)
 	local vid = pickVoiceId(role, p.DummyId)
 	local baseScale = p.PitchScale or (if depsRef.GetPitchScale then depsRef.GetPitchScale() else 1)
-	local finalPitch = math.clamp(baseScale * (TTS_PITCH[role] or 1), 0.91, 1.08)
+	local rolePitch = TTS_PITCH[role] or 1.0
+	local finalPitch = math.clamp(baseScale * rolePitch * (0.95 + (hashDummyId(p.DummyId) % 100) / 1000), 0.60, 1.35)
 	local job = model and model:GetAttribute("CityRole")
 	local staff = role=="Cop" or role=="Medic" or job=="Burger" or job=="Donuts" or job=="Pawn"
 	local priority = if p.Opening then 100 elseif cat=="Provoke" or cat=="FightStart" or cat=="Pain" then 8
