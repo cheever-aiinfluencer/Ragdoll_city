@@ -1,11 +1,12 @@
 --!strict
--- Pure UI view builder for Slice 3 Build Mode (dock button, responsive contraption drawer, 5-slot presets bar).
+-- Machined Grey-Steel Contraption Build Mode Workbench (part cards, live budget bar, 5-slot presets).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local Types = require(Shared:WaitForChild("Types"))
+local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme"))
 
 type TrapSpec = { Name: string, Size: Vector3, Color: Color3 }
 
@@ -23,22 +24,18 @@ export type DrawerHandle = {
 local CATALOG = GameConfig.Contraptions.Catalog :: { [string]: TrapSpec }
 local ORDER = GameConfig.Contraptions.Order :: { string }
 local MAX_SLOTS = GameConfig.Limits.MaxPresetSlots
-local C_BG, C_CARD = Color3.fromRGB(16, 21, 32), Color3.fromRGB(27, 35, 52)
-local C_CYAN, C_GREEN = Color3.fromRGB(65, 210, 255), Color3.fromRGB(56, 215, 115)
-local C_AMBER, C_RED = Color3.fromRGB(245, 180, 50), Color3.fromRGB(220, 72, 85)
-local C_TEXT, C_DIM = Color3.fromRGB(240, 246, 255), Color3.fromRGB(178, 194, 218)
+local C = UiTheme.Colors
 
 local TrapDrawerView = {}
 
-local function styleBox(inst: GuiObject, radius: number, strokeColor: Color3?, thickness: number?): UIStroke?
+local function styleBox(inst: GuiObject, radius: number, strokeColor: Color3?, thickness: number?, trans: number?): UIStroke?
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, radius)
 	corner.Parent = inst
-	if not strokeColor then
-		return nil
-	end
+	if not strokeColor then return nil end
 	local stroke = Instance.new("UIStroke")
-	stroke.Color, stroke.Thickness, stroke.ApplyStrokeMode = strokeColor, thickness or 1.4, Enum.ApplyStrokeMode.Border
+	stroke.Color, stroke.Thickness, stroke.Transparency = strokeColor, thickness or 1.2, trans or 0.35
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = inst
 	return stroke
 end
@@ -56,9 +53,9 @@ end
 local function makeBtn(parent: Instance, text: string, size: UDim2, bg: Color3, textSize: number, radius: number): TextButton
 	local btn = Instance.new("TextButton")
 	btn.AutoButtonColor, btn.BackgroundColor3, btn.BorderSizePixel, btn.Size = true, bg, 0, size
-	btn.Font, btn.Text, btn.TextSize, btn.TextColor3 = Enum.Font.GothamBold, text, textSize, C_TEXT
+	btn.Font, btn.Text, btn.TextSize, btn.TextColor3 = Enum.Font.GothamBold, text, textSize, C.TextMain
 	btn.Parent = parent
-	styleBox(btn, radius, nil, nil)
+	styleBox(btn, radius, C.PanelStroke, 1, 0.45)
 	return btn
 end
 
@@ -72,126 +69,149 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.DisplayOrder = "RagdollBuildUi", false, 12
-	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.ScreenInsets, gui.ZIndexBehavior = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Build drawer is opened from the consolidated WORLD hub or [V] hotkey (no extra HUD button).
 	local panel = Instance.new("Frame")
 	panel.Name, panel.AnchorPoint = "ContraptionDrawer", Vector2.new(0, 0.5)
 	panel.Position = UDim2.new(0, 12, 0.5, 0)
-	panel.BackgroundColor3, panel.Active, panel.Visible = C_BG, true, false
+	panel.BackgroundColor3, panel.Active, panel.Visible = C.PanelBg, true, false
 	panel.Parent = gui
-	styleBox(panel, 15, Color3.fromRGB(13,18,41), 3)
+	UiTheme.applyGlass(panel, C.SlowMoCyan, { CornerRadius = 14, StrokeThickness = 1.5, Transparency = 0.12, SheenPeriod = 6.6, CornerBolts = true })
 	local panelScale = Instance.new("UIScale")
 	panelScale.Parent = panel
+
 	local header = Instance.new("Frame")
-	header.BackgroundTransparency, header.Size, header.Position, header.Parent = 1, UDim2.new(1,-16,0,44), UDim2.fromOffset(8,8), panel
-	local countLbl = makeLabel(header, string.format("BUILD  0/%d",maxCount), UDim2.new(1,-126,1,0), 17, C_TEXT, true)
-	countLbl.Font = Enum.Font.GothamBlack
-	local zoneLbl = makeLabel(header, "STREET", UDim2.fromOffset(64,28), 13, C_TEXT, true)
-	zoneLbl.BackgroundTransparency, zoneLbl.BackgroundColor3 = 0, C_CARD
-	zoneLbl.TextXAlignment, zoneLbl.Position = Enum.TextXAlignment.Center, UDim2.new(1,-118,0,8)
-	styleBox(zoneLbl,7,nil,nil)
-	local closeBtn = makeBtn(header,"X",UDim2.fromOffset(44,44),C_RED,18,10)
-	closeBtn.Name, closeBtn.Position = "CloseBtn", UDim2.new(1,-44,0,0)
-	onTap(closeBtn,cb.OnClose)
+	header.BackgroundColor3, header.BackgroundTransparency, header.BorderSizePixel = C.SteelDark, 0.22, 0
+	header.Size, header.Position, header.ZIndex, header.Parent = UDim2.new(1, -20, 0, 44), UDim2.fromOffset(10, 10), 4, panel
+	styleBox(header, 10, C.PanelStroke, 1, 0.45)
+	local trim = UiTheme.makePanel(header, UDim2.new(0, 4, 1, -14), UDim2.fromOffset(6, 7), C.SlowMoCyan, 0, 2)
+	trim.ZIndex = 5
+
+	local countLbl = makeLabel(header, string.format("WORKBENCH  0/%d", maxCount), UDim2.new(1, -138, 1, 0), 15, C.TextMain, true)
+	countLbl.Font, countLbl.Position, countLbl.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(16, 0), 5
+
+	local zoneLbl = makeLabel(header, "STREET", UDim2.fromOffset(68, 24), 11, C.SlowMoCyan, true)
+	zoneLbl.BackgroundTransparency, zoneLbl.BackgroundColor3, zoneLbl.ZIndex = 0.16, C.PanelBg, 5
+	zoneLbl.TextXAlignment, zoneLbl.Position = Enum.TextXAlignment.Center, UDim2.new(1, -114, 0.5, -12)
+	styleBox(zoneLbl, 99, C.SlowMoCyan, 1, 0.35)
+
+	local closeBtn = makeBtn(header, "×", UDim2.fromOffset(34, 34), Color3.fromRGB(48, 32, 40), 20, 8)
+	closeBtn.Name, closeBtn.Position, closeBtn.TextColor3, closeBtn.ZIndex = "CloseBtn", UDim2.new(1, -39, 0.5, -17), C.AccentRed, 6
+	local xS = closeBtn:FindFirstChildOfClass("UIStroke")
+	if xS then xS.Color, xS.Transparency = C.AccentRed, 0.35 end
+	onTap(closeBtn, cb.OnClose)
+
 	local actions = Instance.new("Frame")
-	actions.Name, actions.BackgroundTransparency, actions.Parent = "ActionBar",1,panel
-	actions.Position, actions.Size = UDim2.new(0,8,1,-56),UDim2.new(1,-16,0,48)
+	actions.Name, actions.BackgroundTransparency, actions.ZIndex, actions.Parent = "ActionBar", 1, 4, panel
+	actions.Position, actions.Size = UDim2.new(0, 10, 1, -54), UDim2.new(1, -20, 0, 44)
 	local actList = Instance.new("UIListLayout")
-	actList.FillDirection, actList.Padding, actList.SortOrder, actList.Parent = Enum.FillDirection.Horizontal,UDim.new(0,5),Enum.SortOrder.LayoutOrder,actions
+	actList.FillDirection, actList.Padding, actList.SortOrder, actList.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), Enum.SortOrder.LayoutOrder, actions
 	local function action(title: string, color: Color3, index: number, fn: () -> ())
-		local b = makeBtn(actions,title,UDim2.new(1/3,-4,1,0),color,14,10)
-		b.Name, b.LayoutOrder, b.Font = title,index,Enum.Font.GothamBlack
-		onTap(b,fn)
+		local b = makeBtn(actions, title, UDim2.new(1 / 3, -4, 1, 0), color, 13, 9)
+		b.Name, b.LayoutOrder, b.Font = title, index, Enum.Font.GothamBlack
+		onTap(b, fn)
 		return b
 	end
-	local placeBtn = action("PLACE",C_GREEN,1,cb.OnPlace)
-	action("ROTATE",C_CARD,2,cb.OnRotate)
-	action("UNDO",C_CARD,3,cb.OnUndo)
+	local placeBtn = action("PLACE", C.CashGreen, 1, cb.OnPlace)
+	placeBtn.TextColor3 = C.SteelDark
+	action("ROTATE", C.PanelLight, 2, cb.OnRotate)
+	action("UNDO", C.PanelLight, 3, cb.OnUndo)
+
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name, scroll.BackgroundTransparency, scroll.BorderSizePixel = "BuildScroll",1,0
-	scroll.Size, scroll.Position = UDim2.new(1,-12,1,-122),UDim2.fromOffset(8,60)
-	scroll.CanvasSize,scroll.AutomaticCanvasSize,scroll.ScrollingDirection = UDim2.new(),Enum.AutomaticSize.Y,Enum.ScrollingDirection.Y
-	scroll.ScrollBarThickness,scroll.ScrollBarImageColor3,scroll.Parent = 4,C_CYAN,panel
+	scroll.Name, scroll.BackgroundTransparency, scroll.BorderSizePixel = "BuildScroll", 1, 0
+	scroll.Size, scroll.Position, scroll.ZIndex = UDim2.new(1, -16, 1, -124), UDim2.fromOffset(10, 62), 4
+	scroll.CanvasSize, scroll.AutomaticCanvasSize, scroll.ScrollingDirection = UDim2.new(), Enum.AutomaticSize.Y, Enum.ScrollingDirection.Y
+	scroll.ScrollBarThickness, scroll.ScrollBarImageColor3, scroll.Parent = 4, C.SlowMoCyan, panel
+
 	local gridFrame = Instance.new("Frame")
-	gridFrame.BackgroundTransparency,gridFrame.Position,gridFrame.Parent = 1,UDim2.fromOffset(3,3),scroll
+	gridFrame.BackgroundTransparency, gridFrame.Position, gridFrame.Parent = 1, UDim2.fromOffset(2, 2), scroll
 	local grid = Instance.new("UIGridLayout")
-	grid.CellPadding, grid.SortOrder,grid.Parent = UDim2.fromOffset(8,8),Enum.SortOrder.LayoutOrder,gridFrame
+	grid.CellPadding, grid.SortOrder, grid.Parent = UDim2.fromOffset(8, 8), Enum.SortOrder.LayoutOrder, gridFrame
 	local icon = require(script.Parent.TrapBadge)
+
 	for idx, rawId in ORDER do
 		local partId = rawId :: Types.TrapPartId
 		local spec = CATALOG[partId]
 		if spec then
-			local cell = makeBtn(gridFrame, "", UDim2.fromOffset(120, 66), C_CARD, 14, 9)
-			cell.LayoutOrder = idx
-			local st = styleBox(cell, 6, Color3.fromRGB(55, 68, 92), 1.0)
+			local cell = makeBtn(gridFrame, "", UDim2.fromOffset(120, 62), C.PanelLight, 13, 9)
+			cell.LayoutOrder, cell.BackgroundTransparency = idx, 0.22
+			local st = cell:FindFirstChildOfClass("UIStroke")
 			if st then
+				st.Color, st.Thickness, st.Transparency = C.PanelStroke, 1.1, 0.45
 				partStrokes[partId] = st
 			end
 			cell.Name = "Part_" .. rawId
-			icon(cell,rawId,spec.Color)
-			local nameLbl = makeLabel(cell,spec.Name,UDim2.new(1,-51,1,0),13,C_TEXT,true)
-			nameLbl.Position, nameLbl.TextWrapped = UDim2.fromOffset(48,0), true
+			icon(cell, rawId, spec.Color)
+			local nameLbl = makeLabel(cell, string.upper(spec.Name), UDim2.new(1, -52, 1, 0), 11, C.TextMain, true)
+			nameLbl.Position, nameLbl.TextWrapped = UDim2.fromOffset(48, 0), true
 			onTap(cell, function() cb.OnSelectPart(partId) end)
 		end
 	end
 
-	local presetHdr = makeLabel(scroll,"SAVED BUILDS",UDim2.new(1,-116,0,44),14,C_DIM,true)
-	local clear = makeBtn(scroll,"CLEAR ALL",UDim2.fromOffset(101,44),C_RED,13,8)
-	onTap(clear,cb.OnClear)
-	for slot = 1,MAX_SLOTS do
+	local presetHdr = makeLabel(scroll, "SAVED BLUEPRINTS", UDim2.new(1, -116, 0, 36), 11, C.TextMuted, true)
+	presetHdr.Font = Enum.Font.GothamBlack
+	local clear = makeBtn(scroll, "CLEAR ALL", UDim2.fromOffset(98, 34), Color3.fromRGB(54, 28, 38), 11, 8)
+	clear.TextColor3 = C.AccentRed
+	local clS = clear:FindFirstChildOfClass("UIStroke")
+	if clS then clS.Color, clS.Transparency = C.AccentRed, 0.35 end
+	onTap(clear, cb.OnClear)
+
+	for slot = 1, MAX_SLOTS do
 		local row = Instance.new("Frame")
-		row.BackgroundTransparency,row.Size,row.Parent = 1,UDim2.new(1,-10,0,44),scroll
-		local lbl = makeLabel(row,"#" .. slot .. " Empty",UDim2.new(1,-136,1,0),13,C_DIM,true)
+		row.BackgroundColor3, row.BackgroundTransparency, row.BorderSizePixel = C.SteelDark, 0.24, 0
+		row.Size, row.Parent = UDim2.new(1, -10, 0, 42), scroll
+		styleBox(row, 8, C.PanelStroke, 1, 0.5)
+		local lbl = makeLabel(row, "#" .. slot .. " Empty", UDim2.new(1, -138, 1, 0), 12, C.TextMuted, true)
+		lbl.Position = UDim2.fromOffset(10, 0)
 		presetLabels[slot] = lbl
-		local loadBtn = makeBtn(row,"LOAD",UDim2.fromOffset(60,44),C_CARD,13,8)
-		loadBtn.Position = UDim2.new(1,-124,0,0)
-		onTap(loadBtn,function() cb.OnLoadPreset(slot) end)
-		local saveBtn = makeBtn(row,"SAVE",UDim2.fromOffset(58,44),C_AMBER,13,8)
-		saveBtn.Position,saveBtn.TextColor3 = UDim2.new(1,-58,0,0),C_BG
-		onTap(saveBtn,function() cb.OnSavePreset(slot) end)
+		local loadBtn = makeBtn(row, "LOAD", UDim2.fromOffset(56, 30), C.PanelLight, 11, 7)
+		loadBtn.Position = UDim2.new(1, -124, 0.5, -15)
+		onTap(loadBtn, function() cb.OnLoadPreset(slot) end)
+		local saveBtn = makeBtn(row, "SAVE", UDim2.fromOffset(56, 30), C.AccentGold, 11, 7)
+		saveBtn.Position, saveBtn.TextColor3 = UDim2.new(1, -62, 0.5, -15), C.SteelDark
+		onTap(saveBtn, function() cb.OnSavePreset(slot) end)
 	end
+
 	local function resize()
 		local size = gui.AbsoluteSize
-		local cols = if size.X<900 or size.Y<480 then 2 else 3
-		local height = math.ceil(#ORDER/cols)*74-8
+		local cols = if size.X < 900 or size.Y < 480 then 2 else 3
+		local height = math.ceil(#ORDER / cols) * 70 - 8
 		local portrait = size.Y > size.X
-		panel.AnchorPoint = if portrait then Vector2.new(0.5,1) else Vector2.new(0,0.5)
-		panel.Position = if portrait then UDim2.new(0.5,0,1,-12) else UDim2.new(0,12,0.5,0)
-		panel.Size = UDim2.fromOffset(math.min(size.X-24, if cols==2 then 276 else 440), math.min(size.Y-24, if portrait then size.Y*0.53 else 680))
-		gridFrame.Size,grid.CellSize = UDim2.new(1,-10,0,height),UDim2.new(1/cols,-6,0,66)
-		presetHdr.Position,clear.Position = UDim2.fromOffset(1,height+12),UDim2.new(1,-111,0,height+12)
-		for slot,lbl in presetLabels do
+		panel.AnchorPoint = if portrait then Vector2.new(0.5, 1) else Vector2.new(0, 0.5)
+		panel.Position = if portrait then UDim2.new(0.5, 0, 1, -12) else UDim2.new(0, 12, 0.5, 0)
+		panel.Size = UDim2.fromOffset(math.min(size.X - 24, if cols == 2 then 292 else 456), math.min(size.Y - 24, if portrait then size.Y * 0.55 else 660))
+		gridFrame.Size, grid.CellSize = UDim2.new(1, -10, 0, height), UDim2.new(1 / cols, -6, 0, 62)
+		presetHdr.Position, clear.Position = UDim2.fromOffset(2, height + 12), UDim2.new(1, -108, 0, height + 12)
+		for slot, lbl in presetLabels do
 			local parent = lbl.Parent :: Frame
-			parent.Position = UDim2.fromOffset(0,height+12+slot*50)
+			parent.Position = UDim2.fromOffset(0, height + 10 + slot * 48)
 		end
 	end
-	table.insert(conns,gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
+	table.insert(conns, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize))
 	resize()
+
 	return {
 		ScreenGui = gui,
-		SetOpen = function(open: boolean)
-			panel.Visible = open
-		end,
+		SetOpen = function(open: boolean) panel.Visible = open end,
 		SetSelected = function(partId: Types.TrapPartId)
 			for id, st in partStrokes do
 				local sel = id == partId
-				st.Color, st.Thickness = if sel then C_CYAN else Color3.fromRGB(55, 68, 92), if sel then 2.2 else 1.0
+				st.Color, st.Thickness, st.Transparency = if sel then C.SlowMoCyan else C.PanelStroke, if sel then 2.0 else 1.1, if sel then 0.05 else 0.45
 			end
 		end,
 		SetCounts = function(active: number, limit: number)
-			countLbl.Text = string.format("BUILD  %d/%d", active, limit)
+			countLbl.Text = string.format("WORKBENCH  %d/%d", active, limit)
 		end,
 		SetZoneAndValid = function(inLab: boolean, valid: boolean)
 			zoneLbl.Text = if inLab then "LAB" else "STREET"
-			zoneLbl.BackgroundColor3 = if inLab then Color3.fromRGB(45, 115, 210) else Color3.fromRGB(190, 120, 35)
-			placeBtn.BackgroundColor3 = if valid then C_GREEN else Color3.fromRGB(70, 82, 98)
-			placeBtn.TextColor3 = if valid then C_BG else C_DIM
+			zoneLbl.TextColor3 = if inLab then C.SlowMoCyan else C.AccentGold
+			placeBtn.BackgroundColor3 = if valid then C.CashGreen else C.PanelLight
+			placeBtn.TextColor3 = if valid then C.SteelDark else C.TextMuted
 		end,
 		SetPresets = function(presets: { Types.PresetSummary }?)
 			for i = 1, MAX_SLOTS do
-				presetLabels[i].Text, presetLabels[i].TextColor3 = string.format("#%d Empty", i), C_DIM
+				presetLabels[i].Text, presetLabels[i].TextColor3 = string.format("#%d Empty", i), C.TextMuted
 			end
 			if type(presets) ~= "table" then return end
 			for _, p in presets do
@@ -199,7 +219,7 @@ function TrapDrawerView.Create(playerGui: PlayerGui, maxCount: number, cb: Drawe
 				if lbl then
 					local name = if p.Name ~= "" then p.Name else ("Slot " .. tostring(p.Slot))
 					lbl.Text = string.format("#%d %s (%d)", p.Slot, name, p.Count)
-					lbl.TextColor3 = if p.Count > 0 then C_TEXT else C_DIM
+					lbl.TextColor3 = if p.Count > 0 then C.TextMain else C.TextMuted
 				end
 			end
 		end,

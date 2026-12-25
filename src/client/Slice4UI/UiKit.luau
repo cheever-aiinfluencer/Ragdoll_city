@@ -1,23 +1,24 @@
 --!strict
--- Compact UI builder primitives & neon bio-lab theme for Slice 4 Alchemy/Scan UI.
+-- Machined Grey-Steel & Cyan Bio-Lab UI primitives for Slice 4 Alchemy/Codex/Scan terminal.
 
 local UiKit = {}
 
 UiKit.Theme = table.freeze({
-	BgPanel = Color3.fromRGB(19, 25, 43),
-	BgCard = Color3.fromRGB(39, 49, 76),
-	BgCardDim = Color3.fromRGB(30, 39, 66),
-	BgSlot = Color3.fromRGB(14, 16, 25),
-	StrokeMuted = Color3.fromRGB(58, 66, 92),
-	NeonPurple = Color3.fromRGB(165, 95, 255),
-	NeonCyan = Color3.fromRGB(65, 235, 255),
-	NeonGreen = Color3.fromRGB(68, 224, 130),
-	NeonAmber = Color3.fromRGB(255, 190, 52),
-	NeonRed = Color3.fromRGB(245, 68, 82),
-	NeonGold = Color3.fromRGB(255, 215, 72),
-	TextBright = Color3.fromRGB(242, 246, 255),
-	TextSoft = Color3.fromRGB(178, 188, 212),
-	TextMuted = Color3.fromRGB(177, 191, 220),
+	BgPanel = Color3.fromRGB(22, 28, 37),
+	BgCard = Color3.fromRGB(34, 42, 54),
+	BgCardDim = Color3.fromRGB(24, 30, 40),
+	BgSlot = Color3.fromRGB(14, 18, 25),
+	StrokeMuted = Color3.fromRGB(84, 100, 124),
+	SteelBright = Color3.fromRGB(150, 168, 194),
+	NeonPurple = Color3.fromRGB(168, 122, 255),
+	NeonCyan = Color3.fromRGB(34, 232, 210),
+	NeonGreen = Color3.fromRGB(58, 228, 154),
+	NeonAmber = Color3.fromRGB(246, 192, 66),
+	NeonRed = Color3.fromRGB(240, 82, 102),
+	NeonGold = Color3.fromRGB(246, 192, 66),
+	TextBright = Color3.fromRGB(242, 246, 252),
+	TextSoft = Color3.fromRGB(178, 192, 212),
+	TextMuted = Color3.fromRGB(142, 158, 182),
 })
 
 function UiKit.Corner(parent: Instance, radius: number): UICorner
@@ -30,8 +31,8 @@ end
 function UiKit.Stroke(parent: Instance, color: Color3, thickness: number?, transparency: number?): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = color
-	s.Thickness = thickness or 1.4
-	s.Transparency = transparency or 0
+	s.Thickness = thickness or 1.2
+	s.Transparency = transparency or 0.25
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = parent
 	return s
@@ -53,7 +54,7 @@ function UiKit.Frame(parent: Instance, name: string, size: UDim2, pos: UDim2, bg
 	f.Size = size
 	f.Position = pos
 	f.BackgroundColor3 = bg or UiKit.Theme.BgCard
-	f.BackgroundTransparency = if bgTrans ~= nil then bgTrans else 0
+	f.BackgroundTransparency = if bgTrans ~= nil then bgTrans else 0.18
 	f.BorderSizePixel = 0
 	f.Parent = parent
 	return f
