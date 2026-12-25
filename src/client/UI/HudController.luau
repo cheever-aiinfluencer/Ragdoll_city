@@ -100,19 +100,26 @@ local function applyWantedStars(stars: number)
 	local wallet = topLeft.CashLabel.Parent
 	local status = wallet and wallet.Parent
 	if status and status:IsA("Frame") then
-		status.Size = UDim2.fromOffset(158, if count > 0 or (Players.LocalPlayer:GetAttribute("WantedHeat") or 0)>0 then 76 else 42)
+		local active = count > 0 or (Players.LocalPlayer:GetAttribute("WantedHeat") or 0) > 0
+		status.Size = UDim2.fromOffset(222, if active then 100 else 66)
 		local row = status:FindFirstChild("WantedRow")
-		if row and row:IsA("Frame") then row.Visible = count > 0 or (Players.LocalPlayer:GetAttribute("WantedHeat") or 0)>0 end
+		if row and row:IsA("Frame") then row.Visible = active end
 	end
 	for i, star in topLeft.StarLabels do
 		Feedback.star(star, i <= count)
-		star.TextColor3 = if i <= count then UiTheme.Colors.StarLit else UiTheme.Colors.StarDim
+		star.TextColor3 = if i <= count then UiTheme.Colors.AccentRed else UiTheme.Colors.StarDim
 	end
 	for i, starImg in topLeft.StarImages do
 		local lit = i <= count
 		Feedback.star(starImg, lit)
-		starImg.ImageColor3 = if lit then Color3.new(1, 1, 1) else UiTheme.Colors.StarDim
-		starImg.ImageTransparency = if lit then 0 else 0.55
+		starImg.ImageColor3 = if lit then UiTheme.Colors.AccentRed else UiTheme.Colors.StarDim
+		starImg.ImageTransparency = if lit then 0 else 0.25
+		local slot = starImg.Parent
+		local sStroke = if slot then slot:FindFirstChildOfClass("UIStroke") else nil
+		if sStroke then
+			sStroke.Color = if lit then UiTheme.Colors.AccentRed else UiTheme.Colors.PanelStroke
+			sStroke.Transparency = if lit then 0.15 else 0.45
+		end
 	end
 end
 

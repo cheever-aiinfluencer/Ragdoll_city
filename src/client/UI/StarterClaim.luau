@@ -18,29 +18,27 @@ end
 return function(gui: ScreenGui, connections: { RBXScriptConnection })
 	local c = Theme.Colors
 	local modal = require(script.Parent.ModalManager)
-	local btn = Theme.makeButton(gui, "", c.AccentGold, UDim2.fromOffset(58, 58), 13, 13)
-	Theme.addStroke(btn, c.PanelBg, 3, 0)
+	local btn = Theme.makeButton(gui, "", c.PanelBg, UDim2.fromOffset(52, 52), 12, 11)
+	Theme.applyGlass(btn, c.AccentGold, { CornerRadius = 11, StrokeThickness = 1.4, Transparency = 0.2, SheenPeriod = 4.6 })
 	local icon = Instance.new("ImageLabel")
-	icon.Size, icon.Position = UDim2.fromOffset(54, 54), UDim2.fromOffset(2, 2)
+	icon.Size, icon.Position, icon.ZIndex = UDim2.fromOffset(40, 40), UDim2.fromOffset(6, 6), 4
 	icon.BackgroundTransparency, icon.Image, icon.Parent =
 		1, require(game.ReplicatedStorage.Shared.CustomAssetIds).HudIcons.DailyGift, btn
-	local tag = Theme.makeLabel(btn, "OPEN CRATE", 15, true, Color3.new(1, 1, 1))
-	tag.Name, tag.Font = "CrateCue", Enum.Font.GothamBlack
-	tag.Size, tag.Position = UDim2.fromOffset(152, 34), UDim2.fromOffset(69, 12)
-	tag.TextXAlignment, tag.TextStrokeColor3, tag.TextStrokeTransparency = Enum.TextXAlignment.Left, c.PanelBg, 0
+	local tag = Theme.makeLabel(btn, "OPEN CRATE", 12, true, c.TextMain)
+	tag.Name, tag.Font, tag.ZIndex = "CrateCue", Enum.Font.GothamBlack, 4
+	tag.Size, tag.Position = UDim2.fromOffset(138, 30), UDim2.fromOffset(60, 11)
+	tag.TextXAlignment, tag.TextStrokeColor3, tag.TextStrokeTransparency = Enum.TextXAlignment.Center, c.SteelDark, 0.35
 	tag.Active = false
-	tag.TextXAlignment = Enum.TextXAlignment.Center
-	tag.BackgroundColor3, tag.BackgroundTransparency = c.PanelBg, 0.12
-	tag.Size = UDim2.fromOffset(144, 34)
-	local pill = Instance.new("UICorner")
-	pill.CornerRadius, pill.Parent = UDim.new(0, 10), tag
-	local badge = Theme.makeLabel(btn, "1", 17, true, Color3.new(1, 1, 1))
-	badge.Name, badge.BackgroundTransparency, badge.BackgroundColor3 = "ReadyCount", 0, Color3.fromRGB(245, 40, 66)
+	tag.BackgroundColor3, tag.BackgroundTransparency = c.PanelBg, 0.18
+	Theme.addCorner(tag, 8)
+	Theme.addStroke(tag, c.AccentGold, 1.2, 0.3)
+	local badge = Theme.makeLabel(btn, "1", 12, true, Color3.new(1, 1, 1))
+	badge.Name, badge.BackgroundTransparency, badge.BackgroundColor3, badge.ZIndex = "ReadyCount", 0, c.AccentRed, 6
 	badge.TextXAlignment = Enum.TextXAlignment.Center
-	badge.Size, badge.Position = UDim2.fromOffset(26, 26), UDim2.fromOffset(40, -8)
+	badge.Size, badge.Position = UDim2.fromOffset(20, 20), UDim2.fromOffset(38, -6)
 	local round = Instance.new("UICorner")
 	round.CornerRadius, round.Parent = UDim.new(1, 0), badge
-	Theme.addStroke(badge, c.PanelBg, 2, 0)
+	Theme.addStroke(badge, c.SteelDark, 1.5, 0)
 	local scale = Instance.new("UIScale")
 	scale.Parent = btn
 	local ready = false

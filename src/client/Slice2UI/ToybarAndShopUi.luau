@@ -105,7 +105,7 @@ local function refreshUi()
 		refs.UnlockedLabel.Text = string.format("Arsenal · %d/%d", unlockedCount, #GameConfig.Toys.Order)
 		for cat, tabBtn in refs.Tabs do
 			local sel = cat == activeCategory
-			tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.PanelBg else C.TextMuted
+			tabBtn.BackgroundColor3, tabBtn.TextColor3 = if sel then C.SlowMoCyan else C.PanelLight, if sel then C.SteelDark else C.TextMuted
 		end
 	end
 	for i, sRef in refs.QuickSlots do
@@ -113,8 +113,10 @@ local function refreshUi()
 		local spec, isEq = if slotId then CATALOG[slotId] else nil, slotId ~= nil and slotId == equippedToy
 		sRef.NameLabel.Text = if spec then spec.Name else "---"
 		sRef.Accent.BackgroundColor3 = if spec then spec.Color else C.PanelStroke
-		sRef.Button.BackgroundColor3 = if isEq then C.PanelBg else C.PanelLight
-		sRef.Stroke.Color, sRef.Stroke.Transparency = if isEq then C.SlowMoCyan else C.PanelStroke, if isEq then 0.05 else 0.55
+		sRef.Accent.BackgroundTransparency = if isEq then 0 else 0.55
+		sRef.Button.BackgroundColor3 = if isEq then C.PanelBg else C.SteelDark
+		sRef.Button.BackgroundTransparency = if isEq then 0.12 else 0.32
+		sRef.Stroke.Color, sRef.Stroke.Transparency = if isEq then C.SlowMoCyan else C.PanelStroke, if isEq then 0.08 else 0.52
 		local iconId = if slotId then CustomAssetIds.GetIcon("Weapons", slotId) else nil
 		if iconId then
 			sRef.IconImage.Image, sRef.IconImage.Visible = iconId, true
@@ -286,8 +288,9 @@ function ToybarAndShopUi.Init(deps: ToybarDeps?)
 	})
 	on(Remotes.get(Remotes.Names.OnboardingStateSync).OnClientEvent, function(snapshot)
 		local nextCar = snapshot.Active and snapshot.StepId == "CallCar"
-		refs.SpawnCarBtn.Text = if nextCar then "▶ + CAR" else "+ CAR"
-		refs.SpawnCarBtn.BackgroundColor3 = if nextCar then UiTheme.Colors.AccentGold else UiTheme.Colors.AccentOrange
+		refs.SpawnCarBtn.Text = if nextCar then "▶ + CAR" else "+ CALL CAR"
+		refs.SpawnCarBtn.BackgroundColor3 = if nextCar then UiTheme.Colors.AccentGold else UiTheme.Colors.PanelLight
+		refs.SpawnCarBtn.TextColor3 = if nextCar then UiTheme.Colors.SteelDark else UiTheme.Colors.AccentOrange
 	end)
 	on(refs.ToysToggleBtn.Activated, ToybarAndShopUi.ToggleShop)
 	on(refs.CloseBtn.Activated, ToybarAndShopUi.CloseShop)

@@ -257,11 +257,14 @@ local function refreshTouchVisibility()
 		or (UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled and not UserInputService.GamepadEnabled)
 	touchGui.Enabled = isTouch and not ModalManager.IsAnyOpen()
 end
-local function makeArcBtn(parent: Frame, label: string, col: Color3, sz: UDim2, pos: UDim2, rad: number, fg: Color3?): TextButton
-	local btn = UiTheme.makeButton(parent, label, col, sz, 11, rad)
+local function makeArcBtn(parent: Frame, label: string, accent: Color3, sz: UDim2, pos: UDim2, rad: number, primary: boolean?): TextButton
+	local btn = UiTheme.makeButton(parent, label, if primary then accent else UiTheme.Colors.PanelBg, sz, 10, rad)
 	btn.Position, btn.TextScaled = pos, true
-	if fg then btn.TextColor3 = fg end
-	local tc = Instance.new("UITextSizeConstraint"); tc.MinTextSize, tc.MaxTextSize, tc.Parent = 9, 12, btn
+	btn.BackgroundTransparency = if primary then 0.14 else 0.24
+	btn.TextColor3 = if primary then Color3.new(1, 1, 1) else accent:Lerp(Color3.new(1, 1, 1), 0.45)
+	local s = btn:FindFirstChildOfClass("UIStroke")
+	if s then s.Color, s.Thickness, s.Transparency = accent, if primary then 1.8 else 1.4, if primary then 0.12 else 0.22 end
+	local tc = Instance.new("UITextSizeConstraint"); tc.MinTextSize, tc.MaxTextSize, tc.Parent = 8, 11, btn
 	return btn
 end
 local function buildTouchControls()
@@ -269,30 +272,30 @@ local function buildTouchControls()
 	if not player then return end
 	local gui = Instance.new("ScreenGui")
 	gui.Name, gui.ResetOnSpawn, gui.IgnoreGuiInset = "RagdollTouchControls", false, false
-	gui.ScreenInsets, gui.DisplayOrder, gui.Parent = Enum.ScreenInsets.CoreUISafeInsets, 12, player:WaitForChild("PlayerGui")
+	gui.ScreenInsets, gui.ZIndexBehavior, gui.DisplayOrder, gui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, 12, player:WaitForChild("PlayerGui")
 	touchGui = gui
-	local arc = UiTheme.makePanel(gui, UDim2.fromOffset(174, 112), UDim2.new(1, -14, 1, -110), UiTheme.Colors.PanelBg, 1, 0)
+	local arc = UiTheme.makePanel(gui, UDim2.fromOffset(224, 108), UDim2.new(1, -12, 1, -104), UiTheme.Colors.PanelBg, 1, 0)
 	arc.Name, arc.AnchorPoint = "TouchArc", Vector2.new(1, 1)
 
 	local C = UiTheme.Colors
-	local fire = makeArcBtn(arc, "FIRE", C.AccentRed, UDim2.fromOffset(58, 58), UDim2.fromOffset(116, 54), 36)
+	local fire = makeArcBtn(arc, "FIRE", C.AccentRed, UDim2.fromOffset(56, 56), UDim2.fromOffset(168, 52), 99, true)
 	require(script.Parent.Parent.Physics.CameraDirector).bindFire(fire)
 	on(fire.Activated, InputBinder.TriggerPrimaryAction)
-	local lanBtn = makeArcBtn(arc, "HOLD\nROPE", C.AccentGold, UDim2.fromOffset(50, 50), UDim2.fromOffset(58, 60), 32, C.PanelBg)
+	local lanBtn = makeArcBtn(arc, "HOLD\nROPE", C.AccentGold, UDim2.fromOffset(48, 48), UDim2.fromOffset(112, 58), 99)
 	on(lanBtn.MouseButton1Down, startLanyardHold)
 	on(lanBtn.MouseButton1Up, releaseLanyardHold)
 	on(lanBtn.InputEnded, function(inp: InputObject) if inp.UserInputType == Enum.UserInputType.Touch then releaseLanyardHold() end end)
-	on(makeArcBtn(arc, "THROW\nSHOVE", C.AccentOrange, UDim2.fromOffset(50, 48), UDim2.fromOffset(116, 0), 18).Activated, function()
+	on(makeArcBtn(arc, "THROW\nSHOVE", C.AccentOrange, UDim2.fromOffset(48, 44), UDim2.fromOffset(172, 2), 14).Activated, function()
 		if isHoldingLanyard() and deps.LanyardClient and deps.LanyardClient.TriggerThrow then lanyardHeld = false; deps.LanyardClient.TriggerThrow()
 		else InputBinder.TriggerShove() end
 	end)
-	on(makeArcBtn(arc, "TAUNT", C.AccentPurple, UDim2.fromOffset(50, 48), UDim2.fromOffset(58, 0), 16).Activated, function() triggerLanyardTieOr(InputBinder.TriggerTaunt) end)
-	on(makeArcBtn(arc, "SLOW", C.SlowMoCyan, UDim2.fromOffset(50, 48), UDim2.fromOffset(0, 60), 16, C.PanelBg).Activated, InputBinder.TriggerSlowMo)
-	local blkBtn = makeArcBtn(arc, "BLOCK", C.AccentBlue, UDim2.fromOffset(50, 44), UDim2.fromOffset(0, 4), 14)
+	on(makeArcBtn(arc, "TAUNT", C.AccentPurple, UDim2.fromOffset(48, 44), UDim2.fromOffset(114, 2), 14).Activated, function() triggerLanyardTieOr(InputBinder.TriggerTaunt) end)
+	on(makeArcBtn(arc, "SLOW", C.SlowMoCyan, UDim2.fromOffset(48, 44), UDim2.fromOffset(56, 60), 14).Activated, InputBinder.TriggerSlowMo)
+	local blkBtn = makeArcBtn(arc, "BLOCK", C.AccentBlue, UDim2.fromOffset(48, 44), UDim2.fromOffset(56, 4), 14)
 	on(blkBtn.MouseButton1Down, startBlockHold)
 	on(blkBtn.MouseButton1Up, stopBlockHold)
 	on(blkBtn.InputEnded, function(inp: InputObject) if inp.UserInputType == Enum.UserInputType.Touch then stopBlockHold() end end)
-	on(makeArcBtn(arc, "DODGE", C.CashGreen, UDim2.fromOffset(50, 38), UDim2.fromOffset(58, -42), 14, C.PanelBg).Activated, InputBinder.TriggerDodge)
+	on(makeArcBtn(arc, "DODGE", C.CashGreen, UDim2.fromOffset(48, 44), UDim2.fromOffset(0, 60), 14).Activated, InputBinder.TriggerDodge)
 	refreshTouchVisibility()
 end
 local function bindPadTap(name: string, fn: (InputObject) -> (), ...: Enum.KeyCode)

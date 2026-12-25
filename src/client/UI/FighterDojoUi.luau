@@ -1,5 +1,5 @@
 --!strict
--- Fighter Dojo modal [Y], Left Neon Rail Dojo tile, and Unified Hotbar 5-8 Special Move slots with liquid-glass ripples.
+-- Machined Grey-Steel Fighter Dojo modal [Y], Left Rail Dojo tile, and Unified Hotbar 5-8 Graphic Move Slots.
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -13,8 +13,9 @@ local FighterMoves = require(Shared:WaitForChild("FighterMoves") :: ModuleScript
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local ModalManager = require(script.Parent:WaitForChild("ModalManager"))
 local UiTheme = require(script.Parent:WaitForChild("UiTheme"))
+local SteelWidgets = require(script.Parent:WaitForChild("SteelWidgets"))
 
-type MoveSlotRef = { Btn: TextButton, Stroke: UIStroke, Accent: Frame, Title: TextLabel, Sub: TextLabel, CdFill: Frame, CdText: TextLabel }
+type MoveSlotRef = { Btn: TextButton, Stroke: UIStroke, Accent: Frame, Emblem: Frame, Title: TextLabel, LockBadge: TextLabel, CdFill: Frame, CdText: TextLabel }
 local C = UiTheme.Colors
 local MODAL_ID, ACTION_TOGGLE = "FighterDojo", "RagdollToggleFighterDojo"
 
@@ -23,7 +24,8 @@ local initialized, isOpen = false, false
 local connections: { RBXScriptConnection } = {}
 local modalGui: ScreenGui?, dockGui: ScreenGui? = nil, nil
 local drawerFrame: Frame? = nil
-local rankLabel: TextLabel?, xpFill: Frame?, xpLabel: TextLabel? = nil, nil, nil
+local rankLabel: TextLabel?, xpLabel: TextLabel? = nil, nil
+local xpMeter: { Root: Frame, Fill: Frame, SetRatio: (number, Color3?) -> () }? = nil
 local moveRowBtns: { [string]: TextButton } = {}
 local barSlots: { [string]: MoveSlotRef } = {}
 
@@ -63,13 +65,13 @@ local function refresh()
 	if drawerFrame then drawerFrame.Visible = isOpen end
 	if modalGui then modalGui.Enabled = isOpen end
 
-	if rankLabel then rankLabel.Text = string.format("RANK %d • %s", rank.Rank, rank.Title) end
+	if rankLabel then rankLabel.Text = string.format("RANK %d  •  %s", rank.Rank, string.upper(rank.Title)) end
 	if xpLabel then
 		xpLabel.Text = if nextRank then string.format("%d / %d XP", xp, nextRank.MinXp) else string.format("%d XP • MAX RANK", xp)
 	end
-	if xpFill then
+	if xpMeter then
 		local ratio = if nextRank then math.clamp((xp - rank.MinXp) / math.max(1, nextRank.MinXp - rank.MinXp), 0, 1) else 1
-		xpFill.Size = UDim2.fromScale(ratio, 1)
+		xpMeter.SetRatio(ratio, C.AccentGold)
 	end
 
 	for _, id in FighterMoves.Order do
@@ -82,32 +84,33 @@ local function refresh()
 		local btn = moveRowBtns[id]
 		if btn then
 			if owned then
-				btn.Text = if cdRem > 0 then string.format("CD %ds", cdRem) else string.format("USE [%s]", spec.Hotkey)
-				btn.BackgroundColor3 = if cdRem > 0 then C.PanelLight else spec.Color
-				btn.TextColor3 = if cdRem > 0 then C.TextMuted else C.PanelBg
+				btn.Text = if cdRem > 0 then string.format("CD %ds", cdRem) else string.format("CAST [%s]", spec.Hotkey)
+				btn.BackgroundColor3 = if cdRem > 0 then C.SteelDark else spec.Color
+				btn.TextColor3 = if cdRem > 0 then C.TextMuted else C.SteelDark
 			else
-				btn.Text = string.format("BUY $%d\nor %d XP", spec.BuyCost, spec.UnlockXp)
+				btn.Text = string.format("UNLOCK $%d\nor %d XP", spec.BuyCost, spec.UnlockXp)
 				btn.BackgroundColor3 = C.CashGreen
-				btn.TextColor3 = C.PanelBg
+				btn.TextColor3 = C.SteelDark
 			end
 		end
 
 		local slot = barSlots[id]
 		if slot then
 			local ready = owned and cdRem == 0
-			slot.Btn.BackgroundColor3 = if ready then C.PanelBg else C.PanelLight
-			slot.Btn.BackgroundTransparency = if ready then 0.14 else 0.34
+			slot.Btn.BackgroundColor3 = if ready then C.SteelDark else Color3.fromRGB(14, 17, 23)
+			slot.Btn.BackgroundTransparency = if ready then 0.2 else 0.42
 			slot.Stroke.Color = if ready then spec.Color else C.PanelStroke
-			slot.Stroke.Transparency = if ready then 0.08 else 0.58
+			slot.Stroke.Transparency = if ready then 0.14 else 0.62
 			slot.Accent.BackgroundColor3 = if owned then spec.Color else C.PanelStroke
-			slot.Title.TextColor3 = if ready then Color3.new(1, 1, 1) else C.TextMuted
-			slot.Sub.Text = if not owned then "LOCK" elseif cdRem > 0 then tostring(cdRem) .. "s" else "READY"
-			slot.Sub.TextColor3 = if not owned then C.TextMuted elseif cdRem > 0 then C.AccentGold else spec.Color
+			slot.Accent.BackgroundTransparency = if ready then 0.08 else 0.65
+			slot.Emblem.Visible = owned
+			slot.LockBadge.Visible = not owned
+			slot.Title.TextColor3 = if ready then C.TextMain else C.TextMuted
 			local ratio = if owned and cdSec > 0 then math.clamp(cdSec / math.max(spec.CooldownSec, 1), 0, 1) else 0
 			slot.CdFill.Visible = ratio > 0
 			slot.CdFill.Size = UDim2.fromScale(1, ratio)
 			slot.CdText.Visible = owned and cdRem > 0
-			if cdRem > 0 then slot.CdText.Text = tostring(cdRem) .. "s" end
+			if cdRem > 0 then slot.CdText.Text = string.format("%.1fs", cdSec) end
 		end
 	end
 end
@@ -117,23 +120,31 @@ local function mountUnifiedSlots(host: Frame, p: Player)
 	table.clear(barSlots)
 	for idx, id in FighterMoves.Order do
 		local spec = FighterMoves.Catalog[id]
-		local b = UiTheme.makeButton(host, "", C.PanelLight, UDim2.fromOffset(55, 52), 10, 9)
-		b.Name, b.LayoutOrder, b.ClipsDescendants, b.BackgroundTransparency, b.ZIndex = "MoveSlot_" .. id, idx, true, 0.25, 5
+		local b = UiTheme.makeButton(host, "", C.SteelDark, UDim2.fromOffset(57, 56), 10, 9)
+		b.Name, b.LayoutOrder, b.ClipsDescendants, b.BackgroundTransparency, b.ZIndex = "MoveSlot_" .. id, idx, true, 0.24, 5
 		local stroke = b:FindFirstChildOfClass("UIStroke") :: UIStroke
-		local acc = UiTheme.makePanel(b, UDim2.new(1, -12, 0, 3), UDim2.fromOffset(6, 2), spec.Color, 0, 2)
+
+		local acc = UiTheme.makePanel(b, UDim2.new(1, -14, 0, 2), UDim2.new(0, 7, 1, -3), spec.Color, 0.1, 2)
 		acc.ZIndex = 6
-		local keyLbl = UiTheme.makeLabel(b, spec.Hotkey, 9, true, spec.Color)
-		keyLbl.Size, keyLbl.Position, keyLbl.ZIndex = UDim2.fromOffset(14, 14), UDim2.fromOffset(4, 5), 7
-		local title = UiTheme.makeLabel(b, string.upper(spec.ShortName), 9, true, C.TextMain)
-		title.Size, title.Position, title.TextXAlignment, title.ZIndex = UDim2.new(1, -6, 0, 15), UDim2.fromOffset(3, 18), Enum.TextXAlignment.Center, 7
+		SteelWidgets.makeKeycap(b, spec.Hotkey, spec.Color, UDim2.fromOffset(3, 3), 8)
+
+		local emblem = SteelWidgets.makeMoveEmblem(b, id, spec.Color, 26, 6)
+		emblem.AnchorPoint, emblem.Position = Vector2.new(0.5, 0.5), UDim2.new(0.5, 2, 0.44, 0)
+
+		local lockBadge = UiTheme.makeLabel(b, "LOCK", 9, true, C.TextMuted)
+		lockBadge.Size, lockBadge.Position, lockBadge.TextXAlignment, lockBadge.ZIndex = UDim2.new(1, -6, 0, 16), UDim2.fromOffset(3, 18), Enum.TextXAlignment.Center, 7
+
+		local title = UiTheme.makeLabel(b, string.upper(spec.ShortName), 8, true, C.TextMain)
+		title.Size, title.Position, title.TextXAlignment, title.ZIndex = UDim2.new(1, -4, 0, 12), UDim2.new(0, 2, 1, -15), Enum.TextXAlignment.Center, 7
 		title.TextTruncate = Enum.TextTruncate.AtEnd
-		local sub = UiTheme.makeLabel(b, "LOCK", 8, true, C.TextMuted)
-		sub.Size, sub.Position, sub.TextXAlignment, sub.ZIndex = UDim2.new(1, -6, 0, 12), UDim2.fromOffset(3, 35), Enum.TextXAlignment.Center, 7
-		local cdFill = UiTheme.makePanel(b, UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), Color3.fromRGB(8, 12, 20), 0.35, 8)
-		cdFill.AnchorPoint, cdFill.Visible, cdFill.ZIndex = Vector2.new(0, 1), false, 8
-		local cdText = UiTheme.makeLabel(b, "", 12, true, C.AccentGold)
-		cdText.Size, cdText.TextXAlignment, cdText.Visible, cdText.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, false, 9
-		barSlots[id] = { Btn = b, Stroke = stroke, Accent = acc, Title = title, Sub = sub, CdFill = cdFill, CdText = cdText }
+
+		local cdFill = UiTheme.makePanel(b, UDim2.fromScale(1, 0), UDim2.fromScale(0, 1), Color3.fromRGB(10, 13, 19), 0.28, 8)
+		cdFill.AnchorPoint, cdFill.Visible, cdFill.ZIndex = Vector2.new(0, 1), false, 9
+		local cdText = UiTheme.makeLabel(b, "", 12, true, C.TextMain)
+		cdText.Font, cdText.Size, cdText.TextXAlignment, cdText.Visible, cdText.ZIndex = Enum.Font.GothamBlack, UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, false, 10
+		cdText.TextStrokeColor3, cdText.TextStrokeTransparency = C.SteelDark, 0.15
+
+		barSlots[id] = { Btn = b, Stroke = stroke, Accent = acc, Emblem = emblem, Title = title, LockBadge = lockBadge, CdFill = cdFill, CdText = cdText }
 		table.insert(connections, b.Activated:Connect(function()
 			UiTheme.spawnRipple(b, spec.Color)
 			if parseUnlocked(p)[id] then fireMove(id) else FighterDojoUi.SetOpen(true) end
@@ -155,69 +166,91 @@ function FighterDojoUi.Init()
 	if not p then return end
 	local pg = p:WaitForChild("PlayerGui")
 
-	-- Left Neon Rail Dojo tile [Y] (positioned cleanly by HudLayout)
 	local dGui = Instance.new("ScreenGui")
 	dGui.Name, dGui.ResetOnSpawn, dGui.IgnoreGuiInset = "FighterDojoDockGui", false, false
-	dGui.ScreenInsets, dGui.DisplayOrder, dGui.Parent = Enum.ScreenInsets.CoreUISafeInsets, 14, pg
+	dGui.ScreenInsets, dGui.ZIndexBehavior, dGui.DisplayOrder, dGui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, 14, pg
 	dockGui = dGui
 	local dockAnchor = UiTheme.makePanel(dGui, UDim2.fromOffset(0, 0), UDim2.fromOffset(14, 92), nil, 1)
 	dockAnchor.Name, dockAnchor.ClipsDescendants = "DojoToggleAnchor", false
 	UiTheme.attachResponsiveScale(dockAnchor, connections)
 	local dojoIcon = CustomAssetIds.GetIcon("HudIcons", "Mission") or CustomAssetIds.GetIcon("HudIcons", "SpawnRagdoll")
-	local dojoTile = UiTheme.makeIconTile(dockAnchor, "DojoToggleBtn", dojoIcon, C.AccentGold, 68, "Y", "DOJO", "DOJO")
+	local dojoTile = UiTheme.makeIconTile(dockAnchor, "DojoToggleBtn", dojoIcon, C.AccentGold, 66, "Y", "DOJO", "DOJO")
 	table.insert(connections, dojoTile.Activated:Connect(function() FighterDojoUi.SetOpen(not isOpen) end))
 
-	-- Attach 5-8 move slots into QuickSlotBar.UnifiedFighterSlots
 	local existingHost = pg:FindFirstChild("UnifiedFighterSlots", true)
 	if existingHost and existingHost:IsA("Frame") then mountUnifiedSlots(existingHost, p) end
 	table.insert(connections, pg.DescendantAdded:Connect(function(inst)
 		if inst.Name == "UnifiedFighterSlots" and inst:IsA("Frame") then task.defer(mountUnifiedSlots, inst, p) end
 	end))
 
-	-- Sleek Dark Glass Fighter Dojo Modal
+	-- Machined Grey-Steel Fighter Dojo Modal (ZIndexBehavior.Sibling fixes prior dimming bug!)
 	local mGui = Instance.new("ScreenGui")
 	mGui.Name, mGui.ResetOnSpawn, mGui.IgnoreGuiInset, mGui.Enabled = "FighterDojoModalGui", false, false, false
-	mGui.ScreenInsets, mGui.DisplayOrder, mGui.Parent = Enum.ScreenInsets.CoreUISafeInsets, 18, pg
+	mGui.ScreenInsets, mGui.ZIndexBehavior, mGui.DisplayOrder, mGui.Parent = Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling, 18, pg
 	modalGui = mGui
 
-	local drawer = UiTheme.makePanel(mGui, UDim2.fromOffset(480, 404), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.1, 15)
+	local drawer = UiTheme.makePanel(mGui, UDim2.fromOffset(520, 444), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.1, 14)
 	drawer.Name, drawer.AnchorPoint, drawer.Visible = "FighterDojoModal", Vector2.new(0.5, 0.5), false
-	UiTheme.applyGlass(drawer, C.AccentGold, { CornerRadius = 15, StrokeThickness = 1.8, SheenPeriod = 6.2, TintBottom = false })
-	UiTheme.addPadding(drawer, 14, 12)
-	UiTheme.attachResponsiveScale(drawer, connections); drawerFrame = drawer
+	UiTheme.applyGlass(drawer, C.AccentGold, {
+		CornerRadius = 14,
+		StrokeThickness = 1.5,
+		Transparency = 0.12,
+		SheenPeriod = 6.6,
+		TintBottom = false,
+		CornerBolts = true,
+	})
+	UiTheme.addPadding(drawer, 12, 12)
+	UiTheme.attachResponsiveScale(drawer, connections)
+	drawerFrame = drawer
 
-	local hdr = UiTheme.makeLabel(drawer, "FIGHTER DOJO  •  SPECIAL MOVES", 15, true, C.AccentGold)
-	hdr.Size, hdr.ZIndex = UDim2.new(1, -34, 0, 24), 4
-	local close = UiTheme.makeButton(drawer, "X", C.AccentRed, UDim2.fromOffset(28, 28), 13, 8)
-	close.Position, close.ZIndex = UDim2.new(1, -28, 0, 0), 5
-	table.insert(connections, close.Activated:Connect(function() FighterDojoUi.SetOpen(false) end))
+	local _, _, close = SteelWidgets.makeModalHeader(drawer, "FIGHTER DOJO", "COMBAT PROGRESSION  •  SPECIAL MOVES", C.AccentGold, function()
+		FighterDojoUi.SetOpen(false)
+	end, 44)
 
-	local rankCard = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 58), UDim2.fromOffset(0, 32), C.PanelLight, 0.3, 10)
-	rankCard.ZIndex = 4; UiTheme.addStroke(rankCard, C.AccentGold, 1.1, 0.55); UiTheme.addPadding(rankCard, 10, 6)
-	rankLabel = UiTheme.makeLabel(rankCard, "RANK 1 • Street Rookie", 13, true, C.TextMain)
-	rankLabel.Size = UDim2.new(0.6, 0, 0, 18)
-	xpLabel = UiTheme.makeLabel(rankCard, "0 / 80 XP", 11, true, C.SlowMoCyan)
-	xpLabel.Size, xpLabel.Position, xpLabel.TextXAlignment = UDim2.new(0.4, 0, 0, 18), UDim2.fromScale(0.6, 0), Enum.TextXAlignment.Right
-	local xpBg = UiTheme.makePanel(rankCard, UDim2.new(1, 0, 0, 8), UDim2.fromOffset(0, 23), C.PanelBg, 0, 4)
-	xpFill = UiTheme.makePanel(xpBg, UDim2.fromScale(0, 1), nil, C.AccentGold, 0, 4)
-	local tip = UiTheme.makeLabel(rankCard, "[Z] Prism Tether Spin/Pull-Back • [V / Click] Throw/Slam • [LCtrl] Parry • [LShift] Dodge", 10, false, C.TextMuted)
-	tip.Position, tip.Size, tip.TextTruncate = UDim2.fromOffset(0, 35), UDim2.new(1, 0, 0, 14), Enum.TextTruncate.AtEnd
+	-- Rank & Segmented XP Progress Card
+	local rankCard = SteelWidgets.makeGlassCard(drawer, UDim2.new(1, 0, 0, 68), UDim2.fromOffset(0, 52), C.AccentGold, 10)
+	rankCard.ZIndex = 4
+	UiTheme.addPadding(rankCard, 12, 8)
+	rankLabel = UiTheme.makeLabel(rankCard, "RANK 1  •  STREET ROOKIE", 13, true, C.TextMain)
+	rankLabel.Font, rankLabel.Size = Enum.Font.GothamBlack, UDim2.new(0.62, 0, 0, 18)
+	xpLabel = UiTheme.makeLabel(rankCard, "0 / 80 XP", 11, true, C.AccentGold)
+	xpLabel.Size, xpLabel.Position, xpLabel.TextXAlignment = UDim2.new(0.38, 0, 0, 18), UDim2.fromScale(0.62, 0), Enum.TextXAlignment.Right
+	xpMeter = SteelWidgets.makeSegmentedBar(rankCard, 10, C.AccentGold, UDim2.new(1, 0, 0, 10), UDim2.fromOffset(0, 22), 5)
 
-	local listHost = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -100), UDim2.fromOffset(0, 98), nil, 1)
+	local tipRow = UiTheme.makePanel(rankCard, UDim2.new(1, 0, 0, 16), UDim2.fromOffset(0, 38), nil, 1)
+	local tipLay = Instance.new("UIListLayout")
+	tipLay.FillDirection, tipLay.Padding, tipLay.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), tipRow
+	for _, tipText in { "[Z] TETHER", "[V] SLAM", "[CTRL] PARRY", "[SHIFT] DODGE" } do
+		SteelWidgets.makeBadgePill(tipRow, tipText, C.SlowMoCyan, UDim2.fromOffset(92, 16), nil, 5)
+	end
+
+	local listHost = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -128), UDim2.fromOffset(0, 128), nil, 1)
 	listHost.ZIndex = 4
-	local vLay = Instance.new("UIListLayout"); vLay.Padding, vLay.Parent = UDim.new(0, 7), listHost
+	local vLay = Instance.new("UIListLayout")
+	vLay.Padding, vLay.Parent = UDim.new(0, 8), listHost
 
 	for _, id in FighterMoves.Order do
 		local spec = FighterMoves.Catalog[id]
-		local row = UiTheme.makePanel(listHost, UDim2.new(1, 0, 0, 62), nil, C.PanelLight, 0.28, 10)
-		row.ZIndex = 4; UiTheme.addStroke(row, spec.Color, 1.2, 0.42); UiTheme.addPadding(row, 10, 6)
-		local nameL = UiTheme.makeLabel(row, string.format("[%s] %s", spec.Hotkey, spec.Name), 13, true, spec.Color)
-		nameL.Size = UDim2.new(1, -112, 0, 18)
-		local descL = UiTheme.makeLabel(row, spec.Description, 10, false, C.TextMain)
-		descL.Position, descL.Size, descL.TextWrapped = UDim2.fromOffset(0, 20), UDim2.new(1, -112, 0, 30), true
-		local actBtn = UiTheme.makeButton(row, "BUY", C.CashGreen, UDim2.fromOffset(102, 42), 11, 8)
+		local row = SteelWidgets.makeGlassCard(listHost, UDim2.new(1, 0, 0, 68), nil, spec.Color, 10)
+		UiTheme.addPadding(row, 10, 8)
+
+		-- Framed recessed glass Move Emblem tile
+		local iconWell = UiTheme.makePanel(row, UDim2.fromOffset(48, 48), UDim2.fromOffset(0, 2), C.SteelDark, 0.1, 9)
+		UiTheme.addStroke(iconWell, spec.Color, 1.3, 0.28)
+		local emb = SteelWidgets.makeMoveEmblem(iconWell, id, spec.Color, 34, 6)
+		emb.AnchorPoint, emb.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+		SteelWidgets.makeKeycap(iconWell, spec.Hotkey, spec.Color, UDim2.fromOffset(-3, -3), 8)
+
+		local nameL = UiTheme.makeLabel(row, string.upper(spec.Name), 13, true, C.TextMain)
+		nameL.Font, nameL.Position, nameL.Size = Enum.Font.GothamBlack, UDim2.fromOffset(58, 0), UDim2.new(1, -172, 0, 18)
+
+		local descL = UiTheme.makeLabel(row, spec.Description, 10, false, C.TextMuted)
+		descL.Position, descL.Size, descL.TextWrapped = UDim2.fromOffset(58, 20), UDim2.new(1, -172, 0, 32), true
+
+		local actBtn = UiTheme.makeButton(row, "UNLOCK", C.CashGreen, UDim2.fromOffset(106, 44), 11, 8)
 		actBtn.AnchorPoint, actBtn.Position, actBtn.TextScaled = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), true
-		local ac = Instance.new("UITextSizeConstraint"); ac.MinTextSize, ac.MaxTextSize, ac.Parent = 8, 11, actBtn
+		local ac = Instance.new("UITextSizeConstraint")
+		ac.MinTextSize, ac.MaxTextSize, ac.Parent = 8, 11, actBtn
 		moveRowBtns[id] = actBtn
 		table.insert(connections, actBtn.Activated:Connect(function()
 			UiTheme.spawnRipple(actBtn, spec.Color)

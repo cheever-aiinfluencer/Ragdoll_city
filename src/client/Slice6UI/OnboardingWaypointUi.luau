@@ -151,33 +151,33 @@ function OnboardingWaypointUi.Init()
 
 	local anchor = UiTheme.makePanel(gui, UDim2.fromOffset(0, 0), UDim2.new(1, -12, 0, 10), nil, 1)
 	anchor.Name, anchor.ClipsDescendants = "OnboardingCardAnchor", false
-	UiTheme.attachResponsiveScale(anchor, connections, 0.86)
+	UiTheme.attachResponsiveScale(anchor, connections, 0.72)
 
-	local card = UiTheme.makePanel(anchor, UDim2.fromOffset(284, 76), UDim2.fromOffset(0, 0), C.PanelBg, 0.1, 10)
+	local card = UiTheme.makePanel(anchor, UDim2.fromOffset(274, 68), UDim2.fromOffset(0, 0), C.PanelBg, 0.16, 10)
 	card.AnchorPoint = Vector2.new(1, 0)
 	card.Name, card.Visible = "OnboardingMissionCard", false
-	UiTheme.addStroke(card, C.SlowMoCyan, 1.5, 0.2)
+	UiTheme.applyGlass(card, C.AccentGold, { CornerRadius = 10, StrokeThickness = 1.3, Transparency = 0.2, SheenPeriod = 6.4 })
 	UiTheme.addPadding(card, 10, 7)
 	cardFrame = card
 
-	local accentBar = UiTheme.makePanel(card, UDim2.new(0, 3, 1, 0), UDim2.fromOffset(0, 0), C.AccentGold, 0, 2)
-	accentBar.Name = "AccentBar"
+	local accentBar = UiTheme.makePanel(card, UDim2.new(0, 3, 1, -4), UDim2.fromOffset(0, 2), C.AccentGold, 0, 2)
+	accentBar.Name, accentBar.ZIndex = "AccentBar", 4
 
-	local tLbl = UiTheme.makeLabel(card, "1/7  Burger Blitz", 15, true, C.AccentGold)
-	tLbl.Position, tLbl.Size, tLbl.TextTruncate = UDim2.fromOffset(8, 0), UDim2.new(1, -56, 0, 18), Enum.TextTruncate.AtEnd
+	local tLbl = UiTheme.makeLabel(card, "1/7  Burger Blitz", 13, true, C.AccentGold)
+	tLbl.Font, tLbl.Position, tLbl.Size, tLbl.TextTruncate, tLbl.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(9, 0), UDim2.new(1, -62, 0, 17), Enum.TextTruncate.AtEnd, 4
 	titleLbl = tLbl
 
-	local hLbl = UiTheme.makeLabel(card, "Hold [E] at Burger Blitz Register", 13, false, C.TextMuted)
-	hLbl.Position, hLbl.Size, hLbl.TextTruncate = UDim2.fromOffset(8, 22), UDim2.new(1, -62, 0, 18), Enum.TextTruncate.AtEnd
+	local hLbl = UiTheme.makeLabel(card, "Hold [E] at Burger Blitz Register", 11, false, C.TextMain)
+	hLbl.Position, hLbl.Size, hLbl.TextTruncate, hLbl.ZIndex = UDim2.fromOffset(9, 19), UDim2.new(1, -64, 0, 16), Enum.TextTruncate.AtEnd, 4
 	hintLbl = hLbl
 
-	local dLbl = UiTheme.makeLabel(card, "", 12, true, C.SlowMoCyan)
-	dLbl.Position, dLbl.Size = UDim2.fromOffset(8, 44), UDim2.fromOffset(96, 15)
+	local dLbl = UiTheme.makeLabel(card, "", 10, true, C.SlowMoCyan)
+	dLbl.Position, dLbl.Size, dLbl.ZIndex = UDim2.fromOffset(9, 38), UDim2.fromOffset(100, 14), 4
 	distLbl = dLbl
 
-	local skipBtn = UiTheme.makeButton(card, "Skip", C.PanelLight, UDim2.fromOffset(52, 46), 13, 6)
-	skipBtn.AnchorPoint, skipBtn.Position = Vector2.new(1, 1), UDim2.fromScale(1, 1)
-	skipBtn.TextColor3 = C.TextMuted
+	local skipBtn = UiTheme.makeButton(card, "SKIP", C.SteelDark, UDim2.fromOffset(48, 34), 10, 7)
+	skipBtn.AnchorPoint, skipBtn.Position, skipBtn.ZIndex = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), 5
+	skipBtn.TextColor3, skipBtn.BackgroundTransparency = C.TextMuted, 0.22
 	table.insert(connections, skipBtn.Activated:Connect(function()
 		Remotes.get(Remotes.Names.RequestOnboardingAction):FireServer("Skip")
 	end))

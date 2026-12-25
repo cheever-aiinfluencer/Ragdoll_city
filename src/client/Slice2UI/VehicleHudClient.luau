@@ -147,31 +147,39 @@ end
 
 local function buildUi()
 	local sg = Instance.new("ScreenGui")
-	sg.Name, sg.ResetOnSpawn, sg.DisplayOrder, sg.ScreenInsets = "VehicleHudGui", false, 16, Enum.ScreenInsets.CoreUISafeInsets
+	sg.Name, sg.ResetOnSpawn, sg.DisplayOrder, sg.ScreenInsets, sg.ZIndexBehavior = "VehicleHudGui", false, 16, Enum.ScreenInsets.CoreUISafeInsets, Enum.ZIndexBehavior.Sibling
 	sg.Parent = LocalPlayer:WaitForChild("PlayerGui"); gui = sg
-	local panel = UiTheme.makePanel(sg, UDim2.fromOffset(256, 154), UDim2.new(1, -18, 1, -18), UiTheme.Colors.PanelBg, 0.14, 14)
+	local panel = UiTheme.makePanel(sg, UDim2.fromOffset(264, 156), UDim2.new(1, -18, 1, -18), UiTheme.Colors.PanelBg, 0.16, 13)
 	panel.Name, panel.AnchorPoint, panel.Visible = "SpeedometerCard", Vector2.new(1, 1), false
-	UiTheme.addStroke(panel, UiTheme.Colors.PanelStroke, 1.5, 0.28); UiTheme.addPadding(panel, 12, 11)
-	UiTheme.attachResponsiveScale(panel, conns, .88); card = panel
-	local title = UiTheme.makeLabel(panel, "CITY VEHICLE", 11, true, UiTheme.Colors.TextMuted); title.Size = UDim2.new(1, -76, 0, 16); titleLbl = title
-	local dPill = UiTheme.makePanel(panel, UDim2.fromOffset(66, 20), UDim2.new(1, 0, 0, -1), UiTheme.Colors.AccentGold, 0.08, 10)
-	dPill.AnchorPoint, dPill.Visible = Vector2.new(1, 0), false; UiTheme.addStroke(dPill, UiTheme.Colors.StarLit, 1.5, 0.1)
-	local dTxt = UiTheme.makeLabel(dPill, "DRIFT", 11, true, Color3.fromRGB(24, 18, 8)); dTxt.Size, dTxt.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center; driftPill = dPill
-	local spd = UiTheme.makeLabel(panel, "0", 38, true, UiTheme.Colors.TextMain); spd.Font, spd.Size, spd.Position = Enum.Font.GothamBlack, UDim2.fromOffset(102, 42), UDim2.fromOffset(0, 18); speedLbl = spd
-	local unit = UiTheme.makeLabel(panel, "MPH", 12, true, UiTheme.Colors.TextMuted); unit.Size, unit.Position = UDim2.fromOffset(38, 18), UDim2.fromOffset(102, 38)
-	local gearBox = UiTheme.makePanel(panel, UDim2.fromOffset(42, 36), UDim2.new(1, 0, 0, 22), UiTheme.Colors.PanelLight, 0.15, 9)
-	gearBox.AnchorPoint = Vector2.new(1, 0); UiTheme.addStroke(gearBox, UiTheme.Colors.PanelStroke, 1, 0.4)
-	local gLbl = UiTheme.makeLabel(gearBox, "1", 20, true, UiTheme.Colors.SlowMoCyan); gLbl.Size, gLbl.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center; gearLbl = gLbl
-	local track = UiTheme.makePanel(panel, UDim2.new(1, 0, 0, 7), UDim2.fromOffset(0, 66), UiTheme.Colors.PillBg, 0.15, 4)
-	rpmFill = UiTheme.makePanel(track, UDim2.fromScale(0, 1), nil, UiTheme.Colors.SlowMoCyan, 0, 4)
-	local rBtn = UiTheme.makeButton(panel, "[Q] CITY FM · OFF", UiTheme.Colors.PillBg, UDim2.new(1, -72, 0, 44), 12, 11)
-	rBtn.Position, rBtn.BackgroundTransparency = UDim2.fromOffset(0, 80), 0.25; radioStroke = rBtn:FindFirstChildOfClass("UIStroke")
+	UiTheme.applyGlass(panel, UiTheme.Colors.SlowMoCyan, { CornerRadius = 13, StrokeThickness = 1.5, Transparency = 0.16, SheenPeriod = 6.2, CornerBolts = true })
+	UiTheme.addPadding(panel, 12, 11)
+	UiTheme.attachResponsiveScale(panel, conns, 0.84); card = panel
+	local title = UiTheme.makeLabel(panel, "CITY VEHICLE", 10, true, UiTheme.Colors.TextMuted); title.Size, title.ZIndex = UDim2.new(1, -76, 0, 15), 4; titleLbl = title
+	local dPill = UiTheme.makePanel(panel, UDim2.fromOffset(66, 19), UDim2.new(1, 0, 0, -1), UiTheme.Colors.AccentGold, 0.08, 100)
+	dPill.AnchorPoint, dPill.Visible, dPill.ZIndex = Vector2.new(1, 0), false, 5; UiTheme.addStroke(dPill, UiTheme.Colors.StarLit, 1.3, 0.15)
+	local dTxt = UiTheme.makeLabel(dPill, "DRIFT", 10, true, UiTheme.Colors.SteelDark); dTxt.Font, dTxt.Size, dTxt.TextXAlignment, dTxt.ZIndex = Enum.Font.GothamBlack, UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 6; driftPill = dPill
+	local spd = UiTheme.makeLabel(panel, "0", 38, true, UiTheme.Colors.TextMain); spd.Font, spd.Size, spd.Position, spd.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(102, 42), UDim2.fromOffset(0, 18), 4; speedLbl = spd
+	local unit = UiTheme.makeLabel(panel, "MPH", 11, true, UiTheme.Colors.SlowMoCyan); unit.Size, unit.Position, unit.ZIndex = UDim2.fromOffset(38, 18), UDim2.fromOffset(102, 38), 4
+	local gearBox = UiTheme.makePanel(panel, UDim2.fromOffset(44, 38), UDim2.new(1, 0, 0, 22), UiTheme.Colors.SteelDark, 0.12, 9)
+	gearBox.AnchorPoint, gearBox.ZIndex = Vector2.new(1, 0), 4; UiTheme.addStroke(gearBox, UiTheme.Colors.SlowMoCyan, 1.2, 0.36)
+	local gLbl = UiTheme.makeLabel(gearBox, "1", 21, true, UiTheme.Colors.SlowMoCyan); gLbl.Font, gLbl.Size, gLbl.TextXAlignment, gLbl.ZIndex = Enum.Font.GothamBlack, UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 5; gearLbl = gLbl
+	local track = UiTheme.makePanel(panel, UDim2.new(1, 0, 0, 8), UDim2.fromOffset(0, 66), UiTheme.Colors.SteelDark, 0.1, 4)
+	track.ClipsDescendants, track.ZIndex = true, 4; UiTheme.addStroke(track, UiTheme.Colors.PanelStroke, 1, 0.45)
+	rpmFill = UiTheme.makePanel(track, UDim2.fromScale(0, 1), nil, UiTheme.Colors.SlowMoCyan, 0, 4); rpmFill.ZIndex = 5
+	for i = 1, 9 do
+		local notch = UiTheme.makePanel(track, UDim2.new(0, 2, 1, 0), UDim2.fromScale(i / 10, 0), UiTheme.Colors.SteelDark, 0.2, 0)
+		notch.ZIndex = 6
+	end
+	local rBtn = UiTheme.makeButton(panel, "[Q] CITY FM · OFF", UiTheme.Colors.PillBg, UDim2.new(1, -72, 0, 42), 11, 9)
+	rBtn.Position, rBtn.BackgroundTransparency, rBtn.ZIndex = UDim2.fromOffset(0, 82), 0.22, 4; radioStroke = rBtn:FindFirstChildOfClass("UIStroke")
 	rBtn.TextScaled, rBtn.TextTruncate = true, Enum.TextTruncate.AtEnd; UiTheme.addPadding(rBtn, 6, 0)
 	local rTc = Instance.new("UITextSizeConstraint"); rTc.MinTextSize, rTc.MaxTextSize, rTc.Parent = 9, 12, rBtn
 	table.insert(conns, rBtn.Activated:Connect(cycleRadio)); radioBtn = rBtn
-	local exBtn = UiTheme.makeButton(panel, "[E] EXIT", UiTheme.Colors.AccentRed, UDim2.fromOffset(64, 44), 12, 11)
-	exBtn.Name = "Exit"
-	exBtn.Position, exBtn.AnchorPoint = UDim2.new(1, 0, 0, 80), Vector2.new(1, 0)
+	local exBtn = UiTheme.makeButton(panel, "[E] EXIT", Color3.fromRGB(54, 28, 36), UDim2.fromOffset(64, 42), 11, 9)
+	exBtn.Name, exBtn.TextColor3, exBtn.ZIndex = "Exit", UiTheme.Colors.AccentRed, 4
+	local exStroke = exBtn:FindFirstChildOfClass("UIStroke")
+	if exStroke then exStroke.Color, exStroke.Transparency = UiTheme.Colors.AccentRed, 0.3 end
+	exBtn.Position, exBtn.AnchorPoint = UDim2.new(1, 0, 0, 82), Vector2.new(1, 0)
 	exBtn.TextScaled = true; UiTheme.addPadding(exBtn, 4, 0)
 	local eTc = Instance.new("UITextSizeConstraint"); eTc.MinTextSize, eTc.MaxTextSize, eTc.Parent = 9, 12, exBtn
 	table.insert(conns, exBtn.Activated:Connect(exitVehicle)); updateCardPosition()

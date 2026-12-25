@@ -1,27 +1,27 @@
 --!strict
 -- Coordinate persistent HUD layers without owning individual menu contents.
--- Organizes the Sleek Dark Glass + Neon Left Icon Rail (2x3 desktop / 3x2 short phone) and unified bottom hotbar.
+-- Dynamically positions the Machined Glass Left Rail beneath TopLeftStatus with zero Desktop/Mobile overlap.
 
 local Input = game:GetService("UserInputService")
 local Modal = require(script.Parent.ModalManager)
 local Theme = require(script.Parent.UiTheme)
 local Layout = {}
 
-local desktopCells: { [string]: Vector2 } = {
-	ArsenalDockBtn = Vector2.new(0, 0),
-	DojoToggleBtn = Vector2.new(1, 0),
-	CityToggleBtn = Vector2.new(0, 1),
-	StoreToggleBtn = Vector2.new(1, 1),
-	SandboxToggleBtn = Vector2.new(0, 2),
-	AdminToggleBtn = Vector2.new(1, 2),
+local TILE_ORDER: { string } = {
+	"ArsenalDockBtn",
+	"DojoToggleBtn",
+	"CityToggleBtn",
+	"StoreToggleBtn",
+	"SandboxToggleBtn",
+	"AdminToggleBtn",
 }
-local compactCells: { [string]: Vector2 } = {
-	ArsenalDockBtn = Vector2.new(0, 0),
-	DojoToggleBtn = Vector2.new(1, 0),
-	CityToggleBtn = Vector2.new(2, 0),
-	StoreToggleBtn = Vector2.new(0, 1),
-	SandboxToggleBtn = Vector2.new(1, 1),
-	AdminToggleBtn = Vector2.new(2, 1),
+local TILE_SET: { [string]: boolean } = {
+	ArsenalDockBtn = true,
+	DojoToggleBtn = true,
+	CityToggleBtn = true,
+	StoreToggleBtn = true,
+	SandboxToggleBtn = true,
+	AdminToggleBtn = true,
 }
 local watched = {
 	TopLeftStatus = true,
@@ -43,13 +43,29 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 	local player = game.Players.LocalPlayer
 	local seen = false
 
-	local tasks = Theme.makeButton(gui, "TASKS  ›", Theme.Colors.PanelBg, UDim2.fromOffset(102, 40), 14, 12)
+	local tasks = Theme.makeButton(gui, "TASKS  ›", Theme.Colors.PanelBg, UDim2.fromOffset(102, 34), 12, 10)
 	tasks.Name, tasks.AnchorPoint, tasks.TextColor3 = "TasksToggle", Vector2.new(1, 0), Theme.Colors.TextMain
-	Theme.applyGlass(tasks, Theme.Colors.AccentGold, { CornerRadius = 12, StrokeThickness = 1.6, RippleOnInteract = true, SheenPeriod = 5.2 })
+	Theme.applyGlass(tasks, Theme.Colors.AccentGold, {
+		CornerRadius = 10,
+		StrokeThickness = 1.3,
+		Transparency = 0.2,
+		RippleOnInteract = true,
+		SheenPeriod = 5.8,
+	})
 	local renderSession = require(script.Parent.SessionHud)(gui, tasks, connections)
 
 	local function isAdmin(): boolean
 		return player:GetAttribute("IsCityAdmin") == true or player:GetAttribute("CityLiveConsole") == true
+	end
+
+	local function getTopLeftBottomPx(): number
+		local tl = refs.TopLeftStatus
+		if not tl then return 84 end
+		local sc = tl:FindFirstChildOfClass("UIScale")
+		local tlScale = if sc then sc.Scale else 1
+		local card = tl:FindFirstChild("StatusCard")
+		local cardH = if card and card:IsA("GuiObject") then card.Size.Y.Offset else 66
+		return 10 + math.ceil(cardH * tlScale) + 10
 	end
 
 	local function refresh()
@@ -62,17 +78,20 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		local size = gui.AbsoluteSize
 		local touch = Input.PreferredInput == Enum.PreferredInput.Touch
 		local short = size.Y < 460
-		local scale = if short then math.clamp(size.Y / 540, 0.56, 0.78) else math.clamp(size.Y / 720, 0.78, 1)
-		local stride = 76
-		local grid = if short then compactCells else desktopCells
+		local scale = if short then math.clamp(size.Y / 560, 0.54, 0.72) else math.clamp(size.Y / 740, 0.76, 0.96)
+		local stride = 74
+		local cols = if short then 3 else 2
 		local adminVisible = isAdmin()
+		local railTopY = getTopLeftBottomPx()
 
 		local function show(name: string, yes: boolean)
 			local obj = refs[name]
 			if obj then obj.Visible = yes end
 		end
 
-		for name, cell in grid do
+		-- Pack only revealed rail tiles cleanly with zero awkward gaps
+		local slotIdx = 0
+		for _, name in TILE_ORDER do
 			local btn = refs[name]
 			if not btn or not btn.Parent then continue end
 			local anchor = btn.Parent :: GuiObject
@@ -83,15 +102,19 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			local reveal = if isAdminBtn then adminVisible
 				elseif name == "DojoToggleBtn" then (all or phase >= 2)
 				else (all or (arsenal and phase >= 2) or name == "CityToggleBtn")
-			anchor.Visible = reveal and not modal and not open and not driving
-			if arsenal and phase == 2 and anchor.Visible and not seen then
-				seen = true
-				require(script.Parent.DockTile).flashSheen(btn)
+			local visible = reveal and not modal and not open and not driving
+			anchor.Visible = visible
+			if visible then
+				if arsenal and phase == 2 and not seen then
+					seen = true
+					require(script.Parent.DockTile).flashSheen(btn)
+				end
+				local col = slotIdx % cols
+				local row = math.floor(slotIdx / cols)
+				slotIdx += 1
+				anchor.Position = UDim2.fromOffset(12, railTopY)
+				btn.Position = UDim2.fromOffset(col * stride, row * stride)
 			end
-			anchor.Position = UDim2.fromOffset(14, math.floor(14 + 78 * scale))
-			btn.Position = if not all and name == "CityToggleBtn" and not isAdminBtn
-				then UDim2.fromOffset(if phase == 1 then 0 else stride, 0)
-				else UDim2.fromOffset(cell.X * stride, cell.Y * stride)
 			local badge = btn:FindFirstChild("HotkeyBadge")
 			if badge and badge:IsA("GuiObject") then badge.Visible = not touch end
 		end
@@ -108,13 +131,13 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		tasks.Text = if open then "CLOSE  ×" else "TASKS  ›"
 		local active = refs.OnboardingMissionCard and refs.OnboardingMissionCard.Visible
 		tasks.Position = if short and not driving and not open
-			then UDim2.fromOffset(358, 12)
-			else UDim2.new(1, -14, 0, if open or not active or (driving and touch) then 11 else 105)
-		if refs.TopRightClipboard then refs.TopRightClipboard.Position = UDim2.new(1, -14, 0, 62) end
+			then UDim2.fromOffset(416, 12)
+			else UDim2.new(1, -12, 0, if open or not active or (driving and touch) then 12 else 90)
+		if refs.TopRightClipboard then refs.TopRightClipboard.Position = UDim2.new(1, -12, 0, 56) end
 		if refs.QuickSlotBar then
 			local qScale = refs.QuickSlotBar:FindFirstChildOfClass("UIScale")
-			if qScale and short then qScale.Scale = math.clamp(size.X / 840, 0.56, 0.76) end
-			refs.QuickSlotBar.Position = UDim2.new(0.5, if touch then -12 else 0, 1, -10)
+			if qScale and short then qScale.Scale = math.clamp(size.X / 880, 0.54, 0.72) end
+			refs.QuickSlotBar.Position = UDim2.new(0.5, if touch then -14 else 0, 1, -10)
 		end
 		renderSession()
 		local car = refs.SpeedometerCard
@@ -147,12 +170,12 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 		end))
 	end
 
-	for _, attr in { "CityIntroStep", "CityNewVisitor", "IsCityAdmin", "CityLiveConsole" } do
+	for _, attr in { "CityIntroStep", "CityNewVisitor", "IsCityAdmin", "CityLiveConsole", "WantedHeat", "WantedStars" } do
 		table.insert(connections, player:GetAttributeChangedSignal(attr):Connect(refresh))
 	end
 
 	local function watch(obj: Instance)
-		if refs[obj.Name] == obj or not obj.Parent or not obj:IsA("GuiObject") or not (desktopCells[obj.Name] or watched[obj.Name]) then
+		if refs[obj.Name] == obj or not obj.Parent or not obj:IsA("GuiObject") or not (TILE_SET[obj.Name] or watched[obj.Name]) then
 			return
 		end
 		refs[obj.Name] = obj
@@ -160,6 +183,11 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			watchVehicleGui(obj.Parent)
 		elseif obj.Name == "OnboardingMissionCard" then
 			table.insert(connections, obj:GetPropertyChangedSignal("Visible"):Connect(refresh))
+		elseif obj.Name == "TopLeftStatus" then
+			local card = obj:FindFirstChild("StatusCard")
+			if card and card:IsA("GuiObject") then
+				table.insert(connections, card:GetPropertyChangedSignal("Size"):Connect(refresh))
+			end
 		end
 		task.defer(refresh)
 	end
