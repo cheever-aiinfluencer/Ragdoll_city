@@ -164,6 +164,8 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, moda
 	modal.SelectionBehaviorLeft, modal.SelectionBehaviorRight = Enum.SelectionBehavior.Stop, Enum.SelectionBehavior.Stop
 	UiTheme.applyGlass(modal, C.SlowMoCyan, {
 		CornerRadius = 14,
+		FrameKind = "Modal",
+		SliceScale = 0.52,
 		StrokeThickness = 1.5,
 		Transparency = 0.12,
 		SheenPeriod = 7.0,
@@ -239,42 +241,62 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, moda
 		if spec then cards[toyId] = buildCard(scroll, toyId, idx, spec) end
 	end
 
-	-- Machined Grey-Steel Bottom Combat & Action Dock (1-4 Weapons | 5-8 Special Moves)
-	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(536, 72), UDim2.new(0.5, 0, 1, -12), C.PanelBg, 0.16, 13)
+	-- Sculpted 6.04:1 Machined Steel Bottom Combat Dock (1160x192 -> 556x92) with sheer glass fallback
+	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(556, 92), UDim2.new(0.5, 0, 1, -10), C.PanelBg, 1, 10)
 	quickBar.Name, quickBar.AnchorPoint = "QuickSlotBar", Vector2.new(0.5, 1)
-	UiTheme.applyGlass(quickBar, C.SlowMoCyan, {
-		CornerRadius = 13,
-		StrokeThickness = 1.5,
-		Transparency = 0.18,
-		SheenPeriod = 6.2,
-		CornerBolts = true,
-	})
+	local dockPlate = SteelWidgets.makeHeroPlate(quickBar, "HudCombatDockPlate", 0, Color3.new(1, 1, 1), 0.06)
+	if not dockPlate then
+		quickBar.Size = UDim2.fromOffset(540, 74)
+		quickBar.BackgroundTransparency = 0.72
+		UiTheme.applyGlass(quickBar, C.SlowMoCyan, {
+			CornerRadius = 10,
+			FrameKind = "None",
+			StrokeThickness = 1.0,
+			StrokeTransparency = 0.64,
+			Transparency = 0.76,
+			DiamondGrid = true,
+			GridAlpha = 0.93,
+			SheenPeriod = 6.8,
+			CornerBolts = true,
+		})
+	end
 	UiTheme.attachResponsiveScale(quickBar, conns, 0.68)
 
-	-- Centered floating translucent Stance / Equipped Weapon pill right above dock center
-	local stanceBar = UiTheme.makePanel(quickBar, UDim2.fromOffset(216, 20), UDim2.new(0.5, 0, 0, -24), C.PillBg, 0.24, 100)
+	-- Stance / Equipped Weapon pill nested cleanly inside HudCombatDockPlate's raised center hood
+	local stanceBar = UiTheme.makePanel(
+		quickBar,
+		UDim2.fromOffset(if dockPlate then 192 else 206, if dockPlate then 16 else 20),
+		UDim2.new(0.5, 0, 0, if dockPlate then 6 else -24),
+		C.PillBg,
+		if dockPlate then 1 else 0.56,
+		7
+	)
 	stanceBar.AnchorPoint, stanceBar.ZIndex = Vector2.new(0.5, 0), 6
-	UiTheme.addStroke(stanceBar, C.SlowMoCyan, 1.1, 0.36)
+	if not dockPlate then
+		UiTheme.addStroke(stanceBar, C.SteelBright, 1.0, 0.56)
+	end
 
-	local activeKind = makeTag(stanceBar, "GADGET", UDim2.fromOffset(66, 14), UDim2.fromOffset(4, 3), 8, 9, C.SlowMoCyan, C.SteelDark, 7)
+	local activeKind = makeTag(stanceBar, "GADGET", UDim2.fromOffset(56, 12), UDim2.fromOffset(4, 2), 7, 8, C.SlowMoCyan, C.SteelDark, 4)
 	activeKind.ZIndex = 7
-	local activeName = makeText(stanceBar, "Lanyard Rope", UDim2.new(1, -78, 1, 0), UDim2.fromOffset(74, 0), 9, 11, true, C.TextMain)
-	activeName.ZIndex = 7
-	local trialBadge = makeTag(quickBar, "TRIAL 45s", UDim2.fromOffset(66, 18), UDim2.new(0.5, 114, 0, -23), 8, 9, C.AccentPurple, C.TextMain, 8)
+	local activeName = makeText(stanceBar, "Lanyard Rope", UDim2.new(1, -66, 1, 0), UDim2.fromOffset(64, 0), 8, 10, true, C.TextMain)
+	activeName.Font, activeName.ZIndex = Enum.Font.GothamBlack, 7
+	local trialBadge = makeTag(quickBar, "TRIAL 45s", UDim2.fromOffset(66, 18), UDim2.new(0.5, 114, 0, if dockPlate then 3 else -23), 8, 9, C.AccentPurple, C.TextMain, 6)
 	trialBadge.Visible, trialBadge.ZIndex = false, 7
 	local useBtn = UiTheme.makeButton(quickBar, "FIRE", C.CashGreen, UDim2.fromOffset(62, 18), 10, 5)
 	useBtn.Position, useBtn.Visible = UDim2.fromOffset(204, -21), false
 	clampText(useBtn, 8, 10)
 
-	local slotsRow = UiTheme.makePanel(quickBar, UDim2.fromOffset(248, 60), UDim2.fromOffset(10, 6), C.PanelBg, 1, 0)
+	local slotY = if dockPlate then 25 else 7
+	local slotPadX = if dockPlate then 18 else 10
+	local slotsRow = UiTheme.makePanel(quickBar, UDim2.fromOffset(250, 58), UDim2.fromOffset(slotPadX, slotY), C.PanelBg, 1, 0)
 	slotsRow.ZIndex = 4
 	local slotLayout = Instance.new("UIListLayout")
 	slotLayout.FillDirection, slotLayout.Padding, slotLayout.SortOrder = Enum.FillDirection.Horizontal, UDim.new(0, 6), Enum.SortOrder.LayoutOrder
 	slotLayout.HorizontalAlignment, slotLayout.VerticalAlignment = Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center
 	slotLayout.Parent = slotsRow
 
-	local divider = makeBox(quickBar, UDim2.fromOffset(2, 46), UDim2.new(0.5, -1, 0.5, -23), C.SlowMoCyan, 0, 1)
-	divider.Name, divider.BackgroundTransparency, divider.ZIndex = "HotbarDivider", 0.3, 4
+	local divider = makeBox(quickBar, UDim2.fromOffset(1, 46), UDim2.new(0.5, 0, 0, slotY + 6), C.SlowMoCyan, 0, 1)
+	divider.Name, divider.BackgroundTransparency, divider.ZIndex = "HotbarDivider", 0.35, 4
 	local divGrad = Instance.new("UIGradient")
 	divGrad.Rotation = 90
 	divGrad.Transparency = NumberSequence.new({
@@ -283,7 +305,7 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, moda
 	})
 	divGrad.Parent = divider
 
-	local fighterHost = UiTheme.makePanel(quickBar, UDim2.fromOffset(248, 60), UDim2.new(1, -258, 0, 6), C.PanelBg, 1, 0)
+	local fighterHost = UiTheme.makePanel(quickBar, UDim2.fromOffset(250, 58), UDim2.new(1, -(250 + slotPadX), 0, slotY), C.PanelBg, 1, 0)
 	fighterHost.Name, fighterHost.ZIndex = "UnifiedFighterSlots", 4
 	local fLayout = Instance.new("UIListLayout")
 	fLayout.FillDirection, fLayout.Padding, fLayout.SortOrder = Enum.FillDirection.Horizontal, UDim.new(0, 6), Enum.SortOrder.LayoutOrder
@@ -292,17 +314,18 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, moda
 
 	local quickSlots: { QuickSlotRefs } = {}
 	for i = 1, 4 do
-		local sBtn = UiTheme.makeButton(slotsRow, "", C.SteelDark, UDim2.fromOffset(57, 56), 11, 9)
-		sBtn.LayoutOrder, sBtn.ClipsDescendants, sBtn.BackgroundTransparency, sBtn.ZIndex = i, true, 0.24, 5
-		local accent = makeBox(sBtn, UDim2.new(1, -14, 0, 2), UDim2.new(0, 7, 1, -3), C.SlowMoCyan, 0, 2)
+		local sBtn = UiTheme.makeButton(slotsRow, "", C.SteelDark, UDim2.fromOffset(57, 56), 11, 7)
+		sBtn.LayoutOrder, sBtn.ClipsDescendants, sBtn.ZIndex = i, true, 5
+		local slotStroke = SteelWidgets.skinSteelSlot(sBtn, C.SteelBright, 0.34, 0.62)
+		local accent = makeBox(sBtn, UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 1, -3), C.SlowMoCyan, 0, 2)
 		accent.ZIndex = 6
 		local keyLbl = SteelWidgets.makeKeycap(sBtn, tostring(i), C.SteelBright, UDim2.fromOffset(3, 3), 8)
 		local iconImg = UiTheme.makeIcon(sBtn, "", UDim2.fromOffset(38, 38), UDim2.new(0.5, 0, 0.5, 4), 6)
 		iconImg.Name, iconImg.AnchorPoint, iconImg.Visible = "WeaponIcon", Vector2.new(0.5, 0.5), false
-		local nmLbl = makeText(sBtn, "---", UDim2.new(1, -8, 0, 28), UDim2.fromOffset(4, 20), 8, 9, true, C.TextMain, true)
+		local nmLbl = makeText(sBtn, "---", UDim2.new(1, -10, 0, 28), UDim2.fromOffset(5, 20), 8, 9, true, C.TextMain, true)
 		nmLbl.TextWrapped, nmLbl.ZIndex = true, 6
 		table.insert(quickSlots, {
-			Index = i, Button = sBtn, Stroke = sBtn:FindFirstChildOfClass("UIStroke") :: UIStroke,
+			Index = i, Button = sBtn, Stroke = slotStroke,
 			Accent = accent, KeyLabel = keyLbl, NameLabel = nmLbl, IconImage = iconImg,
 		})
 	end

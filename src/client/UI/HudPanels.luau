@@ -129,30 +129,39 @@ local function buildUnlockGoalPill(holder: Frame): UnlockGoalRefs
 end
 
 function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }): TopLeftRefs
-	local panel = UiTheme.makePanel(gui, UDim2.fromOffset(224, 114), UDim2.fromOffset(12, 10), nil, 1)
+	local panel = UiTheme.makePanel(gui, UDim2.fromOffset(244, 144), UDim2.fromOffset(12, 10), nil, 1)
 	panel.Name = "TopLeftStatus"
 	UiTheme.attachResponsiveScale(panel, conns, 0.72)
 
-	-- Machined Grey-Steel Player & Wallet Status Card
-	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(222, 66), UDim2.fromOffset(0, 0), C.PanelBg, 0.16, 11)
+	-- Sculpted 3:1 Brushed-Steel Player Plate (660x220 -> 240x80) with sheer glass fallback
+	local statusCard = UiTheme.makePanel(panel, UDim2.fromOffset(240, 80), UDim2.fromOffset(0, 0), C.PanelBg, 1, 9)
 	statusCard.Name = "StatusCard"
-	UiTheme.applyGlass(statusCard, C.SlowMoCyan, {
-		CornerRadius = 11,
-		StrokeThickness = 1.4,
-		Transparency = 0.18,
-		SheenPeriod = 6.0,
-		CornerBolts = true,
-	})
-	UiTheme.addPadding(statusCard, 8, 6)
+	local heroPlate = SteelWidgets.makeHeroPlate(statusCard, "HudPlayerPlate", 0, Color3.new(1, 1, 1), 0.05)
+	if not heroPlate then
+		statusCard.BackgroundTransparency = 0.56
+		UiTheme.applyGlass(statusCard, C.SlowMoCyan, {
+			CornerRadius = 9,
+			FrameKind = "None",
+			StrokeThickness = 1.0,
+			StrokeTransparency = 0.50,
+			Transparency = 0.56,
+			DiamondGrid = true,
+			GridAlpha = 0.89,
+			SheenPeriod = 6.2,
+			CornerBolts = true,
+		})
+	end
 
-	-- Left recessed avatar portrait well + overlapping Rank pill
-	local portrait = UiTheme.makePanel(statusCard, UDim2.fromOffset(48, 48), UDim2.fromOffset(0, 2), C.SteelDark, 0.12, 8)
+	-- Left recessed avatar portrait socket + overlapping Rank pill
+	local portrait = UiTheme.makePanel(statusCard, UDim2.fromOffset(48, 52), UDim2.fromOffset(11, 12), C.SteelDark, if heroPlate then 0.65 else 0.44, 7)
 	portrait.Name, portrait.ZIndex = "AvatarFrame", 4
-	UiTheme.addStroke(portrait, C.SteelBright, 1.1, 0.42)
+	if not heroPlate then
+		UiTheme.addStroke(portrait, C.SteelBright, 1.0, 0.54)
+	end
 
 	local avatarImg = UiTheme.makeIcon(portrait, "", UDim2.fromOffset(44, 44), UDim2.fromOffset(2, 2), 5)
 	avatarImg.Name = "AvatarHeadshot"
-	UiTheme.addCorner(avatarImg, 6)
+	UiTheme.addCorner(avatarImg, 5)
 	local lp = Players.LocalPlayer
 	if lp and lp.UserId > 0 then
 		task.spawn(function()
@@ -165,38 +174,40 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 		end)
 	end
 
-	local rankPill = UiTheme.makePanel(portrait, UDim2.fromOffset(44, 14), UDim2.new(0.5, 0, 1, 3), C.SteelDark, 0.04, 4)
+	local rankPill = UiTheme.makePanel(portrait, UDim2.fromOffset(44, 14), UDim2.new(0.5, 0, 1, 4), C.SteelDark, 0.12, 4)
 	rankPill.AnchorPoint, rankPill.ZIndex = Vector2.new(0.5, 1), 7
-	UiTheme.addStroke(rankPill, C.SlowMoCyan, 1, 0.35)
+	UiTheme.addStroke(rankPill, C.SlowMoCyan, 1, 0.34)
 	local rankBadge = UiTheme.makeLabel(rankPill, "RNK 1", 9, true, C.SlowMoCyan)
 	rankBadge.Size, rankBadge.TextXAlignment, rankBadge.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 8
 
-	-- Right telemetry column: Cash + Style Pill + Segmented HP Bar
-	local infoX = 56
-	local cashRow = UiTheme.makePanel(statusCard, UDim2.new(1, -infoX, 0, 22), UDim2.fromOffset(infoX, 0), nil, 1)
+	-- Right telemetry column aligned inside HudPlayerPlate cutout: Cash + single-line Style Pill + Segmented HP Bar
+	local infoX = 68
+	local cashRow = UiTheme.makePanel(statusCard, UDim2.fromOffset(158, 21), UDim2.fromOffset(infoX, 11), nil, 1)
 	cashRow.Name, cashRow.ZIndex = "CashRow", 4
 
-	local cashTag = UiTheme.makePanel(cashRow, UDim2.fromOffset(18, 16), UDim2.fromOffset(0, 3), Color3.fromRGB(24, 96, 62), 0.1, 4)
+	local cashTag = UiTheme.makePanel(cashRow, UDim2.fromOffset(17, 16), UDim2.fromOffset(0, 2), Color3.fromRGB(24, 96, 62), 0.14, 4)
 	cashTag.ZIndex = 5
-	UiTheme.addStroke(cashTag, C.CashGreen, 1, 0.25)
+	UiTheme.addStroke(cashTag, C.CashGreen, 1, 0.30)
 	local dollarIcon = UiTheme.makeLabel(cashTag, "$", 11, true, C.CashGreen)
 	dollarIcon.Size, dollarIcon.TextXAlignment, dollarIcon.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 6
 
 	local cashLabel = UiTheme.makeLabel(cashRow, "$0", 17, true, C.AccentGold)
-	cashLabel.Font, cashLabel.Position, cashLabel.Size, cashLabel.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(22, 0), UDim2.new(0.56, -22, 1, 0), 5
+	cashLabel.Font, cashLabel.Position, cashLabel.Size, cashLabel.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(21, 0), UDim2.fromOffset(62, 21), 5
 	addTextConstraint(cashLabel, 11, 18)
 
-	local _, styleLabel = SteelWidgets.makeBadgePill(cashRow, "ROOKIE", C.SlowMoCyan, UDim2.new(0.44, 0, 0, 16), UDim2.fromScale(1, 0.5), 5)
+	local _, styleLabel = SteelWidgets.makeBadgePill(cashRow, "ROOKIE", C.SlowMoCyan, UDim2.fromOffset(80, 17), UDim2.fromScale(1, 0.5), 5)
+	styleLabel.TextScaled = false
+	styleLabel.TextSize = 8
+	styleLabel.TextWrapped = false
 	local stylePill = styleLabel.Parent :: Frame
 	stylePill.AnchorPoint = Vector2.new(1, 0.5)
 
-	-- Segmented Cyan Health Bar with crisp readout right beneath
-	local hpBar = SteelWidgets.makeSegmentedBar(statusCard, 8, C.SlowMoCyan, UDim2.new(1, -infoX, 0, 11), UDim2.fromOffset(infoX, 26), 5)
+	-- Segmented Cyan Health Bar with crisp readout beneath
+	local hpBar = SteelWidgets.makeSegmentedBar(statusCard, 8, C.SlowMoCyan, UDim2.fromOffset(158, 11), UDim2.fromOffset(infoX, 37), 5)
 	local hpCaption = UiTheme.makeLabel(statusCard, "VITALITY", 8, true, C.TextMuted)
-	hpCaption.Position, hpCaption.Size, hpCaption.ZIndex = UDim2.fromOffset(infoX, 39), UDim2.fromOffset(64, 12), 5
-	local hpText = UiTheme.makeLabel(statusCard, "100 / 100", 9, true, C.TextMain)
-	hpText.AnchorPoint, hpText.Position = Vector2.new(1, 0), UDim2.new(1, 0, 0, 39)
-	hpText.Size, hpText.TextXAlignment, hpText.ZIndex = UDim2.fromOffset(72, 12), Enum.TextXAlignment.Right, 5
+	hpCaption.Position, hpCaption.Size, hpCaption.ZIndex = UDim2.fromOffset(infoX, 52), UDim2.fromOffset(58, 12), 5
+	local hpText = UiTheme.makeLabel(statusCard, "100/100", 9, true, C.TextMain)
+	hpText.Position, hpText.Size, hpText.TextXAlignment, hpText.ZIndex = UDim2.fromOffset(infoX + 74, 52), UDim2.fromOffset(72, 12), Enum.TextXAlignment.Right, 5
 
 	hookPlayerTelemetry(rankBadge, styleLabel, hpBar, hpText, conns)
 
@@ -204,51 +215,51 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 	local dummyCountLabel = UiTheme.makeLabel(panel, "Dummies: 0", 10, true, C.TextMuted)
 	dummyCountLabel.Name, dummyCountLabel.Visible = "DummyCountHidden", false
 
-	-- Wanted Heat row: 5 machined recessed pip housings (auto-revealed cleanly by HeatGauge & HudController)
-	local starRow = UiTheme.makePanel(statusCard, UDim2.new(1, 0, 0, 20), UDim2.fromOffset(0, 56), nil, 1)
+	-- Steel 9-slice Wanted & Heat Sub-Tray tucked under StatusCard (never stretches HudPlayerPlate!)
+	local wantedTray = SteelWidgets.makeGlassCard(panel, UDim2.fromOffset(240, 36), UDim2.fromOffset(0, 82), C.AccentRed, 8)
+	wantedTray.Name, wantedTray.Visible, wantedTray.ZIndex = "WantedTray", false, 4
+
+	local starRow = UiTheme.makePanel(wantedTray, UDim2.fromOffset(112, 22), UDim2.fromOffset(8, 7), nil, 1)
 	starRow.Name, starRow.ZIndex = "WantedRow", 5
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
-	list.Padding = UDim.new(0, 5)
+	list.Padding = UDim.new(0, 4)
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.Parent = starRow
 
 	local starLabels: { TextLabel } = {}
 	local starImages: { ImageLabel } = {}
-	local starIconId = CustomAssetIds.GetIcon("HudIcons", "WantedStar")
+	local hexPipId = CustomAssetIds.GetIcon("UiFrames", "HudHexPip")
+	local starIconId = hexPipId or CustomAssetIds.GetIcon("HudIcons", "WantedStar")
 	for i = 1, 5 do
-		local slot = UiTheme.makePanel(starRow, UDim2.fromOffset(18, 18), nil, C.SteelDark, 0.16, 4)
-		slot.Name, slot.ZIndex = "StarSlot_" .. tostring(i), 5
-		UiTheme.addStroke(slot, C.PanelStroke, 1, 0.42)
-		if starIconId then
-			local sImg = UiTheme.makeIcon(slot, starIconId, UDim2.fromOffset(14, 14), UDim2.fromScale(0.5, 0.5), 6)
-			sImg.Name, sImg.AnchorPoint = "WantedStar" .. tostring(i), Vector2.new(0.5, 0.5)
-			sImg.ImageColor3 = C.StarDim
-			sImg.ImageTransparency = 0.25
-			starImages[i] = sImg
+		if hexPipId then
+			local pipImg = UiTheme.makeIcon(starRow, hexPipId, UDim2.fromOffset(19, 19), nil, 6)
+			pipImg.Name = "WantedHex" .. tostring(i)
+			pipImg.ImageColor3 = Color3.fromRGB(72, 84, 102)
+			pipImg.ImageTransparency = 0.42
+			starImages[i] = pipImg
 		else
-			local star = UiTheme.makeLabel(slot, "◆", 13, true, C.StarDim)
-			star.Size, star.TextXAlignment, star.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 6
-			starLabels[i] = star
+			local slot = UiTheme.makePanel(starRow, UDim2.fromOffset(18, 18), nil, C.SteelDark, 0.42, 4)
+			slot.Name, slot.ZIndex = "StarSlot_" .. tostring(i), 5
+			UiTheme.addStroke(slot, C.SteelBright, 1, 0.56)
+			if starIconId then
+				local sImg = UiTheme.makeIcon(slot, starIconId, UDim2.fromOffset(14, 14), UDim2.fromScale(0.5, 0.5), 6)
+				sImg.Name, sImg.AnchorPoint = "WantedStar" .. tostring(i), Vector2.new(0.5, 0.5)
+				sImg.ImageColor3 = C.StarDim
+				sImg.ImageTransparency = 0.25
+				starImages[i] = sImg
+			else
+				local star = UiTheme.makeLabel(slot, "◆", 13, true, C.StarDim)
+				star.Size, star.TextXAlignment, star.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 6
+				starLabels[i] = star
+			end
 		end
 	end
 
-	require(script.Parent.HeatGauge)(statusCard, starRow, conns)
+	require(script.Parent.HeatGauge)(wantedTray, starRow, conns)
 
-	local slowMoBadge = UiTheme.makePanel(panel, UDim2.fromOffset(156, 22), UDim2.fromOffset(0, 102), C.PillBg, 0.16, 100)
-	slowMoBadge.Name, slowMoBadge.Visible, slowMoBadge.ZIndex = "SlowMoBadge", false, 8
-	UiTheme.addStroke(slowMoBadge, C.SlowMoCyan, 1.3, 0.15)
-	local bLbl = UiTheme.makeLabel(slowMoBadge, "SLOW-MO ACTIVE", 10, true, C.SlowMoCyan)
-	local slowMoIconId = CustomAssetIds.GetIcon("HudIcons", "SlowMoClock")
-	if slowMoIconId then
-		local smIcon = UiTheme.makeIcon(slowMoBadge, slowMoIconId, UDim2.fromOffset(14, 14), UDim2.new(0, 8, 0.5, 0), 9)
-		smIcon.Name, smIcon.AnchorPoint = "SlowMoIcon", Vector2.new(0, 0.5)
-		bLbl.Position, bLbl.Size, bLbl.ZIndex = UDim2.fromOffset(26, 0), UDim2.new(1, -34, 1, 0), 9
-		addTextConstraint(bLbl, 8, 10)
-	else
-		bLbl.Size, bLbl.ZIndex = UDim2.fromScale(1, 1), 9
-	end
-	bLbl.TextXAlignment = Enum.TextXAlignment.Center
+	local slowMoBadge = SteelWidgets.makeBadgePill(panel, "SLOW-MO ACTIVE", C.SlowMoCyan, UDim2.fromOffset(152, 22), UDim2.fromOffset(0, 122), 8)
+	slowMoBadge.Name, slowMoBadge.Visible = "SlowMoBadge", false
 
 	return {
 		CashLabel = cashLabel,
@@ -268,6 +279,8 @@ function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection },
 	local card = UiTheme.makePanel(holder, UDim2.fromOffset(268, 208), UDim2.fromOffset(0, 0), C.PanelBg, 0.14, 12)
 	UiTheme.applyGlass(card, C.AccentGold, {
 		CornerRadius = 12,
+		FrameKind = "Modal",
+		SliceScale = 0.42,
 		StrokeThickness = 1.4,
 		SheenPeriod = 6.4,
 		CornerBolts = true,

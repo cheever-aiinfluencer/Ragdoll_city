@@ -97,10 +97,16 @@ local function refresh()
 		local slot = barSlots[id]
 		if slot then
 			local ready = owned and cdRem == 0
-			slot.Btn.BackgroundColor3 = if ready then C.SteelDark else Color3.fromRGB(14, 17, 23)
-			slot.Btn.BackgroundTransparency = if ready then 0.2 else 0.42
-			slot.Stroke.Color = if ready then spec.Color else C.PanelStroke
-			slot.Stroke.Transparency = if ready then 0.14 else 0.62
+			local steelSlice = slot.Btn:FindFirstChild("SlotSteel9Slice")
+			if steelSlice and steelSlice:IsA("ImageLabel") then
+				slot.Btn.BackgroundTransparency = 1
+				steelSlice.ImageTransparency = if ready then 0.08 else 0.24
+			else
+				slot.Btn.BackgroundColor3 = if ready then C.PanelBg else Color3.fromRGB(14, 18, 26)
+				slot.Btn.BackgroundTransparency = if ready then 0.48 else 0.68
+			end
+			slot.Stroke.Color = if ready then spec.Color else C.SteelBright
+			slot.Stroke.Transparency = if ready then 0.18 else 0.58
 			slot.Accent.BackgroundColor3 = if owned then spec.Color else C.PanelStroke
 			slot.Accent.BackgroundTransparency = if ready then 0.08 else 0.65
 			slot.Emblem.Visible = owned
@@ -120,13 +126,13 @@ local function mountUnifiedSlots(host: Frame, p: Player)
 	table.clear(barSlots)
 	for idx, id in FighterMoves.Order do
 		local spec = FighterMoves.Catalog[id]
-		local b = UiTheme.makeButton(host, "", C.SteelDark, UDim2.fromOffset(57, 56), 10, 9)
-		b.Name, b.LayoutOrder, b.ClipsDescendants, b.BackgroundTransparency, b.ZIndex = "MoveSlot_" .. id, idx, true, 0.24, 5
-		local stroke = b:FindFirstChildOfClass("UIStroke") :: UIStroke
+		local b = UiTheme.makeButton(host, "", C.SteelDark, UDim2.fromOffset(57, 56), 10, 0)
+		b.Name, b.LayoutOrder, b.ClipsDescendants, b.ZIndex = "MoveSlot_" .. id, idx, true, 5
+		local stroke = SteelWidgets.skinSteelSlot(b, spec.Color, 0.34, 0.62)
 
-		local acc = UiTheme.makePanel(b, UDim2.new(1, -14, 0, 2), UDim2.new(0, 7, 1, -3), spec.Color, 0.1, 2)
+		local acc = UiTheme.makePanel(b, UDim2.new(1, -18, 0, 2), UDim2.new(0, 9, 1, -4), spec.Color, 0.1, 2)
 		acc.ZIndex = 6
-		SteelWidgets.makeKeycap(b, spec.Hotkey, spec.Color, UDim2.fromOffset(3, 3), 8)
+		SteelWidgets.makeKeycap(b, spec.Hotkey, spec.Color, UDim2.fromOffset(4, 4), 8)
 
 		local emblem = SteelWidgets.makeMoveEmblem(b, id, spec.Color, 26, 6)
 		emblem.AnchorPoint, emblem.Position = Vector2.new(0.5, 0.5), UDim2.new(0.5, 2, 0.44, 0)
@@ -193,6 +199,8 @@ function FighterDojoUi.Init()
 	drawer.Name, drawer.AnchorPoint, drawer.Visible = "FighterDojoModal", Vector2.new(0.5, 0.5), false
 	UiTheme.applyGlass(drawer, C.AccentGold, {
 		CornerRadius = 14,
+		FrameKind = "Modal",
+		SliceScale = 0.50,
 		StrokeThickness = 1.5,
 		Transparency = 0.12,
 		SheenPeriod = 6.6,

@@ -4,7 +4,7 @@
 -- paste "rbxassetid://1234567890" (or just the numeric asset ID) into any slot below.
 -- Empty strings ("") cleanly fall back to built-in procedural icons/labels.
 
-export type IconCategory = "Weapons" | "Vehicles" | "HudIcons"
+export type IconCategory = "Weapons" | "Vehicles" | "HudIcons" | "UiFrames"
 
 local CustomAssetIds = {}
 
@@ -83,10 +83,34 @@ CustomAssetIds.HudIcons = {
 	PayNSpray = "", -- optional Pay-N-Spray marker icon
 } :: { [string]: string }
 
+-- Group-owned (Aiis_games / Group 106360012) bespoke brushed-steel + smoked-glass UI frames.
+-- Empty strings cleanly fall back to built-in procedural glass & subtle shade-line frames.
+CustomAssetIds.UiFrames = {
+	SteelModal9Slice = "rbxassetid://135087411227395",
+	SteelCard9Slice = "rbxassetid://99829043307967",
+	SteelRimGlow9Slice = "rbxassetid://95504477234231",
+	SteelPill9Slice = "rbxassetid://82015454613350",
+	HudPlayerPlate = "rbxassetid://83537752789824",
+	HudClockPlate = "rbxassetid://93776443615172",
+	HudCombatDockPlate = "rbxassetid://95549631539054",
+	HudRadarBezel = "rbxassetid://118719096075599",
+	HudHexPip = "rbxassetid://82906562934362",
+	DiamondTreadTile = "rbxassetid://126501640028413", -- seamless truck-bed star & diamond tread overlay
+} :: { [string]: string }
+
+-- Exact 9-slice center bounds { x0, y0, x1, y1 } matching custom-assets/ui-frames/manifest.json
+CustomAssetIds.UiFrameSlices = table.freeze({
+	SteelModal9Slice = table.freeze({ 56, 56, 200, 200 }),
+	SteelCard9Slice = table.freeze({ 36, 36, 156, 156 }),
+	SteelRimGlow9Slice = table.freeze({ 36, 36, 156, 156 }),
+	SteelPill9Slice = table.freeze({ 28, 22, 132, 58 }),
+})
+
 local CATEGORY_TABLES: { [IconCategory]: { [string]: string } } = {
 	Weapons = CustomAssetIds.Weapons,
 	Vehicles = CustomAssetIds.Vehicles,
 	HudIcons = CustomAssetIds.HudIcons,
+	UiFrames = CustomAssetIds.UiFrames,
 }
 
 local HUD_ALIASES: { [string]: string } = {

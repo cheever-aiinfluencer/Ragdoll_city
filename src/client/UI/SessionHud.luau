@@ -4,6 +4,7 @@ local player = game.Players.LocalPlayer
 local Shared = game.ReplicatedStorage.Shared
 local Remotes = require(Shared.Remotes)
 local Theme = require(script.Parent.UiTheme)
+local SteelWidgets = require(script.Parent.SteelWidgets)
 local Modal = require(script.Parent.ModalManager)
 local View = require(script.Parent.Parent.Physics.PresentationView)
 local Mix = require(script.Parent.Parent.Audio.AudioMixController)
@@ -38,26 +39,46 @@ local function warning(kind: string, data: any)
 end
 
 return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConnection })
-	-- Machined steel-glass top-center Event / Bounty header module
-	local eventBox = Theme.makePanel(gui, UDim2.fromOffset(172, 42), UDim2.new(0.5, 0, 0, 10), C.PanelBg, 0.16, 10)
+	-- Dedicated top-edge ScreenGui so CityEventClock aligns flush with the top viewport edge (between Roblox topbar icons)
+	local clockGui = Instance.new("ScreenGui")
+	clockGui.Name, clockGui.ResetOnSpawn, clockGui.IgnoreGuiInset = "CityTopClockGui", false, true
+	clockGui.ScreenInsets, clockGui.ZIndexBehavior, clockGui.DisplayOrder = Enum.ScreenInsets.None, Enum.ZIndexBehavior.Sibling, 14
+	clockGui.Parent = gui.Parent
+	gui.Destroying:Once(function()
+		if clockGui.Parent then clockGui:Destroy() end
+	end)
+
+	-- Sculpted 4.22:1 Winged Trapezoid Clock Chassis (760x180 -> 252x60 desktop / 180x42 compact) flush at top edge
+	local eventBox = Theme.makePanel(clockGui, UDim2.fromOffset(252, 60), UDim2.fromScale(0.5, 0), C.PanelBg, 1, 8)
 	eventBox.Name, eventBox.AnchorPoint = "CityEventClock", Vector2.new(0.5, 0)
-	local eventStroke = Theme.applyGlass(eventBox, C.SlowMoCyan, {
-		CornerRadius = 10,
-		StrokeThickness = 1.4,
-		Transparency = 0.18,
-		SheenPeriod = 6.5,
-		TintBottom = false,
-	})
+	local clockPlate = SteelWidgets.makeHeroPlate(eventBox, "HudClockPlate", 0, Color3.new(1, 1, 1), 0.05)
+	local eventStroke: UIStroke? = nil
+	if not clockPlate then
+		eventBox.BackgroundTransparency = 0.58
+		eventStroke = Theme.applyGlass(eventBox, C.SlowMoCyan, {
+			CornerRadius = 8,
+			FrameKind = "None",
+			StrokeThickness = 1.0,
+			StrokeTransparency = 0.52,
+			Transparency = 0.58,
+			DiamondGrid = true,
+			GridAlpha = 0.89,
+			SheenPeriod = 6.5,
+			TintBottom = false,
+		})
+	end
 
-	-- Subtle horizontal metallic wing bars flanking the clock on desktop
-	local wingL = Theme.makePanel(eventBox, UDim2.fromOffset(22, 3), UDim2.new(0, -26, 0.5, -1), C.SteelBright, 0.35, 2)
-	local wingR = Theme.makePanel(eventBox, UDim2.fromOffset(22, 3), UDim2.new(1, 4, 0.5, -1), C.SteelBright, 0.35, 2)
+	local wingL = Theme.makePanel(eventBox, UDim2.fromOffset(22, 1), UDim2.new(0, -26, 0.5, 0), C.SteelBright, 0.54, 1)
+	local wingR = Theme.makePanel(eventBox, UDim2.fromOffset(22, 1), UDim2.new(1, 4, 0.5, 0), C.SteelBright, 0.54, 1)
+	if clockPlate then
+		wingL.Visible, wingR.Visible = false, false
+	end
 
-	local tagLbl = Theme.makeLabel(eventBox, "CITY EVENT", 8, true, C.TextMuted)
-	tagLbl.Position, tagLbl.Size, tagLbl.TextXAlignment, tagLbl.ZIndex = UDim2.fromOffset(0, 3), UDim2.new(1, 0, 0, 11), Enum.TextXAlignment.Center, 5
+	local tagLbl = Theme.makeLabel(eventBox, "NEXT CITY EVENT", 9, true, C.TextMuted)
+	tagLbl.Position, tagLbl.Size, tagLbl.TextXAlignment, tagLbl.ZIndex = UDim2.fromOffset(36, 9), UDim2.new(1, -72, 0, 12), Enum.TextXAlignment.Center, 5
 
-	local clockLbl = Theme.makeLabel(eventBox, "00:00", 18, true, C.SlowMoCyan)
-	clockLbl.Font, clockLbl.Position, clockLbl.Size = Enum.Font.GothamBlack, UDim2.fromOffset(0, 14), UDim2.new(1, 0, 0, 24)
+	local clockLbl = Theme.makeLabel(eventBox, "00:00", 20, true, C.SlowMoCyan)
+	clockLbl.Font, clockLbl.Position, clockLbl.Size = Enum.Font.GothamBlack, UDim2.fromOffset(36, 22), UDim2.new(1, -72, 0, 26)
 	clockLbl.TextXAlignment, clockLbl.ZIndex = Enum.TextXAlignment.Center, 5
 
 	local dot = Theme.makePanel(tasks, UDim2.fromOffset(11, 11), UDim2.new(1, -8, 0, -3), C.CashGreen, 0, 8)
@@ -131,22 +152,36 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 		local urgency = deadline > 0 and deadline - now <= 10
 		local isBounty = bounty > 0 and not urgency
 
-		eventBox.Visible = not state and not (compact and driving) and (deadline > now or bounty > 0)
-		eventBox.Size = UDim2.fromOffset(if compact then 112 else 164, if compact then 34 else 42)
-		eventBox.AnchorPoint = Vector2.new(if compact then 0 else 0.5, 0)
-		eventBox.Position = if compact then UDim2.fromOffset(186, 12) else UDim2.new(0.5, 0, 0, 10)
-		wingL.Visible, wingR.Visible = not compact, not compact
+		local narrowPhone = size.X < 620
+		local compactBar = size.Y < 450 or narrowPhone
+		local clockVisible = not state and not (compact and driving) and (deadline > now or bounty > 0)
+		clockGui.Enabled = clockVisible
+		eventBox.Visible = clockVisible
+		if clockPlate then
+			eventBox.Size = UDim2.fromOffset(if compactBar then 180 else 252, if compactBar then 42 else 60)
+		else
+			eventBox.Size = UDim2.fromOffset(if compactBar then 148 else 176, if compactBar then 36 else 42)
+		end
+		eventBox.AnchorPoint = Vector2.new(0.5, 0)
+		eventBox.Position = UDim2.fromScale(0.5, 0)
+		wingL.Visible, wingR.Visible = (not clockPlate) and not narrowPhone, (not clockPlate) and not narrowPhone
 
 		tagLbl.Text = if isBounty then "BOUNTY • $250" elseif urgency then "BREACH IMMINENT" else "NEXT CITY EVENT"
-		tagLbl.TextSize = if compact then 7 else 8
+		tagLbl.TextSize = if compactBar then 7 else 9
+		local sideInset = if clockPlate then (if compactBar then 24 else 36) else 6
+		tagLbl.Position = UDim2.fromOffset(sideInset, if compactBar then 6 else 9)
+		tagLbl.Size = UDim2.new(1, -sideInset * 2, 0, if compactBar then 10 else 12)
 		clockLbl.Text = if isBounty then clock(bounty) else clock(deadline - now)
-		clockLbl.TextSize = if compact then 14 else 19
-		clockLbl.Position = UDim2.fromOffset(0, if compact then 12 else 14)
-		clockLbl.Size = UDim2.new(1, 0, 0, if compact then 20 else 24)
+		clockLbl.TextSize = if compactBar then 16 else 20
+		clockLbl.Position = UDim2.fromOffset(sideInset, if compactBar then 17 else 22)
+		clockLbl.Size = UDim2.new(1, -sideInset * 2, 0, if compactBar then 19 else 26)
 		local accent = if urgency or isBounty then C.AccentRed else C.SlowMoCyan
 		clockLbl.TextColor3 = accent
 		tagLbl.TextColor3 = if urgency or isBounty then Color3.fromRGB(255, 178, 162) else C.TextMuted
-		if eventStroke then eventStroke.Transparency = if urgency then 0.02 else 0.18 end
+		if clockPlate then
+			clockPlate.ImageColor3 = if urgency or isBounty then Color3.fromRGB(255, 210, 206) else Color3.new(1, 1, 1)
+		end
+		if eventStroke then eventStroke.Transparency = if urgency then 0.14 else 0.52 end
 
 		floatRecap(if state then "" else recap, compact, size.X)
 		renderRecap(state ~= nil, compact, driving, size, (not state) and recap ~= "", eventBox.Visible)

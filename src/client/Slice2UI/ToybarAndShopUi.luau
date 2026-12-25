@@ -114,9 +114,16 @@ local function refreshUi()
 		sRef.NameLabel.Text = if spec then spec.Name else "---"
 		sRef.Accent.BackgroundColor3 = if spec then spec.Color else C.PanelStroke
 		sRef.Accent.BackgroundTransparency = if isEq then 0 else 0.55
-		sRef.Button.BackgroundColor3 = if isEq then C.PanelBg else C.SteelDark
-		sRef.Button.BackgroundTransparency = if isEq then 0.12 else 0.32
-		sRef.Stroke.Color, sRef.Stroke.Transparency = if isEq then C.SlowMoCyan else C.PanelStroke, if isEq then 0.08 else 0.52
+		local steelSlice = sRef.Button:FindFirstChild("SlotSteel9Slice")
+		if steelSlice and steelSlice:IsA("ImageLabel") then
+			sRef.Button.BackgroundTransparency = 1
+			steelSlice.ImageTransparency = if isEq then 0.05 else 0.18
+		else
+			sRef.Button.BackgroundColor3 = if isEq then C.PanelBg else C.SteelDark
+			sRef.Button.BackgroundTransparency = if isEq then 0.44 else 0.64
+		end
+		sRef.Stroke.Color = if isEq then C.SlowMoCyan else C.SteelBright
+		sRef.Stroke.Transparency = if isEq then 0.10 else 0.54
 		local iconId = if slotId then CustomAssetIds.GetIcon("Weapons", slotId) else nil
 		if iconId then
 			sRef.IconImage.Image, sRef.IconImage.Visible = iconId, true

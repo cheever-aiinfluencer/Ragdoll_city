@@ -46,9 +46,16 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 	local tasks = Theme.makeButton(gui, "TASKS  ›", Theme.Colors.PanelBg, UDim2.fromOffset(102, 34), 12, 10)
 	tasks.Name, tasks.AnchorPoint, tasks.TextColor3 = "TasksToggle", Vector2.new(1, 0), Theme.Colors.TextMain
 	Theme.applyGlass(tasks, Theme.Colors.AccentGold, {
-		CornerRadius = 10,
-		StrokeThickness = 1.3,
-		Transparency = 0.2,
+		CornerRadius = 8,
+		FrameKind = "Pill",
+		SliceScale = 0.40,
+		ImageTransparency = 0.12,
+		RimTransparency = 0.32,
+		StrokeThickness = 1.0,
+		StrokeTransparency = 0.50,
+		Transparency = 0.54,
+		DiamondGrid = true,
+		GridAlpha = 0.90,
 		RippleOnInteract = true,
 		SheenPeriod = 5.8,
 	})
@@ -60,12 +67,14 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 
 	local function getTopLeftBottomPx(): number
 		local tl = refs.TopLeftStatus
-		if not tl then return 84 end
+		if not tl then return 94 end
 		local sc = tl:FindFirstChildOfClass("UIScale")
 		local tlScale = if sc then sc.Scale else 1
 		local card = tl:FindFirstChild("StatusCard")
-		local cardH = if card and card:IsA("GuiObject") then card.Size.Y.Offset else 66
-		return 10 + math.ceil(cardH * tlScale) + 10
+		local tray = tl:FindFirstChild("WantedTray")
+		local cardH = if card and card:IsA("GuiObject") then card.Size.Y.Offset else 80
+		local extraH = if tray and tray:IsA("GuiObject") and tray.Visible then 40 else 0
+		return 10 + math.ceil((cardH + extraH) * tlScale) + 10
 	end
 
 	local function refresh()
@@ -187,6 +196,10 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			local card = obj:FindFirstChild("StatusCard")
 			if card and card:IsA("GuiObject") then
 				table.insert(connections, card:GetPropertyChangedSignal("Size"):Connect(refresh))
+			end
+			local tray = obj:FindFirstChild("WantedTray")
+			if tray and tray:IsA("GuiObject") then
+				table.insert(connections, tray:GetPropertyChangedSignal("Visible"):Connect(refresh))
 			end
 		end
 		task.defer(refresh)

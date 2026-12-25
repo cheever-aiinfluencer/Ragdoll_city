@@ -41,10 +41,17 @@ function DockTile.decorate(btn: TextButton, image: string?, key: string, title: 
 	face.Parent = btn
 
 	local stroke = GlassFx.attachGlass(face, base, {
-		CornerRadius = 11,
-		StrokeThickness = 1.4,
-		Transparency = 0.24,
-		SheenPeriod = 5.4,
+		CornerRadius = 9,
+		FrameKind = "Card",
+		SliceScale = 0.34,
+		ImageTransparency = 0.12,
+		RimTransparency = 0.30,
+		StrokeThickness = 1.0,
+		StrokeTransparency = 0.50,
+		Transparency = 0.54,
+		DiamondGrid = true,
+		GridAlpha = 0.90,
+		SheenPeriod = 5.8,
 		TintBottom = true,
 	})
 

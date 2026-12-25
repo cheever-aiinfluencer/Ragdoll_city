@@ -1,0 +1,89 @@
+{
+  "SteelModal9Slice": {
+    "file": "SteelModal9Slice.png",
+    "size": [
+      256,
+      256
+    ],
+    "sliceCenter": [
+      56,
+      56,
+      200,
+      200
+    ]
+  },
+  "SteelCard9Slice": {
+    "file": "SteelCard9Slice.png",
+    "size": [
+      192,
+      192
+    ],
+    "sliceCenter": [
+      36,
+      36,
+      156,
+      156
+    ]
+  },
+  "SteelRimGlow9Slice": {
+    "file": "SteelRimGlow9Slice.png",
+    "size": [
+      192,
+      192
+    ],
+    "sliceCenter": [
+      36,
+      36,
+      156,
+      156
+    ]
+  },
+  "SteelPill9Slice": {
+    "file": "SteelPill9Slice.png",
+    "size": [
+      160,
+      80
+    ],
+    "sliceCenter": [
+      28,
+      22,
+      132,
+      58
+    ]
+  },
+  "HudPlayerPlate": {
+    "file": "HudPlayerPlate.png",
+    "size": [
+      660,
+      220
+    ]
+  },
+  "HudClockPlate": {
+    "file": "HudClockPlate.png",
+    "size": [
+      760,
+      180
+    ]
+  },
+  "HudCombatDockPlate": {
+    "file": "HudCombatDockPlate.png",
+    "size": [
+      1160,
+      192
+    ]
+  },
+  "HudRadarBezel": {
+    "file": "HudRadarBezel.png",
+    "size": [
+      360,
+      360
+    ]
+  },
+  "HudHexPip": {
+    "file": "HudHexPip.png",
+    "size": [
+      96,
+      96
+    ]
+  }
+}
