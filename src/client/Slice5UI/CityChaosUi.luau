@@ -54,14 +54,20 @@ end
 local function selectTab(tab: TabKey)
 	for key, btn in tabButtons do
 		local active = key == tab
-		btn.BackgroundColor3 = if active then C.AccentOrange else C.PanelLight
-		btn.TextColor3 = if active then C.PanelBg else C.TextMain
+		btn.BackgroundColor3 = if active then C.SlowMoCyan else C.PanelLight
+		btn.BackgroundTransparency = if active then 0.04 else 0.26
+		btn.TextColor3 = if active then C.SteelDark else C.TextMain
+		local stroke = btn:FindFirstChildOfClass("UIStroke")
+		if stroke then
+			stroke.Color = if active then C.SlowMoCyan else C.PanelStroke
+			stroke.Transparency = if active then 0.08 else 0.5
+		end
 	end
 	for key, page in tabPages do
 		page.Visible = key == tab
 		if page.Visible then
 			local scroll = page.Parent :: ScrollingFrame
-			scroll.CanvasSize = UDim2.fromOffset(0,page.Position.Y.Offset+page.Size.Y.Offset+8)
+			scroll.CanvasSize = UDim2.fromOffset(0, page.Position.Y.Offset + page.Size.Y.Offset + 10)
 		end
 	end
 end
@@ -161,21 +167,23 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 	local drawer, body, focus = Drawer.build(dGui,connections,function() CityChaosUi.SetOpen(false) end)
 	drawerFrame=drawer
 	require(script.Parent.WorldTools)(body,connections,function() CityChaosUi.SetOpen(false) end)
-	local tabBar = Drawer.row(body,162)
+	local tabBar = Drawer.row(body, 166)
 	local tabDefs: { { Key: TabKey, Label: string } } = {
 		{ Key = "Districts", Label = "DISTRICTS" },
 		{ Key = "Breach", Label = "BREACH" },
 		{ Key = "Coop", Label = "CO-OP" },
 	}
 	for _, def in tabDefs do
-		local btn = Drawer.action(tabBar,def.Label,C.PanelLight,nil)
+		local btn = Drawer.action(tabBar, def.Label, C.PanelStroke, nil)
+		local trim = btn:FindFirstChild("AccentTrim")
+		if trim then trim:Destroy() end
 		tabButtons[def.Key] = btn
 		table.insert(connections, btn.Activated:Connect(function() selectTab(def.Key) end))
-		local page = UiTheme.makePanel(body.Parent :: Instance,UDim2.new(1,-18,0,if def.Key=="Districts" then 422 else 334),UDim2.fromOffset(6,216),nil,1)
-		page.Name, page.Visible = def.Key .. "Page", false
+		local page = UiTheme.makePanel(body.Parent :: Instance, UDim2.new(1, -12, 0, if def.Key == "Districts" then 414 else 320), UDim2.fromOffset(4, 214), nil, 1)
+		page.Name, page.Visible, page.ZIndex = def.Key .. "Page", false, 4
 		tabPages[def.Key] = page
 	end
-	local lobbyTabBtn = Drawer.action(tabBar,"LOBBY",Color3.fromRGB(22,42,68),"Multiplayer")
+	local lobbyTabBtn = Drawer.action(tabBar, "LOBBY", C.AccentBlue, "Multiplayer")
 	table.insert(connections, lobbyTabBtn.Activated:Connect(function()
 		MultiplayerLobbyUi.SetOpen(true)
 	end))

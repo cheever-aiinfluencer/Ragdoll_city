@@ -1,5 +1,5 @@
 --!strict
--- Pass B Sandbox & Settings 2-Tab Drawer UI (`SANDBOX [G]` top-bar pill + SANDBOX & NPC LOOK tabs).
+-- Machined Grey-Steel & Glass Sandbox & NPC Studio 2-Tab Drawer UI (`SANDBOX [G]`).
 
 local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
@@ -72,13 +72,21 @@ end
 local function refreshChrome()
 	if toggleBtn then
 		toggleBtn.BackgroundColor3 = if isOpen then C.SlowMoCyan else C.PanelBg
-		toggleBtn.TextColor3 = if isOpen then C.PanelBg else C.TextMain
+		toggleBtn.TextColor3 = if isOpen then C.SteelDark else C.TextMain
 	end
 	if drawerPanel then drawerPanel.Visible = isOpen end
 	if sandboxPage then sandboxPage.Visible = (activeTab == "Sandbox") end
 	if lookPage then lookPage.Visible = (activeTab == "NpcLook") end
-	if tabSandboxBtn then tabSandboxBtn.BackgroundColor3 = if activeTab == "Sandbox" then C.AccentBlue else C.PanelLight end
-	if tabLookBtn then tabLookBtn.BackgroundColor3 = if activeTab == "NpcLook" then C.AccentPurple else C.PanelLight end
+	if tabSandboxBtn then
+		local on = activeTab == "Sandbox"
+		tabSandboxBtn.BackgroundColor3 = if on then C.SlowMoCyan else C.PanelLight
+		tabSandboxBtn.TextColor3 = if on then C.SteelDark else C.TextMain
+	end
+	if tabLookBtn then
+		local on = activeTab == "NpcLook"
+		tabLookBtn.BackgroundColor3 = if on then C.AccentPurple else C.PanelLight
+		tabLookBtn.TextColor3 = if on then C.TextMain else C.TextMuted
+	end
 end
 
 local function applyOpen(open: boolean, fromModalManager: boolean)
@@ -89,51 +97,71 @@ local function applyOpen(open: boolean, fromModalManager: boolean)
 end
 
 local function addToggleRow(parent: Instance, title: string, order: number, getVal: () -> boolean, onClick: () -> (), customText: ((boolean) -> string)?)
-	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 34), nil, C.PanelLight, 0.42, 8)
-	row.LayoutOrder = order; UiTheme.addPadding(row, 10, 5)
-	local lbl = UiTheme.makeLabel(row, title, 12, true, C.TextMain); lbl.Size = UDim2.new(1, -154, 1, 0); constrainText(lbl, 9, 12)
-	local btn = UiTheme.makeButton(row, "ON", C.CashGreen, UDim2.fromOffset(146, 24), 11, 6)
-	btn.Position = UDim2.new(1, -146, 0.5, -12); constrainText(btn, 9, 11, 4)
+	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 36), nil, C.PanelLight, 0.24, 9)
+	row.LayoutOrder, row.ZIndex = order, 5
+	UiTheme.addStroke(row, C.PanelStroke, 1, 0.48)
+	UiTheme.addPadding(row, 10, 5)
+	local lbl = UiTheme.makeLabel(row, title, 12, true, C.TextMain)
+	lbl.Size, lbl.ZIndex = UDim2.new(1, -154, 1, 0), 6; constrainText(lbl, 9, 12)
+	local btn = UiTheme.makeButton(row, "ON", C.CashGreen, UDim2.fromOffset(146, 26), 11, 7)
+	btn.Position, btn.ZIndex = UDim2.new(1, -146, 0.5, -13), 6; constrainText(btn, 9, 11, 4)
 	table.insert(connections, btn.Activated:Connect(onClick))
 	table.insert(refreshCallbacks, function()
 		local on = getVal()
-		btn.Text = if customText then customText(on) elseif on then "ON" else "OFF"
-		btn.BackgroundColor3 = if on then C.CashGreen else Color3.fromRGB(64, 72, 92)
-		btn.TextColor3 = if on then C.PanelBg else C.TextMain
+		btn.Text = if customText then customText(on) elseif on then "ENABLED" else "OFF"
+		btn.BackgroundColor3 = if on then C.CashGreen else C.SteelDark
+		btn.TextColor3 = if on then C.SteelDark else C.TextMuted
+		local st = btn:FindFirstChildOfClass("UIStroke")
+		if st then st.Color = if on then C.CashGreen else C.PanelStroke end
 	end)
 end
 
 local function addPillRow(parent: Instance, title: string, order: number, items: { { Id: any, Label: string } }, getVal: () -> any, onPick: (any) -> ())
-	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 50), nil, C.PanelLight, 0.42, 8)
-	row.LayoutOrder = order; UiTheme.addPadding(row, 10, 5)
-	local lbl = UiTheme.makeLabel(row, title, 11, true, C.TextMuted); lbl.Size = UDim2.new(1, 0, 0, 14); constrainText(lbl, 9, 11)
-	local bar = UiTheme.makePanel(row, UDim2.new(1, 0, 0, 24), UDim2.fromOffset(0, 17), nil, 1)
+	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 54), nil, C.PanelLight, 0.24, 9)
+	row.LayoutOrder, row.ZIndex = order, 5
+	UiTheme.addStroke(row, C.PanelStroke, 1, 0.48)
+	UiTheme.addPadding(row, 10, 6)
+	local lbl = UiTheme.makeLabel(row, title, 10, true, C.TextMuted)
+	lbl.Size, lbl.ZIndex = UDim2.new(1, 0, 0, 14), 6; constrainText(lbl, 9, 11)
+	local bar = UiTheme.makePanel(row, UDim2.new(1, 0, 0, 26), UDim2.fromOffset(0, 18), nil, 1)
+	bar.ZIndex = 6
 	local lay = Instance.new("UIListLayout"); lay.FillDirection, lay.Padding, lay.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 5), bar
 	local btns: { { Id: any, Btn: TextButton } } = {}
 	for _, it in items do
-		local b = UiTheme.makeButton(bar, it.Label, C.PanelBg, UDim2.new(1 / #items, -4, 1, 0), 11, 6); constrainText(b, 9, 11, 4)
+		local b = UiTheme.makeButton(bar, it.Label, C.SteelDark, UDim2.new(1 / #items, -4, 1, 0), 11, 7)
+		b.ZIndex = 7; constrainText(b, 9, 11, 4)
 		table.insert(btns, { Id = it.Id, Btn = b }); table.insert(connections, b.Activated:Connect(function() onPick(it.Id) end))
 	end
 	table.insert(refreshCallbacks, function()
 		local cur = getVal()
 		for _, rec in btns do
 			local sel = (rec.Id == cur)
-			rec.Btn.BackgroundColor3 = if sel then C.AccentBlue else C.PanelBg
-			rec.Btn.TextColor3 = if sel then C.TextMain else C.TextMuted
+			rec.Btn.BackgroundColor3 = if sel then C.SlowMoCyan else C.SteelDark
+			rec.Btn.TextColor3 = if sel then C.SteelDark else C.TextMuted
+			local st = rec.Btn:FindFirstChildOfClass("UIStroke")
+			if st then st.Color = if sel then C.SlowMoCyan else C.PanelStroke end
 		end
 	end)
 end
 
 local function addSliderRow(parent: Instance, title: string, order: number, minV: number, maxV: number, step: number, suffix: string, getVal: () -> number, onSet: (number) -> ())
-	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 36), nil, C.PanelLight, 0.42, 8)
-	row.LayoutOrder = order; UiTheme.addPadding(row, 10, 5)
-	local lbl = UiTheme.makeLabel(row, title, 12, true, C.TextMain); lbl.Size = UDim2.new(0, 118, 1, 0); constrainText(lbl, 9, 12)
-	local minus = UiTheme.makeButton(row, "-", C.PanelBg, UDim2.fromOffset(26, 24), 14, 6); minus.Position = UDim2.new(0, 122, 0.5, -12)
-	local track = UiTheme.makeButton(row, "", C.PillBg, UDim2.new(1, -242, 0, 12), 10, 6); track.Position = UDim2.new(0, 154, 0.5, -6)
+	local row = UiTheme.makePanel(parent, UDim2.new(1, -6, 0, 38), nil, C.PanelLight, 0.24, 9)
+	row.LayoutOrder, row.ZIndex = order, 5
+	UiTheme.addStroke(row, C.PanelStroke, 1, 0.48)
+	UiTheme.addPadding(row, 10, 5)
+	local lbl = UiTheme.makeLabel(row, title, 12, true, C.TextMain)
+	lbl.Size, lbl.ZIndex = UDim2.new(0, 116, 1, 0), 6; constrainText(lbl, 9, 12)
+	local minus = UiTheme.makeButton(row, "-", C.SteelDark, UDim2.fromOffset(26, 26), 14, 7)
+	minus.Position, minus.ZIndex = UDim2.new(0, 120, 0.5, -13), 6
+	local track = UiTheme.makeButton(row, "", C.SteelDark, UDim2.new(1, -242, 0, 12), 10, 6)
+	track.Position, track.ZIndex = UDim2.new(0, 152, 0.5, -6), 6
 	local fill = UiTheme.makePanel(track, UDim2.fromScale(0.5, 1), nil, C.SlowMoCyan, 0, 6)
-	local plus = UiTheme.makeButton(row, "+", C.PanelBg, UDim2.fromOffset(26, 24), 14, 6); plus.Position = UDim2.new(1, -82, 0.5, -12)
+	fill.ZIndex = 7
+	local plus = UiTheme.makeButton(row, "+", C.SteelDark, UDim2.fromOffset(26, 26), 14, 7)
+	plus.Position, plus.ZIndex = UDim2.new(1, -82, 0.5, -13), 6
 	local valLbl = UiTheme.makeLabel(row, "", 11, true, C.SlowMoCyan)
-	valLbl.Size, valLbl.Position, valLbl.TextXAlignment = UDim2.fromOffset(50, 24), UDim2.new(1, -50, 0.5, -12), Enum.TextXAlignment.Right; constrainText(valLbl, 9, 11)
+	valLbl.Size, valLbl.Position, valLbl.TextXAlignment, valLbl.ZIndex =
+		UDim2.fromOffset(50, 24), UDim2.new(1, -50, 0.5, -12), Enum.TextXAlignment.Right, 6; constrainText(valLbl, 9, 11)
 	local function setClamped(v: number) onSet(math.clamp(math.floor((v - minV) / step + 0.5) * step + minV, minV, maxV)) end
 	table.insert(connections, minus.Activated:Connect(function() setClamped(getVal() - step) end))
 	table.insert(connections, plus.Activated:Connect(function() setClamped(getVal() + step) end))
@@ -169,39 +197,80 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 	btn.Position = UDim2.fromOffset(280, 8); toggleBtn = btn
 	table.insert(connections, btn.Activated:Connect(function() SandboxSettingsUi.SetOpen(not isOpen) end))
 
-	local drawer = UiTheme.makePanel(gui, UDim2.fromOffset(456, 416), UDim2.fromScale(0.5, 0.52), C.PanelBg, 0.06, 14)
+	local drawer = UiTheme.makePanel(gui, UDim2.fromOffset(504, 460), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.1, 14)
 	drawer.Name, drawer.AnchorPoint, drawer.Visible = "SandboxModalDrawer", Vector2.new(0.5, 0.5), false
-	UiTheme.addStroke(drawer, C.SlowMoCyan, 1.8, 0.25); UiTheme.addPadding(drawer, 12, 10)
-	UiTheme.attachResponsiveScale(drawer, connections); drawerPanel = drawer
+	UiTheme.applyGlass(drawer, C.SlowMoCyan, {
+		CornerRadius = 14,
+		StrokeThickness = 1.5,
+		Transparency = 0.12,
+		SheenPeriod = 6.2,
+		TintBottom = false,
+		CornerBolts = true,
+	})
+	UiTheme.addPadding(drawer, 12, 12)
+	drawerPanel = drawer
 
-	local hdr = UiTheme.makeLabel(drawer, "SANDBOX & NPC STUDIO", 15, true, C.SlowMoCyan); hdr.Size = UDim2.new(1, -36, 0, 24); constrainText(hdr, 11, 15)
-	local closeBtn = UiTheme.makeButton(drawer, "X", C.AccentRed, UDim2.fromOffset(26, 26), 12, 7); closeBtn.Position = UDim2.new(1, -26, 0, 0)
+	local scale = Instance.new("UIScale")
+	scale.Parent = drawer
+	local function fitDrawer()
+		local vp = gui.AbsoluteSize
+		if vp.X < 1 or vp.Y < 1 then return end
+		local ratio = math.clamp(math.min((vp.X - 24) / 504, (vp.Y - 20) / 460), 0.52, 1.08)
+		scale.Scale = ratio
+		scale:SetAttribute("ResponsiveScale", ratio)
+	end
+	table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitDrawer))
+	fitDrawer()
+
+	-- Machined header strip
+	local header = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0), C.SteelDark, 0.22, 10)
+	header.ZIndex = 4
+	UiTheme.addStroke(header, C.PanelStroke, 1, 0.45)
+	UiTheme.makePanel(header, UDim2.new(0, 4, 1, -14), UDim2.fromOffset(6, 7), C.SlowMoCyan, 0, 2).ZIndex = 5
+	local slidersIcon = CustomAssetIds.GetIcon("HudIcons", "SandboxSliders")
+	if slidersIcon then
+		UiTheme.makeIcon(header, slidersIcon, UDim2.fromOffset(24, 24), UDim2.fromOffset(16, 10), 5)
+	end
+	local hdr = UiTheme.makeLabel(header, "SANDBOX & NPC STUDIO", 16, true, C.TextMain)
+	hdr.Font, hdr.Position, hdr.Size, hdr.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(46, 0), UDim2.new(1, -96, 1, 0), 5
+	constrainText(hdr, 12, 16)
+
+	local closeBtn = UiTheme.makeButton(header, "×", Color3.fromRGB(48, 32, 40), UDim2.fromOffset(34, 34), 20, 8)
+	closeBtn.Position, closeBtn.TextColor3, closeBtn.ZIndex = UDim2.new(1, -40, 0.5, -17), C.AccentRed, 6
+	local cStroke = closeBtn:FindFirstChildOfClass("UIStroke")
+	if cStroke then cStroke.Color, cStroke.Transparency = C.AccentRed, 0.35 end
 	table.insert(connections, closeBtn.Activated:Connect(function() SandboxSettingsUi.SetOpen(false) end))
 
-	local tabs = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 30), UDim2.fromOffset(0, 32), nil, 1)
-	local tSb = UiTheme.makeButton(tabs, "SANDBOX", C.AccentBlue, UDim2.new(0.5, -4, 1, 0), 12, 8); constrainText(tSb, 10, 12, 4)
-	local tLk = UiTheme.makeButton(tabs, "NPC LOOK", C.PanelLight, UDim2.new(0.5, -4, 1, 0), 12, 8); constrainText(tLk, 10, 12, 4)
-	tLk.Position = UDim2.new(0.5, 4, 0, 0); tabSandboxBtn, tabLookBtn = tSb, tLk
+	-- Segmented tab bar
+	local tabs = UiTheme.makePanel(drawer, UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 52), C.SteelDark, 0.22, 9)
+	tabs.ZIndex = 4; UiTheme.addPadding(tabs, 3, 3)
+	local tSb = UiTheme.makeButton(tabs, "SANDBOX RULES", C.SlowMoCyan, UDim2.new(0.5, -3, 1, 0), 12, 7)
+	tSb.ZIndex = 5; constrainText(tSb, 10, 12, 4)
+	local tLk = UiTheme.makeButton(tabs, "NPC LOOK STUDIO", C.PanelLight, UDim2.new(0.5, -3, 1, 0), 12, 7)
+	tLk.Position, tLk.ZIndex = UDim2.new(0.5, 3, 0, 0), 5; constrainText(tLk, 10, 12, 4)
+	tabSandboxBtn, tabLookBtn = tSb, tLk
 	table.insert(connections, tSb.Activated:Connect(function() activeTab = "Sandbox"; refreshChrome() end))
 	table.insert(connections, tLk.Activated:Connect(function() activeTab = "NpcLook"; refreshChrome() end))
 
 	local sPage = Instance.new("ScrollingFrame")
-	sPage.Size, sPage.Position, sPage.BackgroundTransparency, sPage.BorderSizePixel = UDim2.new(1, 0, 1, -70), UDim2.fromOffset(0, 70), 1, 0
-	sPage.ClipsDescendants, sPage.ScrollingDirection, sPage.ScrollBarImageColor3 = true, Enum.ScrollingDirection.Y, C.PanelStroke
+	sPage.Size, sPage.Position, sPage.BackgroundTransparency, sPage.BorderSizePixel = UDim2.new(1, 0, 1, -96), UDim2.fromOffset(0, 96), 1, 0
+	sPage.ClipsDescendants, sPage.ScrollingDirection, sPage.ScrollBarImageColor3, sPage.ZIndex = true, Enum.ScrollingDirection.Y, C.SlowMoCyan, 4
 	sPage.ScrollBarThickness, sPage.AutomaticCanvasSize, sPage.CanvasSize, sPage.Parent = 4, Enum.AutomaticSize.Y, UDim2.new(), drawer
 	local sList = Instance.new("UIListLayout"); sList.Padding, sList.SortOrder, sList.Parent = UDim.new(0, 6), Enum.SortOrder.LayoutOrder, sPage
 	local sPad = Instance.new("UIPadding"); sPad.PaddingBottom, sPad.Parent = UDim.new(0, 6), sPage
 	sandboxPage = sPage
 
-	-- Consolidated World Quick-Actions bar (moved out of main HUD for a clean screen)
-	local utilRow = UiTheme.makePanel(sPage, UDim2.new(1, -6, 0, 32), nil, C.PanelLight, 0.42, 8)
-	utilRow.LayoutOrder = 0; UiTheme.addPadding(utilRow, 6, 4)
+	-- World Quick-Actions row
+	local utilRow = UiTheme.makePanel(sPage, UDim2.new(1, -6, 0, 36), nil, C.SteelDark, 0.2, 9)
+	utilRow.LayoutOrder, utilRow.ZIndex = 0, 5; UiTheme.addPadding(utilRow, 5, 5)
 	local utilLayout = Instance.new("UIListLayout")
-	utilLayout.FillDirection, utilLayout.Padding, utilLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 6), utilRow
-	local resetStreetBtn = UiTheme.makeButton(utilRow, "Reset Street", C.PanelBg, UDim2.new(1 / 3, -4, 1, 0), 10, 6); constrainText(resetStreetBtn, 8, 10, 2)
-	local resetLabBtn = UiTheme.makeButton(utilRow, "Reset Lab", C.PanelBg, UDim2.new(1 / 3, -4, 1, 0), 10, 6); constrainText(resetLabBtn, 8, 10, 2)
-	local clearStarsBtn = UiTheme.makeButton(utilRow, "Clear ★ [K]", C.SlowMoCyan, UDim2.new(1 / 3, -4, 1, 0), 10, 6)
-	clearStarsBtn.TextColor3 = C.PanelBg; constrainText(clearStarsBtn, 8, 10, 2)
+	utilLayout.FillDirection, utilLayout.Padding, utilLayout.Parent = Enum.FillDirection.Horizontal, UDim.new(0, 5), utilRow
+	local resetStreetBtn = UiTheme.makeButton(utilRow, "RESET STREET", C.PanelLight, UDim2.new(1 / 3, -4, 1, 0), 10, 7)
+	resetStreetBtn.ZIndex = 6; constrainText(resetStreetBtn, 8, 10, 2)
+	local resetLabBtn = UiTheme.makeButton(utilRow, "RESET LAB", C.PanelLight, UDim2.new(1 / 3, -4, 1, 0), 10, 7)
+	resetLabBtn.ZIndex = 6; constrainText(resetLabBtn, 8, 10, 2)
+	local clearStarsBtn = UiTheme.makeButton(utilRow, "CLEAR ★ [K]", C.SlowMoCyan, UDim2.new(1 / 3, -4, 1, 0), 10, 7)
+	clearStarsBtn.TextColor3, clearStarsBtn.ZIndex = C.SteelDark, 6; constrainText(clearStarsBtn, 8, 10, 2)
 	table.insert(connections, resetStreetBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Street") end))
 	table.insert(connections, resetLabBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestWorldReset):FireServer("Lab") end))
 	table.insert(connections, clearStarsBtn.Activated:Connect(function() Remotes.get(Remotes.Names.RequestMissionAction):FireServer("ClearStars") end))
@@ -212,29 +281,29 @@ function SandboxSettingsUi.Init(deps: SandboxSettingsDeps?)
 		player:SetAttribute("ReducedMotion", player:GetAttribute("ReducedMotion") ~= true)
 		refreshAll()
 	end)
-	addToggleRow(sPage, "Auto-Aim", 1, function() return autoAimOn end, function()
+	addToggleRow(sPage, "Auto-Aim", 2, function() return autoAimOn end, function()
 		autoAimOn = not autoAimOn; if depsRef.OnAutoAimChanged then depsRef.OnAutoAimChanged(autoAimOn) end; refreshAll()
 	end)
-	addToggleRow(sPage, "X-Ray Ragdoll [X]", 2, function()
+	addToggleRow(sPage, "X-Ray Ragdoll [X]", 3, function()
 		return if depsRef.IsXRayEnabled then depsRef.IsXRayEnabled() else state.ViolenceStyle == "CyanXRay"
 	end, function()
 		local cur = if depsRef.IsXRayEnabled then depsRef.IsXRayEnabled() else false
 		if depsRef.OnXRayToggled then depsRef.OnXRayToggled(not cur) end
 		refreshAll()
 	end)
-	addPillRow(sPage, "VIOLENCE / BLOOD STYLE", 2, VIOLENCE_OPTS, function() return state.ViolenceStyle end, function(v) fireRule("ViolenceStyle", v) end)
-	addPillRow(sPage, "RAGDOLL COUNT", 3, COUNT_OPTS, function() return state.RagdollCount end, function(v) fireRule("RagdollCount", v) end)
-	addPillRow(sPage, "RAGDOLL HOSTILITY", 4, HOSTILITY_OPTS, function() return state.Hostility end, function(v) fireRule("Hostility", v) end)
-	addToggleRow(sPage, "Wanted Stars", 5, function() return state.WantedEnabled end, function() fireRule("WantedEnabled", not state.WantedEnabled) end)
-	addSliderRow(sPage, "Gravity", 6, 25, 150, 25, "%", function() return state.GravityPercent end, function(v) fireRule("GravityPercent", v) end)
-	addSliderRow(sPage, "Run Speed", 7, 10, 36, 2, "", function() return state.RunSpeed end, function(v) fireRule("RunSpeed", v) end)
-	addToggleRow(sPage, "Gang Friendly Fire", 8, function() return state.GangFriendlyFire end, function() fireRule("GangFriendlyFire", not state.GangFriendlyFire) end)
-	addToggleRow(sPage, "Doctor Mode", 9, function() return doctorActive end, function()
+	addPillRow(sPage, "VIOLENCE / BLOOD STYLE", 4, VIOLENCE_OPTS, function() return state.ViolenceStyle end, function(v) fireRule("ViolenceStyle", v) end)
+	addPillRow(sPage, "RAGDOLL COUNT", 5, COUNT_OPTS, function() return state.RagdollCount end, function(v) fireRule("RagdollCount", v) end)
+	addPillRow(sPage, "RAGDOLL HOSTILITY", 6, HOSTILITY_OPTS, function() return state.Hostility end, function(v) fireRule("Hostility", v) end)
+	addToggleRow(sPage, "Wanted Stars", 7, function() return state.WantedEnabled end, function() fireRule("WantedEnabled", not state.WantedEnabled) end)
+	addSliderRow(sPage, "Gravity", 8, 25, 150, 25, "%", function() return state.GravityPercent end, function(v) fireRule("GravityPercent", v) end)
+	addSliderRow(sPage, "Run Speed", 9, 10, 36, 2, "", function() return state.RunSpeed end, function(v) fireRule("RunSpeed", v) end)
+	addToggleRow(sPage, "Gang Friendly Fire", 10, function() return state.GangFriendlyFire end, function() fireRule("GangFriendlyFire", not state.GangFriendlyFire) end)
+	addToggleRow(sPage, "Doctor Mode", 11, function() return doctorActive end, function()
 		doctorActive = not doctorActive; if depsRef.OnDoctorModeToggled then depsRef.OnDoctorModeToggled(doctorActive) end; refreshAll()
 	end, function(on: boolean) return if on then "DOCTOR MODE: ON" else "DOCTOR MODE: OFF" end)
 
-	local lPage = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -70), UDim2.fromOffset(0, 70), nil, 1)
-	lPage.Visible = false; lookPage = lPage; lookTabHandle = SandboxNpcLookTab.Build(lPage, connections, fireRule)
+	local lPage = UiTheme.makePanel(drawer, UDim2.new(1, 0, 1, -96), UDim2.fromOffset(0, 96), nil, 1)
+	lPage.Visible, lPage.ZIndex = false, 4; lookPage = lPage; lookTabHandle = SandboxNpcLookTab.Build(lPage, connections, fireRule)
 
 	ModalManager.Register(MODAL_ID, { Close = function() applyOpen(false, true) end, IsOpen = function(): boolean return isOpen end, FocusTarget = tSb })
 

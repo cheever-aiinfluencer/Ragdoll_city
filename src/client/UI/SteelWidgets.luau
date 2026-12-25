@@ -43,7 +43,7 @@ function SteelWidgets.makeBadgePill(parent: Instance, text: string, accent: Colo
 	lbl.TextTruncate = Enum.TextTruncate.AtEnd
 	lbl.ZIndex = (zIndex or 2) + 1
 	local tc = Instance.new("UITextSizeConstraint")
-	tc.MinTextSize, tc.MaxTextSize, tc.Parent = 8, 11, lbl
+	tc.MinTextSize, tc.MaxTextSize, tc.Parent = 5, 11, lbl
 	return pill, lbl, stroke
 end
 

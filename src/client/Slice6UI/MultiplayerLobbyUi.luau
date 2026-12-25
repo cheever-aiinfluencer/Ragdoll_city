@@ -143,18 +143,46 @@ function MultiplayerLobbyUi.Init(_deps: any?)
 	-- Opened from CITY [C] -> LOBBY tab (no redundant top-bar pill).
 	topBtn = nil
 
-	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(446, 392), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.05, 14)
+	local modal = UiTheme.makePanel(gui, UDim2.fromOffset(472, 412), UDim2.fromScale(0.5, 0.5), C.PanelBg, 0.1, 14)
 	modal.Name, modal.AnchorPoint, modal.Visible, modal.SelectionGroup = "LobbyModal", Vector2.new(0.5, 0.5), false, true
-	UiTheme.addStroke(modal, C.AccentBlue, 1.8, 0.18); UiTheme.addPadding(modal, 14, 12)
-	UiTheme.attachResponsiveScale(modal, connections); modalFrame = modal
+	UiTheme.applyGlass(modal, C.SlowMoCyan, {
+		CornerRadius = 14,
+		StrokeThickness = 1.5,
+		Transparency = 0.12,
+		SheenPeriod = 6.2,
+		TintBottom = false,
+		CornerBolts = true,
+	})
+	UiTheme.addPadding(modal, 12, 12)
+	modalFrame = modal
 
-	local titleLbl = UiTheme.makeLabel(modal, "MULTIPLAYER LOBBY", 16, true, C.SlowMoCyan)
-	titleLbl.Size = UDim2.new(1, -40, 0, 22); constrainText(titleLbl, 12, 16)
-	local sub = UiTheme.makeLabel(modal, "Choose Public Server or invite friends with a 6-character code", 11, false, C.TextMuted)
-	sub.Position, sub.Size = UDim2.fromOffset(0, 22), UDim2.new(1, -40, 0, 16); constrainText(sub, 9, 12)
+	local scale = Instance.new("UIScale")
+	scale.Parent = modal
+	local function fitModal()
+		local vp = gui.AbsoluteSize
+		if vp.X < 1 or vp.Y < 1 then return end
+		local ratio = math.clamp(math.min((vp.X - 24) / 472, (vp.Y - 20) / 412), 0.52, 1.08)
+		scale.Scale = ratio
+		scale:SetAttribute("ResponsiveScale", ratio)
+	end
+	table.insert(connections, gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fitModal))
+	fitModal()
 
-	local backBtn = UiTheme.makeButton(modal, "← CITY", C.PanelLight, UDim2.fromOffset(68, 26), 11, 7)
-	backBtn.AnchorPoint, backBtn.Position = Vector2.new(1, 0), UDim2.new(1, -36, 0, 2)
+	-- Machined header strip
+	local header = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 44), UDim2.fromOffset(0, 0), C.SteelDark, 0.22, 10)
+	header.ZIndex = 4
+	UiTheme.addStroke(header, C.PanelStroke, 1, 0.45)
+	UiTheme.makePanel(header, UDim2.new(0, 4, 1, -14), UDim2.fromOffset(6, 7), C.SlowMoCyan, 0, 2).ZIndex = 5
+
+	local titleLbl = UiTheme.makeLabel(header, "MULTIPLAYER LOBBY", 15, true, C.TextMain)
+	titleLbl.Font, titleLbl.Position, titleLbl.Size, titleLbl.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(16, 4), UDim2.new(1, -138, 0, 19), 5
+	constrainText(titleLbl, 11, 15)
+	local sub = UiTheme.makeLabel(header, "Public city or 6-char private squad code", 10, false, C.SlowMoCyan)
+	sub.Position, sub.Size, sub.ZIndex = UDim2.fromOffset(16, 24), UDim2.new(1, -138, 0, 14), 5
+	constrainText(sub, 8, 10)
+
+	local backBtn = UiTheme.makeButton(header, "← WORLD", C.PanelLight, UDim2.fromOffset(74, 30), 11, 7)
+	backBtn.AnchorPoint, backBtn.Position, backBtn.ZIndex = Vector2.new(1, 0.5), UDim2.new(1, -44, 0.5, 0), 6
 	table.insert(connections, backBtn.Activated:Connect(function()
 		MultiplayerLobbyUi.SetOpen(false)
 		local clientRoot = if script.Parent then script.Parent.Parent else nil
@@ -166,61 +194,69 @@ function MultiplayerLobbyUi.Init(_deps: any?)
 		end
 	end))
 
-	local closeBtn = UiTheme.makeButton(modal, "X", C.PanelLight, UDim2.fromOffset(30, 30), 13, 8)
-	closeBtn.AnchorPoint, closeBtn.Position = Vector2.new(1, 0), UDim2.fromScale(1, 0)
+	local closeBtn = UiTheme.makeButton(header, "×", Color3.fromRGB(48, 32, 40), UDim2.fromOffset(32, 32), 20, 8)
+	closeBtn.AnchorPoint, closeBtn.Position, closeBtn.TextColor3, closeBtn.ZIndex = Vector2.new(1, 0.5), UDim2.new(1, -6, 0.5, 0), C.AccentRed, 6
+	local cStroke = closeBtn:FindFirstChildOfClass("UIStroke")
+	if cStroke then cStroke.Color, cStroke.Transparency = C.AccentRed, 0.35 end
 	table.insert(connections, closeBtn.Activated:Connect(function() MultiplayerLobbyUi.SetOpen(false) end))
 
-	local modeRow = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 48), nil, 1)
-	local pubBtn = UiTheme.makeButton(modeRow, "Public Server", C.AccentBlue, UDim2.new(0.5, -5, 1, 0), 12, 8)
-	local privBtn = UiTheme.makeButton(modeRow, "Make a Private Lobby", C.PanelLight, UDim2.new(0.5, -5, 1, 0), 12, 8)
-	privBtn.Position = UDim2.new(0.5, 5, 0, 0)
-	UiTheme.addPadding(pubBtn, 6, 2); constrainText(pubBtn, 10, 13)
-	UiTheme.addPadding(privBtn, 6, 2); constrainText(privBtn, 10, 13)
+	local modeRow = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 52), C.SteelDark, 0.22, 9)
+	modeRow.ZIndex = 4; UiTheme.addPadding(modeRow, 3, 3)
+	local pubBtn = UiTheme.makeButton(modeRow, "PUBLIC SERVER", C.SlowMoCyan, UDim2.new(0.5, -3, 1, 0), 12, 7)
+	local privBtn = UiTheme.makeButton(modeRow, "CREATE PRIVATE LOBBY", C.PanelLight, UDim2.new(0.5, -3, 1, 0), 12, 7)
+	privBtn.Position, pubBtn.ZIndex, privBtn.ZIndex = UDim2.new(0.5, 3, 0, 0), 5, 5
+	UiTheme.addPadding(pubBtn, 6, 2); constrainText(pubBtn, 10, 12)
+	UiTheme.addPadding(privBtn, 6, 2); constrainText(privBtn, 10, 12)
 	publicBtn, privateBtn = pubBtn, privBtn
 	table.insert(connections, pubBtn.Activated:Connect(function() fireAction("PublicServer") end))
 	table.insert(connections, privBtn.Activated:Connect(function() fireAction("CreatePrivateLobby") end))
 
-	local codeCard = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 84), UDim2.fromOffset(0, 96), C.PanelLight, 0.12, 10)
-	UiTheme.addStroke(codeCard, C.AccentGold, 1.3, 0.35); UiTheme.addPadding(codeCard, 12, 8)
+	local codeCard = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 82), UDim2.fromOffset(0, 98), C.SteelDark, 0.16, 10)
+	codeCard.ZIndex = 4
+	UiTheme.addStroke(codeCard, C.AccentGold, 1.25, 0.35); UiTheme.addPadding(codeCard, 12, 8)
 	local codeDisplay = Instance.new("TextBox")
-	codeDisplay.Name, codeDisplay.Size, codeDisplay.BackgroundTransparency, codeDisplay.BorderSizePixel = "LobbyCodeDisplay", UDim2.new(1, 0, 0, 28), 1, 0
-	codeDisplay.Font, codeDisplay.Text, codeDisplay.TextColor3, codeDisplay.TextXAlignment = Enum.Font.GothamBold, "PUBLIC SERVER", C.SlowMoCyan, Enum.TextXAlignment.Center
+	codeDisplay.Name, codeDisplay.Size, codeDisplay.BackgroundTransparency, codeDisplay.BorderSizePixel, codeDisplay.ZIndex =
+		"LobbyCodeDisplay", UDim2.new(1, 0, 0, 28), 1, 0, 5
+	codeDisplay.Font, codeDisplay.Text, codeDisplay.TextColor3, codeDisplay.TextXAlignment = Enum.Font.GothamBlack, "PUBLIC SERVER", C.SlowMoCyan, Enum.TextXAlignment.Center
 	codeDisplay.TextEditable, codeDisplay.ClearTextOnFocus, codeDisplay.Selectable = false, false, false
 	codeDisplay.Parent = codeCard; constrainText(codeDisplay, 12, 20)
 	local memLbl = UiTheme.makeLabel(codeCard, "Members: ...", 11, false, C.TextMuted)
-	memLbl.Position, memLbl.Size, memLbl.TextWrapped, memLbl.TextXAlignment = UDim2.fromOffset(0, 32), UDim2.new(1, 0, 0, 34), true, Enum.TextXAlignment.Center
-	constrainText(memLbl, 9, 12)
+	memLbl.Position, memLbl.Size, memLbl.TextWrapped, memLbl.TextXAlignment, memLbl.ZIndex =
+		UDim2.fromOffset(0, 32), UDim2.new(1, 0, 0, 32), true, Enum.TextXAlignment.Center, 5
+	constrainText(memLbl, 9, 11)
 	codeBannerBox, membersLbl = codeDisplay, memLbl
 
-	local joinTitle = UiTheme.makeLabel(modal, "JOIN BY LOBBY CODE", 11, true, C.TextMuted)
-	joinTitle.Position, joinTitle.Size = UDim2.fromOffset(0, 190), UDim2.new(1, 0, 0, 16); constrainText(joinTitle, 9, 11)
+	local joinTitle = UiTheme.makeLabel(modal, "JOIN BY LOBBY CODE", 10, true, C.TextMuted)
+	joinTitle.Position, joinTitle.Size, joinTitle.ZIndex = UDim2.fromOffset(2, 188), UDim2.new(1, 0, 0, 16), 5; constrainText(joinTitle, 9, 10)
 
-	local joinRow = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 208), nil, 1)
+	local joinRow = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 38), UDim2.fromOffset(0, 206), nil, 1)
+	joinRow.ZIndex = 4
 	local box = Instance.new("TextBox")
-	box.Name, box.Size = "LobbyCodeInput", UDim2.new(1, -98, 1, 0)
-	box.BackgroundColor3, box.TextColor3, box.PlaceholderColor3 = C.PillBg, C.TextMain, C.TextMuted
+	box.Name, box.Size, box.ZIndex = "LobbyCodeInput", UDim2.new(1, -98, 1, 0), 5
+	box.BackgroundColor3, box.TextColor3, box.PlaceholderColor3 = C.SteelDark, C.TextMain, C.TextMuted
 	box.Font, box.TextSize, box.Text, box.PlaceholderText = Enum.Font.GothamBold, 14, "", "ENTER 6-CHAR CODE"
 	box.ClearTextOnFocus, box.BorderSizePixel = false, 0
-	UiTheme.addCorner(box, 8); UiTheme.addStroke(box, C.PanelStroke, 1.2, 0.25); UiTheme.addPadding(box, 8, 2); constrainText(box, 11, 14)
+	UiTheme.addCorner(box, 8); UiTheme.addStroke(box, C.PanelStroke, 1.2, 0.35); UiTheme.addPadding(box, 10, 2); constrainText(box, 11, 14)
 	box.Parent = joinRow; codeBox = box
 	table.insert(connections, box.FocusLost:Connect(function(enterPressed: boolean) if enterPressed then submitJoinCode() end end))
 
 	local joinBtn = UiTheme.makeButton(joinRow, "JOIN", C.AccentGold, UDim2.fromOffset(90, 38), 13, 8)
-	joinBtn.AnchorPoint, joinBtn.Position, joinBtn.TextColor3 = Vector2.new(1, 0), UDim2.fromScale(1, 0), C.PanelBg
+	joinBtn.AnchorPoint, joinBtn.Position, joinBtn.TextColor3, joinBtn.ZIndex = Vector2.new(1, 0), UDim2.fromScale(1, 0), C.SteelDark, 5
 	UiTheme.addPadding(joinBtn, 6, 2); constrainText(joinBtn, 11, 14)
 	table.insert(connections, joinBtn.Activated:Connect(submitJoinCode))
 
-	local pvpTitle = UiTheme.makeLabel(modal, "PvP PROTECTION & SAFE SHIELD", 11, true, C.TextMuted)
-	pvpTitle.Position, pvpTitle.Size = UDim2.fromOffset(0, 258), UDim2.new(1, 0, 0, 16); constrainText(pvpTitle, 9, 11)
+	local pvpTitle = UiTheme.makeLabel(modal, "PVP PROTECTION & SAFE SHIELD", 10, true, C.TextMuted)
+	pvpTitle.Position, pvpTitle.Size, pvpTitle.ZIndex = UDim2.fromOffset(2, 254), UDim2.new(1, 0, 0, 16), 5; constrainText(pvpTitle, 9, 10)
 
-	local sBadge = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 34), UDim2.fromOffset(0, 276), C.PanelLight, 0.1, 8)
-	UiTheme.addStroke(sBadge, C.SlowMoCyan, 1.3, 0.25); UiTheme.addPadding(sBadge, 8, 2)
+	local sBadge = UiTheme.makePanel(modal, UDim2.new(1, 0, 0, 36), UDim2.fromOffset(0, 272), C.SteelDark, 0.14, 9)
+	sBadge.ZIndex = 4
+	UiTheme.addStroke(sBadge, C.SlowMoCyan, 1.2, 0.3); UiTheme.addPadding(sBadge, 8, 2)
 	local sLbl = UiTheme.makeLabel(sBadge, "SAFE SHIELD: 3:00", 12, true, C.SlowMoCyan)
-	sLbl.Size, sLbl.TextXAlignment = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center; constrainText(sLbl, 10, 13)
+	sLbl.Size, sLbl.TextXAlignment, sLbl.ZIndex = UDim2.fromScale(1, 1), Enum.TextXAlignment.Center, 5; constrainText(sLbl, 10, 13)
 	shieldBadge, shieldLbl = sBadge, sLbl
 
-	local togglePvpBtn = UiTheme.makeButton(modal, "PvP: OFF (Passive)", C.ToastReward, UDim2.new(1, 0, 0, 40), 13, 8)
-	togglePvpBtn.Position = UDim2.fromOffset(0, 318); UiTheme.addPadding(togglePvpBtn, 8, 2); constrainText(togglePvpBtn, 11, 14)
+	local togglePvpBtn = UiTheme.makeButton(modal, "PvP: OFF (Passive)", C.ToastReward, UDim2.new(1, 0, 0, 42), 13, 9)
+	togglePvpBtn.Position, togglePvpBtn.ZIndex = UDim2.fromOffset(0, 316), 5; UiTheme.addPadding(togglePvpBtn, 8, 2); constrainText(togglePvpBtn, 11, 14)
 	pvpBtn = togglePvpBtn
 	table.insert(connections, togglePvpBtn.Activated:Connect(function() fireAction("TogglePvP") end))
 

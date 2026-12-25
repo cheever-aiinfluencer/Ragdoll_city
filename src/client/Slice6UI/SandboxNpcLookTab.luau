@@ -69,11 +69,12 @@ local function setSelected(btn: TextButton, selected: boolean, fillSelected: Col
 end
 
 local function makeSection(parent: Instance, title: string, height: number, order: number): Frame
-	local box = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, height), nil, C.PanelLight, 0.45, 8)
-	box.LayoutOrder = order
+	local box = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, height), nil, C.PanelLight, 0.24, 9)
+	box.LayoutOrder, box.ZIndex = order, 5
+	UiTheme.addStroke(box, C.PanelStroke, 1, 0.48)
 	UiTheme.addPadding(box, 8, 5)
-	local lbl = UiTheme.makeLabel(box, title, 11, true, C.TextMuted)
-	lbl.Size = UDim2.new(1, 0, 0, 14)
+	local lbl = UiTheme.makeLabel(box, title, 10, true, C.TextMuted)
+	lbl.Size, lbl.ZIndex = UDim2.new(1, 0, 0, 14), 6
 	constrainText(lbl, 9, 11)
 	return box
 end
@@ -83,16 +84,19 @@ function SandboxNpcLookTab.Build(
 	connections: { RBXScriptConnection },
 	onRuleChange: (ruleKey: string, value: any) -> ()
 ): NpcLookTabHandle
-	-- Left Live Preview Card
-	local preview = UiTheme.makePanel(parent, UDim2.new(0, 134, 1, 0), UDim2.fromOffset(0, 0), C.PillBg, 0.14, 10)
-	UiTheme.addStroke(preview, C.PanelStroke, 1.4, 0.25)
+	-- Left Live Preview Chamber
+	local preview = UiTheme.makePanel(parent, UDim2.new(0, 142, 1, 0), UDim2.fromOffset(0, 0), C.SteelDark, 0.14, 11)
+	preview.ZIndex = 5
+	UiTheme.addStroke(preview, C.SlowMoCyan, 1.25, 0.36)
 	UiTheme.addPadding(preview, 8, 8)
 
-	local pvTitle = UiTheme.makeLabel(preview, "LIVE PREVIEW", 10, true, C.SlowMoCyan)
-	pvTitle.Size, pvTitle.TextXAlignment = UDim2.new(1, 0, 0, 14), Enum.TextXAlignment.Center
+	local pvTitle = UiTheme.makeLabel(preview, "SPECIMEN PREVIEW", 10, true, C.SlowMoCyan)
+	pvTitle.Size, pvTitle.TextXAlignment, pvTitle.ZIndex = UDim2.new(1, 0, 0, 14), Enum.TextXAlignment.Center, 6
 	constrainText(pvTitle, 8, 10)
 
-	local stage = UiTheme.makePanel(preview, UDim2.new(1, 0, 0, 184), UDim2.fromOffset(0, 20), C.PanelBg, 0.35, 8)
+	local stage = UiTheme.makePanel(preview, UDim2.new(1, 0, 0, 184), UDim2.fromOffset(0, 20), C.PanelBg, 0.25, 8)
+	stage.ZIndex = 6
+	UiTheme.addStroke(stage, C.PanelStroke, 1, 0.5)
 	local head = UiTheme.makePanel(stage, UDim2.fromOffset(36, 36), UDim2.new(0.5, 0, 0, 12), Color3.fromRGB(238, 240, 244), 0, 9)
 	head.AnchorPoint = Vector2.new(0.5, 0)
 	local faceLbl = UiTheme.makeLabel(head, ":)", 14, true, Color3.fromRGB(26, 30, 38))
@@ -125,7 +129,8 @@ function SandboxNpcLookTab.Build(
 	constrainText(bloodLbl, 9, 11)
 
 	-- Right Selector Column
-	local controls = UiTheme.makePanel(parent, UDim2.new(1, -142, 1, 0), UDim2.fromOffset(142, 0), nil, 1)
+	local controls = UiTheme.makePanel(parent, UDim2.new(1, -150, 1, 0), UDim2.fromOffset(150, 0), nil, 1)
+	controls.ZIndex = 5
 	local list = Instance.new("UIListLayout")
 	list.Padding, list.SortOrder, list.Parent = UDim.new(0, 7), Enum.SortOrder.LayoutOrder, controls
 

@@ -1,22 +1,23 @@
 --!strict
+-- Quick-access facilities and instant city spawners row inside the World & City Ops drawer.
+
 local Drawer = require(script.Parent.WorldDrawer)
 local C = require(script.Parent.Parent.UI.UiTheme).Colors
 local Remotes = require(game.ReplicatedStorage.Shared.Remotes)
 
 return function(body: Frame, connections: { RBXScriptConnection }, close: () -> ())
-	local tools = Drawer.row(body, 56)
-	local labBtn = Drawer.action(tools, "LAB", Color3.fromRGB(85, 57, 149), "LabFlask")
-	local buildBtn = Drawer.action(tools, "BUILD", Color3.fromRGB(25, 87, 125), "BuildWrench")
-	local garageBtn = Drawer.action(tools, "GARAGE", Color3.fromRGB(130, 76, 24), "GarageKey")
-	local homeBtn = Drawer.action(tools, "HOME", Color3.fromRGB(20, 105, 85), "Safehouse")
-	local spawns = Drawer.row(body, 109)
+	local tools = Drawer.row(body, 70)
+	local labBtn = Drawer.action(tools, "BIO-LAB", C.AccentPurple, "LabFlask")
+	local buildBtn = Drawer.action(tools, "WORKBENCH", C.SlowMoCyan, "BuildWrench")
+	local garageBtn = Drawer.action(tools, "GARAGE", C.AccentOrange, "GarageKey")
+	local homeBtn = Drawer.action(tools, "SAFEHOUSE", C.CashGreen, "Safehouse")
+
+	local spawns = Drawer.row(body, 116)
 	local npcBtn = Drawer.action(spawns, "+ NPC", C.CashGreen, "SpawnRagdoll")
-	local copBtn = Drawer.action(spawns, "+ COP", C.SlowMoCyan, "PoliceBadge")
-	local carBtn = Drawer.action(spawns, "+ CAR", C.AccentOrange, "GarageKey")
-	local clearBtn = Drawer.action(spawns, "CLEAR", C.AccentGold, "WantedStar")
-	for _, button in { npcBtn, copBtn, carBtn, clearBtn } do
-		button.TextColor3 = C.PanelBg
-	end
+	local copBtn = Drawer.action(spawns, "+ COP", C.AccentBlue, "PoliceBadge")
+	local carBtn = Drawer.action(spawns, "+ CAR", C.AccentGold, "GarageKey")
+	local clearBtn = Drawer.action(spawns, "CLEAR ★", C.AccentRed, "WantedStar")
+
 	local clientRoot = if script.Parent then script.Parent.Parent else nil
 	table.insert(
 		connections,

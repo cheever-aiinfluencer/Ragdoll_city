@@ -211,75 +211,76 @@ function MissionAndPerksUi.Init()
 	stackLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	stackLayout.Parent = stack
 
-	-- 1. Blue Kevlar Body Armor Shield Bar
-	local aPanel = UiTheme.makePanel(stack, UDim2.fromOffset(252, 24), nil, ARMOR_BG, 0.12, 8)
+	-- 1. Machined Steel-Glass Blue Kevlar Body Armor Shield Bar
+	local aPanel = UiTheme.makePanel(stack, UDim2.fromOffset(252, 26), nil, ARMOR_BG, 0.14, 9)
 	aPanel.Name = "KevlarArmorBar"
 	aPanel.LayoutOrder = 1
 	aPanel.Visible = false
 	aPanel.ClipsDescendants = true
-	UiTheme.addStroke(aPanel, ARMOR_BLUE, 1.5, 0.2)
+	UiTheme.applyGlass(aPanel, ARMOR_BLUE, { CornerRadius = 9, StrokeThickness = 1.4, Transparency = 0.16, SheenPeriod = 5.4 })
 	armorPanel = aPanel
 
-	local aFill = UiTheme.makePanel(aPanel, UDim2.fromScale(1, 1), nil, ARMOR_BLUE, 0.22, 6)
-	aFill.Name = "Fill"
+	local aFill = UiTheme.makePanel(aPanel, UDim2.fromScale(1, 1), nil, ARMOR_BLUE, 0.25, 7)
+	aFill.Name, aFill.ZIndex = "Fill", 4
 	armorFill = aFill
 
 	local aLbl = UiTheme.makeLabel(aPanel, "KEVLAR ARMOR  100 / 100", 11, true, Color3.fromRGB(240, 248, 255))
 	aLbl.Size = UDim2.fromScale(1, 1)
 	aLbl.TextXAlignment = Enum.TextXAlignment.Center
-	aLbl.ZIndex = 2
+	aLbl.ZIndex = 6
 	armorLabel = aLbl
 	local armorIconId = CustomAssetIds.GetIcon("HudIcons", "Armor")
 	if armorIconId then
-		local aIcon = UiTheme.makeIcon(aPanel, armorIconId, UDim2.fromOffset(18, 18), UDim2.new(0, 6, 0.5, 0), 2)
+		local aIcon = UiTheme.makeIcon(aPanel, armorIconId, UDim2.fromOffset(18, 18), UDim2.new(0, 6, 0.5, 0), 6)
 		aIcon.Name = "ArmorIcon"
 		aIcon.AnchorPoint = Vector2.new(0, 0.5)
 	end
 
-	-- 2. GTA Mission Card (auto-hides once all 6 missions are complete)
-	local mCard = UiTheme.makePanel(stack, UDim2.fromOffset(252, 78), nil, C.PanelBg, 0.1, 10)
+	-- 2. Machined Steel-Glass GTA Mission Card (auto-hides once all 6 missions are complete)
+	local mCard = UiTheme.makePanel(stack, UDim2.fromOffset(252, 82), nil, C.PanelBg, 0.14, 11)
 	mCard.Name = "GtaMissionCard"
 	mCard.LayoutOrder = 2
 	missionCard = mCard
-	UiTheme.addStroke(mCard, C.AccentGold, 1.5, 0.28)
-	UiTheme.addPadding(mCard, 10, 7)
+	UiTheme.applyGlass(mCard, C.AccentGold, { CornerRadius = 11, StrokeThickness = 1.4, Transparency = 0.16, SheenPeriod = 6.0 })
+	UiTheme.addPadding(mCard, 10, 8)
 
 	local accent = UiTheme.makePanel(mCard, UDim2.new(0, 3, 1, 0), nil, C.AccentGold, 0, 2)
-	accent.Name = "GoldStripe"
+	accent.Name, accent.ZIndex = "GoldStripe", 5
 
 	local missionIconId = CustomAssetIds.GetIcon("HudIcons", "Mission")
 	local hdrOffsetX = 8
 	if missionIconId then
-		local mIcon = UiTheme.makeIcon(mCard, missionIconId, UDim2.fromOffset(16, 16), UDim2.fromOffset(8, 0))
+		local mIcon = UiTheme.makeIcon(mCard, missionIconId, UDim2.fromOffset(16, 16), UDim2.fromOffset(8, 0), 5)
 		mIcon.Name = "MissionIcon"
 		hdrOffsetX = 28
 	end
 	local hdr = UiTheme.makeLabel(mCard, "MISSION 1/6 · BOOST A RIDE", 11, true, C.AccentGold)
-	hdr.Position = UDim2.fromOffset(hdrOffsetX, 0)
+	hdr.Position, hdr.ZIndex = UDim2.fromOffset(hdrOffsetX, 0), 5
 	hdr.Size = UDim2.new(1, -(42 + hdrOffsetX), 0, 16)
 	hdr.TextTruncate = Enum.TextTruncate.AtEnd
 	missionHeader = hdr
 
 	local pText = UiTheme.makeLabel(mCard, "0/1", 10, true, C.SlowMoCyan)
 	pText.AnchorPoint = Vector2.new(1, 0)
-	pText.Position = UDim2.fromScale(1, 0)
+	pText.Position, pText.ZIndex = UDim2.fromScale(1, 0), 5
 	pText.Size = UDim2.fromOffset(40, 16)
 	pText.TextXAlignment = Enum.TextXAlignment.Right
 	missionProgText = pText
 
 	local obj = UiTheme.makeLabel(mCard, "Steal & drive any car in the city", 11, false, C.TextMain)
-	obj.Position = UDim2.fromOffset(8, 17)
+	obj.Position, obj.ZIndex = UDim2.fromOffset(8, 18), 5
 	obj.Size = UDim2.new(1, -8, 0, 16)
 	obj.TextTruncate = Enum.TextTruncate.AtEnd
 	missionObj = obj
 
-	local barBg = UiTheme.makePanel(mCard, UDim2.new(1, -8, 0, 6), UDim2.fromOffset(8, 36), C.PanelLight, 0.1, 3)
-	barBg.ClipsDescendants = true
+	local barBg = UiTheme.makePanel(mCard, UDim2.new(1, -8, 0, 7), UDim2.fromOffset(8, 38), C.SteelDark, 0.1, 3)
+	barBg.ClipsDescendants, barBg.ZIndex = true, 5
 	local barFill = UiTheme.makePanel(barBg, UDim2.fromScale(0, 1), nil, C.AccentGold, 0, 3)
+	barFill.ZIndex = 6
 	missionProgFill = barFill
 
 	local rew = UiTheme.makeLabel(mCard, "+$350 · Personal Garage & Muscle Car", 10, true, C.CashGreen)
-	rew.Position = UDim2.fromOffset(8, 46)
+	rew.Position, rew.ZIndex = UDim2.fromOffset(8, 49), 5
 	rew.Size = UDim2.new(1, -8, 0, 16)
 	rew.TextTruncate = Enum.TextTruncate.AtEnd
 	missionReward = rew

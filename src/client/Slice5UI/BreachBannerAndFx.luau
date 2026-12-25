@@ -168,39 +168,37 @@ function BreachBannerAndFx.Init(parentGui: ScreenGui)
 	initialized = true
 
 	-- Top-center Breach banner sits cleanly at Y=58 BELOW the top nav pills (Y=10..44) with zero overlap.
-	local frame = UiTheme.makePanel(parentGui, UDim2.fromOffset(336, 34), UDim2.new(0.5, 0, 0, 58), UiTheme.Colors.PanelBg, 0.08, 10)
+	local frame = UiTheme.makePanel(parentGui, UDim2.fromOffset(336, 34), UDim2.new(0.5, 0, 0, 58), UiTheme.Colors.PanelBg, 0.14, 10)
 	frame.Name, frame.AnchorPoint, frame.Visible = "LiveEventBanner", Vector2.new(0.5, 0), false
+	UiTheme.applyGlass(frame, activeColor, { CornerRadius = 10, StrokeThickness = 1.6, Transparency = 0.14, SheenPeriod = 4.5 })
 	UiTheme.attachResponsiveScale(frame, connections)
 
-	local stroke = Instance.new("UIStroke")
-	stroke.Color, stroke.Thickness, stroke.Transparency, stroke.ApplyStrokeMode = activeColor, 2, 0.15, Enum.ApplyStrokeMode.Border
-	stroke.Parent = frame
+	local stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
 
-	local badge = UiTheme.makeLabel(frame, "BREACH", 10, true, UiTheme.Colors.PanelBg)
-	badge.Size, badge.Position = UDim2.fromOffset(82, 22), UDim2.fromOffset(8, 6)
+	local badge = UiTheme.makeLabel(frame, "BREACH", 10, true, UiTheme.Colors.SteelDark)
+	badge.Size, badge.Position, badge.ZIndex = UDim2.fromOffset(82, 22), UDim2.fromOffset(8, 6), 5
 	badge.BackgroundTransparency, badge.BackgroundColor3, badge.TextXAlignment = 0, activeColor, Enum.TextXAlignment.Center
 	UiTheme.addCorner(badge, 6); constrainText(badge, 9, 11)
 
 	local lbl = UiTheme.makeLabel(frame, "", 13, true, UiTheme.Colors.TextMain)
-	lbl.Size, lbl.Position, lbl.TextTruncate = UDim2.new(1, -102, 1, 0), UDim2.fromOffset(96, 0), Enum.TextTruncate.AtEnd
+	lbl.Size, lbl.Position, lbl.ZIndex, lbl.TextTruncate = UDim2.new(1, -102, 1, 0), UDim2.fromOffset(96, 0), 5, Enum.TextTruncate.AtEnd
 	constrainText(lbl, 10, 13)
 
 	-- Compact Co-op countdown pill sits at Y=58 alone, or Y=98 below the Breach banner when both are active.
-	local cFrame = UiTheme.makePanel(parentGui, UDim2.fromOffset(316, 30), UDim2.new(0.5, 0, 0, 58), UiTheme.Colors.PanelBg, 0.1, 10)
+	local cFrame = UiTheme.makePanel(parentGui, UDim2.fromOffset(316, 30), UDim2.new(0.5, 0, 0, 58), UiTheme.Colors.PanelBg, 0.14, 10)
 	cFrame.Name, cFrame.AnchorPoint, cFrame.Visible = "CoopCountdownPill", Vector2.new(0.5, 0), false
+	UiTheme.applyGlass(cFrame, UiTheme.Colors.AccentGold, { CornerRadius = 10, StrokeThickness = 1.4, Transparency = 0.14, SheenPeriod = 5.0 })
 	UiTheme.attachResponsiveScale(cFrame, connections)
 
-	local cStroke = Instance.new("UIStroke")
-	cStroke.Color, cStroke.Thickness, cStroke.Transparency, cStroke.ApplyStrokeMode = UiTheme.Colors.AccentGold, 1.6, 0.18, Enum.ApplyStrokeMode.Border
-	cStroke.Parent = cFrame
+	local cStroke = cFrame:FindFirstChildOfClass("UIStroke") :: UIStroke
 
-	local cBadge = UiTheme.makeLabel(cFrame, "60s SCORE", 10, true, UiTheme.Colors.PanelBg)
-	cBadge.Size, cBadge.Position = UDim2.fromOffset(86, 20), UDim2.fromOffset(6, 5)
+	local cBadge = UiTheme.makeLabel(cFrame, "60s SCORE", 10, true, UiTheme.Colors.SteelDark)
+	cBadge.Size, cBadge.Position, cBadge.ZIndex = UDim2.fromOffset(86, 20), UDim2.fromOffset(6, 5), 5
 	cBadge.BackgroundTransparency, cBadge.BackgroundColor3, cBadge.TextXAlignment = 0, UiTheme.Colors.AccentGold, Enum.TextXAlignment.Center
 	UiTheme.addCorner(cBadge, 6); constrainText(cBadge, 8, 10)
 
 	local cLbl = UiTheme.makeLabel(cFrame, "", 12, true, UiTheme.Colors.TextMain)
-	cLbl.Size, cLbl.Position, cLbl.TextTruncate = UDim2.new(1, -102, 1, 0), UDim2.fromOffset(98, 0), Enum.TextTruncate.AtEnd
+	cLbl.Size, cLbl.Position, cLbl.ZIndex, cLbl.TextTruncate = UDim2.new(1, -102, 1, 0), UDim2.fromOffset(98, 0), 5, Enum.TextTruncate.AtEnd
 	constrainText(cLbl, 10, 12)
 
 	bannerFrame, bannerStroke, badgeLabel, textLabel = frame, stroke, badge, lbl
