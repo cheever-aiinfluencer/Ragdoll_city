@@ -29,7 +29,7 @@ local MeleeService = {}
 local deps: MeleeDeps = {}
 local initialized = false
 local lastPunchAt: { [Player]: number }, lastShoveAt: { [Player]: number } = {}, {}
-local lastDodgeAt: { [Player]: number }, comboStep: { [Player]: number }, comboAt: { [Player]: number } = {}, {}, {}
+local lastDodgeAt: { [Player]: number }, lastParryArmAt: { [Player]: number }, comboStep: { [Player]: number }, comboAt: { [Player]: number } = {}, {}, {}, {}
 local activeDebris: { BasePart } = {}
 
 local LIMB_MAP: { [string]: Types.LimbId } = {
@@ -217,6 +217,10 @@ local function onRequestMelee(player: Player, action: unknown, arg2: unknown)
 	local now = os.clock()
 	if action == "BlockStart" then
 		player:SetAttribute("IsBlocking", true); player:SetAttribute("BlockStartedAt", now)
+		if now - (lastParryArmAt[player] or 0) >= 0.62 then
+			lastParryArmAt[player] = now
+			player:SetAttribute("ParryUntil", now + 0.58)
+		end
 		if player.Character then player.Character:SetAttribute("PlayerCombatPose", "Block") end
 		return
 	elseif action == "BlockEnd" then
@@ -314,7 +318,7 @@ function MeleeService.Init(serviceDeps: MeleeDeps?)
 	deps = serviceDeps or {}
 	Remotes.get(Remotes.Names.RequestMelee).OnServerEvent:Connect(onRequestMelee)
 	Players.PlayerRemoving:Connect(function(player: Player)
-		lastPunchAt[player], lastShoveAt[player], lastDodgeAt[player], comboStep[player], comboAt[player] = nil, nil, nil, nil, nil
+		lastPunchAt[player], lastShoveAt[player], lastDodgeAt[player], lastParryArmAt[player], comboStep[player], comboAt[player] = nil, nil, nil, nil, nil, nil
 	end)
 end
 return MeleeService

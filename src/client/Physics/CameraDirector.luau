@@ -12,6 +12,7 @@ local base, lastWritten = 70, 70
 local slowActive, slowFrom, slowDepth, slowStart = false, 0, 0, 0
 local pulseStart, amplitude, side = -math.huge, 0, 0
 local shakeStart, shakeDur, shakeMag = -math.huge, 0.25, 0
+local parryAt, recoil, lastDomino = -math.huge, 0, -math.huge
 local shoulder, ranged, gun = 0, false, false
 local held: InputObject? = nil
 local params = RaycastParams.new()
@@ -70,6 +71,20 @@ function Director.shake(intensity: number, duration: number?, fovPunch: number?)
 	end
 end
 
+function Director.parry(direction: Vector3)
+	local cam = workspace.CurrentCamera
+	if not cam or not View.allowMotion() then return end
+	parryAt = os.clock()
+	recoil = -cam.CFrame.RightVector:Dot(direction) * 0.14
+	if not Director.isPunching() then pulseStart, amplitude = parryAt, 2.6 end
+end
+
+function Director.domino()
+	local now = os.clock()
+	if now - lastDomino < 0.2 or not View.allowMotion() then return end
+	lastDomino = now
+end
+
 local function translate(cam: Camera, offset: number)
 	if math.abs(offset) < 0.001 then return end
 	local cf = cam.CFrame
@@ -95,6 +110,7 @@ local function render(dt: number)
 	if cam.FieldOfView ~= lastWritten then base, lastWritten = cam.FieldOfView, cam.FieldOfView end
 	local allowed = View.allowMotion() and cam.CameraType == Enum.CameraType.Custom
 	if not allowed then
+		parryAt, lastDomino, shakeMag = -math.huge, -math.huge, 0
 		held, amplitude, slowDepth, slowFrom = nil, 0, 0, 0
 		slowStart = os.clock()
 		if not View.allowMotion(true) or cam.CameraType ~= Enum.CameraType.Custom then shoulder = 0 end
@@ -105,6 +121,7 @@ local function render(dt: number)
 	slowDepth = goal + (slowFrom - goal) * (1 - t)^2
 	local age, heavy = now - pulseStart, amplitude > 2
 	local attack, release = if heavy then 0.07 else 0.065, if heavy then 0.28 else 0.19
+	if pulseStart == parryAt then attack, release = 0.045, 0.15 end
 	local pulse = if age < attack then 1 - (1 - age / attack)^2 else math.max(0, 1 - (age - attack) / release)^2
 	local fov = math.clamp(base - slowDepth - amplitude * pulse, 1, 120)
 	if math.abs(fov - lastWritten) > 0.0001 then
@@ -124,8 +141,21 @@ local function render(dt: number)
 		rPitch = math.sin(sAge * 51 + 0.6) * math.rad(math.min(3.8, shakeMag * 1.45)) * decay
 		rRoll = math.cos(sAge * 66 + 2.1) * math.rad(math.min(4.6, shakeMag * 1.85)) * decay
 	end
+	-- The first three pins may fall before the larger throw shake has finished.
+	local thump = (now - lastDomino) / 0.14
+	if allowed and thump < 1 then
+		local wave = math.sin(2 * math.pi * thump) * (1 - thump)
+		sY -= 0.095 * wave
+		rPitch -= math.rad(0.35) * wave
+	end
+	local elapsed = now - parryAt
+	if allowed and elapsed < 0.125 then
+		local snap = math.sin(math.pi * elapsed / 0.125)
+		sX += recoil * snap
+		rPitch += math.rad(0.55) * snap
+	end
 	translate(cam, shoulder + kick + sX)
-	if math.abs(sY) > 0.001 or math.abs(rRoll) > 0.0001 then
+	if math.abs(sY) > 0.001 or math.abs(rPitch) > 0.0001 or math.abs(rRoll) > 0.0001 then
 		local cf = cam.CFrame
 		cam.CFrame = (cf + cf.UpVector * sY) * CFrame.Angles(rPitch, 0, rRoll)
 	end
@@ -134,6 +164,7 @@ end
 function Director.init()
 	local function reset(character: Model?)
 		held, shoulder, amplitude = nil, 0, 0
+		parryAt, lastDomino, shakeMag = -math.huge, -math.huge, 0
 		params.FilterDescendantsInstances = if character then { character } else {}
 	end
 	reset(player.Character)

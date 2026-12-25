@@ -42,6 +42,15 @@ function NpcGunfire.CanShoot(model: Model): boolean
 	return NpcGunfire.GetProfile(model) ~= nil
 end
 
+local PARRY_WINDOW_SEC = 0.55
+
+local function fireToyFx(kind: string, pos: Vector3, dir: Vector3, extra: any)
+	local rs: any = ReplicatedStorage
+	local rf = if type(rs.FindFirstChild) == "function" then rs:FindFirstChild("RagdollRemotes") else nil
+	local ev = if rf then rf:FindFirstChild("ToyFxEvent") else nil
+	if ev and ev:IsA("RemoteEvent") then ev:FireAllClients(kind, pos, dir, extra) end
+end
+
 local function spawnTracer(fromPos: Vector3, toPos: Vector3, col: Color3, pitch: number, vol: number)
 	local delta = toPos - fromPos
 	local dist = delta.Magnitude
@@ -100,7 +109,29 @@ local function fireSingleShot(
 
 	local hitPlayer = Players:GetPlayerFromCharacter(hitModel)
 	if hitPlayer then
+		local now = os.clock()
+		local dodgeUntil = hitPlayer:GetAttribute("DodgeUntil")
+		if type(dodgeUntil) == "number" and dodgeUntil > now then
+			fireToyFx("FighterDodge", hit.Position, -dir, { Actor = hitModel, Evaded = true })
+			return
+		end
+		local isBlocking = hitPlayer:GetAttribute("IsBlocking") == true
+		local bStart = hitPlayer:GetAttribute("BlockStartedAt")
+		local parryUntil = hitPlayer:GetAttribute("ParryUntil")
+		local timedParry = (type(parryUntil) == "number" and parryUntil > now)
+			or (isBlocking and type(bStart) == "number" and bStart <= now and (now - bStart) <= PARRY_WINDOW_SEC)
+		if timedParry then
+			-- Anime bullet deflect! Zero damage, spark burst + glowing ricochet back away from player.
+			fireToyFx("FighterParry", hit.Position, -dir, { Actor = hitModel, TimedParry = true })
+			local deflectDir = (-dir + Vector3.new((math.random() - 0.5) * 0.35, 0.22, (math.random() - 0.5) * 0.35)).Unit
+			spawnTracer(hit.Position, hit.Position + deflectDir * 24, Color3.fromRGB(110, 245, 255), 1.68, 0.46)
+			return
+		end
 		local dmg = prof.Damage
+		if isBlocking then
+			fireToyFx("FighterBlock", hit.Position, -dir, { Actor = hitModel })
+			dmg = math.max(1, math.floor(dmg * 0.4))
+		end
 		local armor = hitModel:GetAttribute("BodyArmor")
 		if typeof(armor) == "number" and armor > 0 then
 			local absorbed = math.min(armor, dmg)

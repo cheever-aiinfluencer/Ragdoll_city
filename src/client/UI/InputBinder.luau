@@ -78,9 +78,37 @@ local function stopBlockHold()
 	if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.SetBlocking then deps.PlayerMeleeAnim.SetBlocking(false) end
 	Remotes.get(Remotes.Names.RequestMelee):FireServer("BlockEnd")
 end
+local function faceNearestThreat()
+	local lp = Players.LocalPlayer
+	local ch = if lp then lp.Character else nil
+	local hrp = if ch then ch:FindFirstChild("HumanoidRootPart") else nil
+	local hum = if ch then ch:FindFirstChildOfClass("Humanoid") else nil
+	if not (hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 and not hum.Sit) then return end
+	local dummies = Workspace:FindFirstChild("Dummies")
+	local bestPos: Vector3?, bestScore = nil, math.huge
+	if dummies then
+		for _, m in dummies:GetChildren() do
+			if not m:IsA("Model") or m:GetAttribute("IsRagdolled") == true or m:GetAttribute("IsKnockedOut") == true then continue end
+			local dRoot = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+			local dHum = m:FindFirstChildOfClass("Humanoid")
+			if not (dRoot and dRoot:IsA("BasePart") and dHum and dHum.Health > 0) then continue end
+			local dist = (dRoot.Position - hrp.Position).Magnitude
+			local winding = m:GetAttribute("NpcAttackState") == "Windup" or m:GetAttribute("NpcAttackState") == "Strike"
+			if dist <= (if winding then 22 else 15) then
+				local score = dist - (if winding then 14 else 0)
+				if score < bestScore then bestScore, bestPos = score, dRoot.Position end
+			end
+		end
+	end
+	if bestPos then
+		local flat = Vector3.new(bestPos.X, hrp.Position.Y, bestPos.Z)
+		if (flat - hrp.Position).Magnitude > 0.3 then hrp.CFrame = CFrame.lookAt(hrp.Position, flat) end
+	end
+end
 local function startBlockHold()
 	if blockHeld or isGameplayBlocked() then return end
 	blockHeld = true
+	faceNearestThreat()
 	if deps.PlayerMeleeAnim and deps.PlayerMeleeAnim.SetBlocking then deps.PlayerMeleeAnim.SetBlocking(true) end
 	Remotes.get(Remotes.Names.RequestMelee):FireServer("BlockStart")
 end

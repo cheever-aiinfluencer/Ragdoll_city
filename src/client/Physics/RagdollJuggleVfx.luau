@@ -1,14 +1,14 @@
 --!strict
 -- Multi-Colored Live Hand-to-Ragdoll Energy Tethers, Spinning Prism Aura, Lightning Crackles & KO Plasma Trails.
--- 100% Debris/release-cleaned, CastShadow = false, strictly respects ReducedMotion.
+-- A tether owns its trails, beams and hand orbs until release or expiry.
 
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
-local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-local Mix = require(script.Parent.Parent.Audio.AudioMixController)
+local Fx = require(script.Parent.CombatFxBudget)
+local playSfx, spawnRing = Fx.sound, Fx.ring
 local Director = require(script.Parent.CameraDirector)
 local Prim = require(script.Parent.AnimeVfxPrimitives)
 
@@ -22,38 +22,17 @@ local PRISM = {
 local RagdollJuggleVfx = {}
 local activeVisuals: { [Instance]: () -> () } = {}
 
-local function playSfx(parent: BasePart, file: string, vol: number, pitch: number, dur: number)
-	local s = Instance.new("Sound")
-	s.Name, s.SoundId, s.SoundGroup = "JuggleSfx", "rbxasset://sounds/" .. file, Mix.groups.Impact
-	s.Volume, s.PlaybackSpeed, s.RollOffMinDistance, s.RollOffMaxDistance = vol, pitch, 12, 85
-	s.Parent = parent; s:Play(); Debris:AddItem(s, dur)
+-- The count is per projectile. Keep the fourth tier for longer chains.
+function RagdollJuggleVfx.PlayDomino(pos: Vector3, chain: number, reduced: boolean, localThrow: boolean)
+	local tier = math.clamp(math.floor(chain), 1, 4)
+	local col = PRISM[3]:Lerp(PRISM[4], (tier - 1) / 3)
+	local accent = PRISM[1]:Lerp(Color3.new(1, 1, 1), (tier - 1) * 0.26)
+	local hub = Prim.contact(pos, col, accent, 3.6 + tier * 0.75, 2 + tier * 2, true, reduced)
+	playSfx(hub, "action_jump_land.mp3", 0.36 + tier * 0.05, 0.84 + tier * 0.09, 0.45)
+	if tier >= 3 and localThrow and not reduced and Fx.near(pos, 64) then Director.domino() end
 end
 
-local function spawnRing(pos: Vector3, r0: number, r1: number, col: Color3, dur: number, thick: number?): Part
-	local p = Instance.new("Part")
-	p.Name, p.Shape, p.Material, p.Color, p.Transparency = "JuggleRing", Enum.PartType.Cylinder, Enum.Material.Neon, col, 0.1
-	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-	local th = thick or 0.34
-	p.Size, p.CFrame, p.Parent = Vector3.new(th, r0, r0), CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)), Workspace
-	TweenService:Create(p, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Vector3.new(th * 0.35, r1, r1), Transparency = 1 }):Play()
-	Debris:AddItem(p, dur + 0.08)
-	return p
-end
-
-local function attachLimbTrail(part: BasePart, c1: Color3, c2: Color3, dur: number, halfH: number)
-	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
-	a0.Position, a1.Position, a0.Parent, a1.Parent = Vector3.new(0, halfH, 0), Vector3.new(0, -halfH, 0), part, part
-	local tr = Instance.new("Trail")
-	tr.Name, tr.Attachment0, tr.Attachment1 = "RagdollJuggleTrail", a0, a1
-	tr.Lifetime, tr.LightEmission, tr.FaceCamera = 0.45, 1, true
-	tr.Color = ColorSequence.new(c1, c2)
-	tr.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.04), NumberSequenceKeypoint.new(1, 1) })
-	tr.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.15), NumberSequenceKeypoint.new(1, 0.1) })
-	tr.Parent = part
-	Debris:AddItem(tr, dur); Debris:AddItem(a0, dur + 0.05); Debris:AddItem(a1, dur + 0.05)
-end
-
-local function attachMultiColorTrails(target: Instance?, dur: number)
+local function attachMultiColorTrails(target: Instance?, dur: number, owned: { Instance }?)
 	if not target or not target:IsA("Model") then return end
 	local pairsList = {
 		{ target:FindFirstChild("UpperTorso") or target:FindFirstChild("Torso"), PRISM[1], PRISM[2], 0.9 },
@@ -62,7 +41,7 @@ local function attachMultiColorTrails(target: Instance?, dur: number)
 	}
 	for _, item in pairsList do
 		local pt = item[1]
-		if pt and pt:IsA("BasePart") then attachLimbTrail(pt, item[2] :: Color3, item[3] :: Color3, dur, item[4] :: number) end
+		if pt and pt:IsA("BasePart") then Fx.trail(pt, item[2] :: Color3, item[3] :: Color3, dur, item[4] :: number, 0.32, owned) end
 	end
 end
 
@@ -82,9 +61,14 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 	local tTorso = target:FindFirstChild("UpperTorso") or target:FindFirstChild("Torso") or target.PrimaryPart
 	if not (rHand and rHand:IsA("BasePart") and lHand and lHand:IsA("BasePart") and tTorso and tTorso:IsA("BasePart")) then return end
 
+	-- Two attachments and three beam layers per tether, plus two hand orbs.
+	if not Fx.space(if reduced then 7 else 12) then return end
 	local owned: { Instance } = {}
 	local function track<T>(inst: T & Instance): T
-		table.insert(owned, inst); return inst
+		if inst:IsA("Part") or inst:IsA("Attachment") then Fx.keep(inst, dur + 0.15)
+		else Debris:AddItem(inst, dur + 0.15) end
+		table.insert(owned, inst)
+		return inst
 	end
 
 	-- 2 sleek dual-hand translucent cel-outlined energy tethers (Cyan->Violet & Magenta->Gold) so the ragdoll reads cleanly!
@@ -100,10 +84,10 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 			local a0, a1 = track(Instance.new("Attachment")), track(Instance.new("Attachment"))
 			a0.Parent, a1.Parent = fromP, toP
 			local w = spec[6] :: number
-			Prim.AddOutlinedBeam(
+			Fx.beam(
 				fromP, a0, a1, spec[3] :: Color3, spec[4] :: Color3,
 				w * 0.65, w, spec[5] :: number, -(spec[5] :: number) * 0.7, 16, true,
-				"HandTetherBeam", owned, nil
+				"HandTetherBeam", owned, dur + 0.15
 			)
 			table.insert(beamPairs, { a = fromP, b = toP, col = spec[3] :: Color3 })
 		end
@@ -120,12 +104,6 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 	local orbR = addHandOrb(rHand, PRISM[1])
 	local orbL = addHandOrb(lHand, PRISM[3])
 
-	-- Single sleek translucent prism halo ring orbiting around the spinning ragdoll (clean silhouette!)
-	local ringA = track(Instance.new("Part"))
-	ringA.Name, ringA.Shape, ringA.Material, ringA.Color, ringA.Transparency = "PrismOrbitRingA", Enum.PartType.Cylinder, Enum.Material.Neon, PRISM[1], 0.58
-	ringA.Anchored, ringA.CanCollide, ringA.CanTouch, ringA.CanQuery, ringA.CastShadow = true, false, false, false, false
-	ringA.Size, ringA.Parent = Vector3.new(0.12, 5.4, 5.4), Workspace
-
 	-- Subtle pulsing prism outline Highlight + airy sparks + dynamic PointLight wrapped around the spinning ragdoll
 	local hl = track(Instance.new("Highlight"))
 	hl.Name, hl.FillColor, hl.OutlineColor = "TetherPrismGlow", PRISM[1], PRISM[3]
@@ -139,7 +117,7 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 	sparks.SpreadAngle, sparks.RotSpeed, sparks.LightEmission, sparks.Parent = Vector2.new(180, 180), NumberRange.new(-360, 360), 1, tTorso
 
 	local spiralHandle = if not reduced then Prim.SpawnSpiralRibbons(tTorso, 6.5, 4.2, PRISM[1], PRISM[3], dur, false, true) else nil
-	attachMultiColorTrails(target, dur + 0.8)
+	if not reduced then attachMultiColorTrails(target, dur, owned) end
 
 	local t0, nextBolt = os.clock(), 0
 	local conn: RBXScriptConnection? = nil
@@ -153,21 +131,21 @@ local function startLivePrismTether(actor: Model, target: Model, dur: number, re
 
 	conn = RunService.RenderStepped:Connect(function()
 		local elapsed = os.clock() - t0
-		if elapsed >= dur or not actor.Parent or not target.Parent or not tTorso.Parent then
+		if elapsed >= dur or not orbR.Parent or not orbL.Parent or not actor.Parent or not target.Parent or not tTorso.Parent then
 			RagdollJuggleVfx.ClearTether(actor)
 			return
 		end
 		-- Smooth rainbow prism color cycle around the spinning ragdoll
+		if reduced then elapsed = 0 end
 		local idx = (math.floor(elapsed * 4) % #PRISM) + 1
 		local nextIdx = (idx % #PRISM) + 1
 		local blend = (elapsed * 4) % 1
 		local curCol = PRISM[idx]:Lerp(PRISM[nextIdx], blend)
 		local altCol = PRISM[nextIdx]:Lerp(PRISM[(nextIdx % #PRISM) + 1], blend)
-		hl.OutlineColor, lt.Color, ringA.Color = curCol, curCol, curCol
+		hl.OutlineColor, lt.Color = curCol, curCol
 		orbR.Color, orbL.Color = curCol, altCol
 		if rHand.Parent then orbR.CFrame = rHand.CFrame end
 		if lHand.Parent then orbL.CFrame = lHand.CFrame end
-		ringA.CFrame = CFrame.new(tTorso.Position) * CFrame.Angles(elapsed * 4.8, elapsed * 3.4, math.rad(90))
 		if not reduced and elapsed >= nextBolt then
 			nextBolt = elapsed + 0.42
 			local pair = beamPairs[(math.floor(elapsed * 5) % math.max(1, #beamPairs)) + 1]
@@ -184,9 +162,8 @@ function RagdollJuggleVfx.PlayHandTether(pos: Vector3, tbl: { [string]: any }, r
 	local c1 = if isPull then PRISM[1] elseif mode == "BounceSlam" then PRISM[4] else PRISM[3]
 	local c2 = if isPull then PRISM[2] else PRISM[1]
 
-	local ring = spawnRing(pos, 1.4, if isPull then 10 else 13.5, c1, 0.38, 0.36)
+	local ring = Prim.contact(pos, c1, c2, if isPull then 5 else 7, 6, true, reduced)
 	playSfx(ring, if isPull then "electronicpingshort.wav" else "action_jump.mp3", 0.56, if isPull then 1.55 else 0.78, 0.65)
-	Prim.SpawnRadialSparks(pos, c1, c2, 8, 9.5, reduced)
 	if not reduced then Director.shake(if isPull then 0.35 else 0.68, 0.25, if isPull then 3.2 else 5.2) end
 
 	local actor, target = tbl.Actor, tbl.Target
@@ -198,7 +175,7 @@ function RagdollJuggleVfx.PlayHandTether(pos: Vector3, tbl: { [string]: any }, r
 	-- Throw-while-spinning / Bounce-Slam release burst with multi-colored trails + final whip flash!
 	if actor and actor:IsA("Model") then RagdollJuggleVfx.ClearTether(actor) end
 	if not reduced then
-		attachMultiColorTrails(target, 1.55)
+		attachMultiColorTrails(target, 1.55, nil)
 		if actor and actor:IsA("Model") and target and target:IsA("Model") then
 			local rHand = actor:FindFirstChild("RightHand") or actor:FindFirstChild("Right Arm") or actor:FindFirstChild("HumanoidRootPart")
 			local tTorso = target:FindFirstChild("UpperTorso") or target:FindFirstChild("Torso") or target.PrimaryPart
@@ -224,7 +201,7 @@ function RagdollJuggleVfx.PlayKoLaunch(pos: Vector3, tbl: { [string]: any }, red
 	Prim.SpawnRadialSparks(pos, c1, c2, 12, 14, reduced)
 	if not reduced then
 		spawnRing(pos + Vector3.new(0, 0.5, 0), 1.5, 11.5, c2, 0.34, 0.35)
-		attachMultiColorTrails(tbl.Target, 1.85)
+		attachMultiColorTrails(tbl.Target, 1.85, nil)
 		Prim.SpawnLightningArc(pos - Vector3.new(0, 1, 0), pos + Vector3.new(0, 8, 0), c1, 0.22, 1.6)
 		Director.shake(0.88, 0.34, 6.2)
 		local cc = Instance.new("ColorCorrectionEffect")
