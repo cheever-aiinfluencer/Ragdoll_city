@@ -4,14 +4,15 @@
 --   ReplicatedStorage/CustomAssets/Weapons/<ToyId>
 --   ReplicatedStorage/CustomAssets/Vehicles/<VehicleId>
 --   ReplicatedStorage/CustomAssets/Props/<PropId>
+--   ReplicatedStorage/CustomAssets/BioLab/<AssetName>
 -- Existing procedural builders act as automatic zero-config fallbacks when no custom asset is present.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-export type CustomAssetCategory = "Weapons" | "Vehicles" | "Props"
+export type CustomAssetCategory = "Weapons" | "Vehicles" | "Props" | "BioLab"
 
 local ROOT_FOLDER_NAME = "CustomAssets"
-local CATEGORIES: { CustomAssetCategory } = { "Weapons", "Vehicles", "Props" }
+local CATEGORIES: { CustomAssetCategory } = { "Weapons", "Vehicles", "Props", "BioLab" }
 
 local CustomAssetLoader = {}
 

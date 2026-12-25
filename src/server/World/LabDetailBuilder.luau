@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldAnchors = require(Shared:WaitForChild("WorldAnchors") :: ModuleScript)
 local PartUtil = require(script.Parent:WaitForChild("WorldPartUtil") :: ModuleScript)
+local BioLabKitDressing = require(script.Parent:WaitForChild("BioLabKitDressing") :: ModuleScript)
 
 local LabDetailBuilder = {}
 
@@ -59,18 +60,20 @@ local function addTelemetryScreen(part: BasePart, face: Enum.NormalId, title: st
 	end
 end
 
-local function buildHazardPerimeter(parent: Folder)
+local function buildHazardPerimeter(parent: Folder, hasKit: boolean)
 	local yFloor = WorldAnchors.Y.LabFloorTop
-	local y = yFloor + 0.10 -- stripe top at LabFloorTop + 0.20 (zero Z-fighting)
+	local y = yFloor + 0.11 -- stripe top at LabFloorTop + 0.21 (zero Z-fighting)
 	local segX, segZ = Vector3.new(1.8, 0.2, 1.0), Vector3.new(1.0, 0.2, 1.8)
 	addStripeRun(parent, "BayStripeIn", Vector3.new(-8.1, y, -32.8), Vector3.new(1.8, 0, 0), 10, segX)
 	addStripeRun(parent, "BayStripeOut", Vector3.new(-8.1, y, -29.2), Vector3.new(1.8, 0, 0), 10, segX)
 	addStripeRun(parent, "PitStripeN", Vector3.new(-4.5, y, -57.1), Vector3.new(1.8, 0, 0), 6, Vector3.new(1.8, 0.2, 0.8))
 	addStripeRun(parent, "PitStripeS", Vector3.new(-4.5, y, -42.9), Vector3.new(1.8, 0, 0), 6, Vector3.new(1.8, 0.2, 0.8))
-	addStripeRun(parent, "ChamberStripeN", Vector3.new(-15.3, y, -63.5), Vector3.new(1.8, 0, 0), 18, segX)
-	addStripeRun(parent, "ChamberStripeS", Vector3.new(-13.5, y, -38.0), Vector3.new(1.8, 0, 0), 16, segX)
-	addStripeRun(parent, "ChamberStripeW", Vector3.new(-19.5, y, -57.4), Vector3.new(0, 0, 1.8), 7, segZ)
-	addStripeRun(parent, "ChamberStripeE", Vector3.new(19.5, y, -57.4), Vector3.new(0, 0, 1.8), 7, segZ)
+	if not hasKit then
+		addStripeRun(parent, "ChamberStripeN", Vector3.new(-15.3, y, -63.5), Vector3.new(1.8, 0, 0), 18, segX)
+		addStripeRun(parent, "ChamberStripeS", Vector3.new(-13.5, y, -38.0), Vector3.new(1.8, 0, 0), 16, segX)
+		addStripeRun(parent, "ChamberStripeW", Vector3.new(-19.5, y, -57.4), Vector3.new(0, 0, 1.8), 7, segZ)
+		addStripeRun(parent, "ChamberStripeE", Vector3.new(19.5, y, -57.4), Vector3.new(0, 0, 1.8), 7, segZ)
+	end
 
 	-- Corner safety bollards & short low rails around Drop Pit (center N/S & E/W launch lanes remain 100% open)
 	for i, c in { { -7.0, -57.4 }, { 7.0, -57.4 }, { -7.0, -42.6 }, { 7.0, -42.6 } } do
@@ -113,42 +116,55 @@ local function buildCatwalkAndWindows(parent: Folder)
 	mk(parent, "LandingNorthRail", Vector3.new(4.3, 0.26, 0.26), CFrame.new(-28.75, deckY + 2.94, -74.8), GUNMETAL, Enum.Material.Metal)
 end
 
-local function buildTrussesAndLights(parent: Folder)
+local function buildTrussesAndLights(parent: Folder, hasKit: boolean)
 	local yFloor = WorldAnchors.Y.LabFloorTop
-	-- Overhead steel roof trusses (skips Z = -50 so CrusherRod column stays completely clear)
-	for _, tz in { -38, -44, -58, -68, -78 } do
-		mk(parent, "TrussTopChord", Vector3.new(61.6, 0.52, 0.72), CFrame.new(0, yFloor + 24.65, tz), GUNMETAL, Enum.Material.Metal, false)
-		mk(parent, "TrussBotChord", Vector3.new(61.6, 0.42, 0.58), CFrame.new(0, yFloor + 23.15, tz), BRUSHED, Enum.Material.Metal, false)
-		for x = -27, 18, 9 do
-			local a, b, c = Vector3.new(x, yFloor + 23.25, tz), Vector3.new(x + 4.5, yFloor + 24.55, tz), Vector3.new(x + 9, yFloor + 23.25, tz)
-			mk(parent, "TrussWebA", Vector3.new(0.22, 0.22, (b - a).Magnitude), CFrame.lookAt((a + b) * 0.5, b), GUNMETAL, Enum.Material.Metal, false)
-			mk(parent, "TrussWebB", Vector3.new(0.22, 0.22, (c - b).Magnitude), CFrame.lookAt((b + c) * 0.5, c), GUNMETAL, Enum.Material.Metal, false)
+	if not hasKit then
+		-- Overhead steel roof trusses (skips Z = -50 so CrusherRod column stays completely clear)
+		for _, tz in { -38, -44, -58, -68, -78 } do
+			mk(parent, "TrussTopChord", Vector3.new(61.6, 0.52, 0.72), CFrame.new(0, yFloor + 24.65, tz), GUNMETAL, Enum.Material.Metal, false)
+			mk(parent, "TrussBotChord", Vector3.new(61.6, 0.42, 0.58), CFrame.new(0, yFloor + 23.15, tz), BRUSHED, Enum.Material.Metal, false)
+			for x = -27, 18, 9 do
+				local a, b, c = Vector3.new(x, yFloor + 23.25, tz), Vector3.new(x + 4.5, yFloor + 24.55, tz), Vector3.new(x + 9, yFloor + 23.25, tz)
+				mk(parent, "TrussWebA", Vector3.new(0.22, 0.22, (b - a).Magnitude), CFrame.lookAt((a + b) * 0.5, b), GUNMETAL, Enum.Material.Metal, false)
+				mk(parent, "TrussWebB", Vector3.new(0.22, 0.22, (c - b).Magnitude), CFrame.lookAt((b + c) * 0.5, c), GUNMETAL, Enum.Material.Metal, false)
+			end
+		end
+		for _, dx in { -24.5, 24.5 } do
+			mk(parent, "VentDuct", Vector3.new(2.6, 1.8, 49), CFrame.new(dx, yFloor + 22.0, -58), Color3.fromRGB(114, 122, 130), Enum.Material.Metal, false)
+		end
+		for _, px in { -30.3, 30.3 } do
+			mk(parent, "BronzeConduit", Vector3.new(50, 0.76, 0.76), CFrame.new(px, yFloor + 20.0, -58) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(132, 88, 56), Enum.Material.Metal, false, Enum.PartType.Cylinder)
+			mk(parent, "SteelConduit", Vector3.new(50, 0.64, 0.64), CFrame.new(px, yFloor + 21.4, -58) * CFrame.Angles(0, math.rad(90), 0), BRUSHED, Enum.Material.Metal, false, Enum.PartType.Cylinder)
 		end
 	end
-	for _, dx in { -24.5, 24.5 } do
-		mk(parent, "VentDuct", Vector3.new(2.6, 1.8, 49), CFrame.new(dx, yFloor + 22.0, -58), Color3.fromRGB(114, 122, 130), Enum.Material.Metal, false)
+	-- Cool-white linear lab light bars + balanced PointLight fill (positioned cleanly outside the octagonal ceiling ring when kit is active)
+	if hasKit then
+		for _, lx in { -22, 22 } do
+			addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 24.4, -44), 9.5, 0.45, 34)
+			addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 24.4, -62), 9.5, 0.45, 34)
+		end
+		addLinearLight(parent, "DeckLightBarW", Vector3.new(-17, yFloor + 24.4, -76.0), 9.5, 0.42, 28)
+		addLinearLight(parent, "DeckLightBarE", Vector3.new(17, yFloor + 24.4, -76.0), 9.5, 0.42, 28)
+	else
+		for _, lx in { -15, 0, 15 } do
+			addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -41), 11.5, 0.53, 32)
+			addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -61), 11.5, 0.53, 32)
+		end
+		addLinearLight(parent, "DeckLightBarW", Vector3.new(-12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
+		addLinearLight(parent, "DeckLightBarE", Vector3.new(12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
 	end
-	for _, px in { -30.3, 30.3 } do
-		mk(parent, "BronzeConduit", Vector3.new(50, 0.76, 0.76), CFrame.new(px, yFloor + 20.0, -58) * CFrame.Angles(0, math.rad(90), 0), Color3.fromRGB(132, 88, 56), Enum.Material.Metal, false, Enum.PartType.Cylinder)
-		mk(parent, "SteelConduit", Vector3.new(50, 0.64, 0.64), CFrame.new(px, yFloor + 21.4, -58) * CFrame.Angles(0, math.rad(90), 0), BRUSHED, Enum.Material.Metal, false, Enum.PartType.Cylinder)
-	end
-	-- Cool-white linear lab light bars + balanced PointLight fill (Z=-75.5 clears trusses at -68 and -78)
-	for _, lx in { -15, 0, 15 } do
-		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -41), 11.5, 0.53, 32)
-		addLinearLight(parent, "LabLightBar", Vector3.new(lx, yFloor + 22.85, -61), 11.5, 0.53, 32)
-	end
-	addLinearLight(parent, "DeckLightBarW", Vector3.new(-12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
-	addLinearLight(parent, "DeckLightBarE", Vector3.new(12, yFloor + 22.85, -75.5), 11.0, 0.58, 29)
-	for _, sx in { -30.5, 30.5 } do
-		for _, sz in { -42, -62 } do
-			local sconce = mk(parent, "LabWallSconce", Vector3.new(0.36, 2.8, 0.72), CFrame.new(sx, yFloor + 10.5, sz), Color3.fromRGB(190, 224, 245), Enum.Material.Neon, false)
-			local pl = Instance.new("PointLight")
-			pl.Color, pl.Brightness, pl.Range, pl.Shadows, pl.Parent = COOL_WHITE, 0.52, 24, false, sconce
+	if not hasKit then
+		for _, sx in { -30.5, 30.5 } do
+			for _, sz in { -42, -62 } do
+				local sconce = mk(parent, "LabWallSconce", Vector3.new(0.36, 2.8, 0.72), CFrame.new(sx, yFloor + 10.5, sz), Color3.fromRGB(190, 224, 245), Enum.Material.Neon, false)
+				local pl = Instance.new("PointLight")
+				pl.Color, pl.Brightness, pl.Range, pl.Shadows, pl.Parent = COOL_WHITE, 0.52, 24, false, sconce
+			end
 		end
 	end
 end
 
-local function buildControlConsoles(parent: Folder)
+local function buildControlConsoles(parent: Folder, hasKit: boolean)
 	local deckY = WorldAnchors.Y.ControlDeckTop
 	for i, b in { { x = -12.75, w = 3.8 }, { x = -6.25, w = 3.8 }, { x = 0.25, w = 3.8 }, { x = 6.75, w = 3.8 }, { x = 13.55, w = 4.2 } } do
 		mk(parent, "LeverBridge_" .. i, Vector3.new(b.w, 1.55, 1.35), CFrame.new(b.x, deckY + 0.78, -72.5), GUNMETAL, Enum.Material.Metal)
@@ -156,22 +172,24 @@ local function buildControlConsoles(parent: Folder)
 		mk(parent, "LeverSlope_" .. i, Vector3.new(b.w - 0.1, 0.22, 1.45), slopeCF, BRUSHED, Enum.Material.Metal)
 		mk(parent, "LeverStatusLed_" .. i, Vector3.new(b.w - 0.9, 0.08, 0.16), slopeCF * CFrame.new(0, 0.13, -0.32), if i == 5 then AMBER else Color3.fromRGB(82, 212, 240), Enum.Material.Neon, false)
 	end
-	local consoles = {
-		{ x = -15, title = "BIO-CONTAINMENT", status = "CHAMBER: NOMINAL", accent = Color3.fromRGB(96, 214, 238) },
-		{ x = -5, title = "HAZARD CONTROL DECK", status = "ZERO-G · CRUSHER · WIND · FIRE", accent = Color3.fromRGB(238, 188, 72) },
-		{ x = 5, title = "RAGDOLL TELEMETRY", status = "DROP PIT · IMPACT SENSORS ON", accent = Color3.fromRGB(108, 224, 156) },
-		{ x = 15, title = "CONTAINMENT BAY 01", status = "STREET RELEASE: ARMED", accent = Color3.fromRGB(238, 112, 82) },
-	}
-	for i, c in consoles do
-		mk(parent, "ConsoleDesk_" .. i, Vector3.new(5.2, 2.4, 2.2), CFrame.new(c.x, deckY + 1.2, -82.2), GUNMETAL, Enum.Material.Metal)
-		mk(parent, "ConsoleApron_" .. i, Vector3.new(5.0, 0.24, 1.5), CFrame.new(c.x, deckY + 2.42, -81.3) * CFrame.Angles(math.rad(18), 0, 0), BRUSHED, Enum.Material.Metal)
-		local bezelCF = CFrame.new(c.x, deckY + 4.05, -82.25) * CFrame.Angles(math.rad(-12), 0, 0)
-		mk(parent, "MonitorBezel_" .. i, Vector3.new(4.9, 2.75, 0.54), bezelCF, BRUSHED, Enum.Material.Metal)
-		local mon = mk(parent, "ConsoleMonitor_" .. i, Vector3.new(4.45, 2.35, 0.16), bezelCF * CFrame.new(0, 0, 0.24), DARK_SLATE, Enum.Material.SmoothPlastic, false)
-		addTelemetryScreen(mon, Enum.NormalId.Back, c.title, c.status, c.accent)
-		if i == 2 or i == 3 then
-			local ml = Instance.new("PointLight")
-			ml.Color, ml.Brightness, ml.Range, ml.Shadows, ml.Parent = c.accent, 0.55, 16, false, mon
+	if not hasKit then
+		local consoles = {
+			{ x = -15, title = "BIO-CONTAINMENT", status = "CHAMBER: NOMINAL", accent = Color3.fromRGB(96, 214, 238) },
+			{ x = -5, title = "HAZARD CONTROL DECK", status = "ZERO-G · CRUSHER · WIND · FIRE", accent = Color3.fromRGB(238, 188, 72) },
+			{ x = 5, title = "RAGDOLL TELEMETRY", status = "DROP PIT · IMPACT SENSORS ON", accent = Color3.fromRGB(108, 224, 156) },
+			{ x = 15, title = "CONTAINMENT BAY 01", status = "STREET RELEASE: ARMED", accent = Color3.fromRGB(238, 112, 82) },
+		}
+		for i, c in consoles do
+			mk(parent, "ConsoleDesk_" .. i, Vector3.new(5.2, 2.4, 2.2), CFrame.new(c.x, deckY + 1.2, -82.2), GUNMETAL, Enum.Material.Metal)
+			mk(parent, "ConsoleApron_" .. i, Vector3.new(5.0, 0.24, 1.5), CFrame.new(c.x, deckY + 2.42, -81.3) * CFrame.Angles(math.rad(18), 0, 0), BRUSHED, Enum.Material.Metal)
+			local bezelCF = CFrame.new(c.x, deckY + 4.05, -82.25) * CFrame.Angles(math.rad(-12), 0, 0)
+			mk(parent, "MonitorBezel_" .. i, Vector3.new(4.9, 2.75, 0.54), bezelCF, BRUSHED, Enum.Material.Metal)
+			local mon = mk(parent, "ConsoleMonitor_" .. i, Vector3.new(4.45, 2.35, 0.16), bezelCF * CFrame.new(0, 0, 0.24), DARK_SLATE, Enum.Material.SmoothPlastic, false)
+			addTelemetryScreen(mon, Enum.NormalId.Back, c.title, c.status, c.accent)
+			if i == 2 or i == 3 then
+				local ml = Instance.new("PointLight")
+				ml.Color, ml.Brightness, ml.Range, ml.Shadows, ml.Parent = c.accent, 0.55, 16, false, mon
+			end
 		end
 	end
 	local wings = {
@@ -223,8 +241,9 @@ end
 function LabDetailBuilder.Build(root: Folder): Folder
 	local details = Instance.new("Folder")
 	details.Name, details.Parent = "LabDetails", root
-	buildHazardPerimeter(details); buildCatwalkAndWindows(details); buildTrussesAndLights(details)
-	buildControlConsoles(details); buildBayDoorGantry(details)
+	local hasKit = BioLabKitDressing.Build(details)
+	buildHazardPerimeter(details, hasKit); buildCatwalkAndWindows(details); buildTrussesAndLights(details, hasKit)
+	buildControlConsoles(details, hasKit); buildBayDoorGantry(details)
 	return details
 end
 

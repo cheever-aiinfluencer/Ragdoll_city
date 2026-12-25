@@ -9,6 +9,18 @@ local Remotes = require(Shared:WaitForChild("Remotes", 10))
 local Types = require(Shared:WaitForChild("Types", 10))
 local WorldAnchors = require(Shared:WaitForChild("WorldAnchors", 10))
 local BreachEventsRunner = require((script.Parent :: Instance):WaitForChild("BreachEventsRunner", 10))
+local serverRoot = (script.Parent :: Instance).Parent
+local BioLabAssetPlacer: any = nil
+if serverRoot then
+	local worldFolder = serverRoot:FindFirstChild("World")
+	local placerMod = if worldFolder then worldFolder:FindFirstChild("BioLabAssetPlacer") else nil
+	if placerMod and placerMod:IsA("ModuleScript") then
+		local ok, mod = pcall(require, placerMod)
+		if ok then
+			BioLabAssetPlacer = mod
+		end
+	end
+end
 
 export type BreachServiceDeps = {
 	DummySpawner: any?, RagdollRig: any?, LimbDamage: any?, NpcBrain: any?, ProvocationService: any?,
@@ -95,8 +107,22 @@ local function spawnRareBlueprintCrate()
 	local pos = pts[dropIdx] + Vector3.new(0, 1.4, 0)
 
 	local crate = Instance.new("Model"); crate.Name = "RareBlueprintCrate"
+	local usedCustomCrate = false
 	local body = makePart("CrateBody", Vector3.new(4.0, 3.2, 4.0), Enum.Material.Metal, Color3.fromRGB(48, 52, 60), CFrame.new(pos), true, 0, crate)
-	makePart("VioletTrim", Vector3.new(4.2, 0.55, 4.2), Enum.Material.Metal, Color3.fromRGB(196, 154, 58), CFrame.new(pos), false, 0, crate)
+	if BioLabAssetPlacer and type(BioLabAssetPlacer.Place) == "function" then
+		local visual = BioLabAssetPlacer.Place("SM_BiohazardCrate", CFrame.new(pos - Vector3.new(0, 1.6, 0)), crate, {
+			Name = "BiohazardCrateVisual",
+			CanCollide = false,
+			GlowColor = Color3.fromRGB(255, 206, 98),
+		})
+		if visual then
+			usedCustomCrate = true
+			body.Transparency = 1
+		end
+	end
+	if not usedCustomCrate then
+		makePart("VioletTrim", Vector3.new(4.2, 0.55, 4.2), Enum.Material.Metal, Color3.fromRGB(196, 154, 58), CFrame.new(pos), false, 0, crate)
+	end
 	makePart("Beacon", Vector3.new(0.45, 28, 0.45), Enum.Material.Neon, Color3.fromRGB(218, 178, 84), CFrame.new(pos + Vector3.new(0, 14, 0)), false, 0.72, crate)
 
 	local lt = Instance.new("PointLight"); lt.Color, lt.Brightness, lt.Range, lt.Parent = Color3.fromRGB(255, 206, 98), 2.2, 20, body

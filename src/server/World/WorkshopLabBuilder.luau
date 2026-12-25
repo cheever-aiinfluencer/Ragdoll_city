@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local WorldAnchors = require(Shared:WaitForChild("WorldAnchors"))
 local PartUtil = require(script.Parent:WaitForChild("WorldPartUtil"))
 local LabDetailBuilder = require(script.Parent:WaitForChild("LabDetailBuilder"))
+local BioLabAssetPlacer = require(script.Parent:WaitForChild("BioLabAssetPlacer"))
 
 local WorkshopLabBuilder = {}
 
@@ -19,48 +20,60 @@ local bayDoorTween: Tween? = nil
 local function buildShellAndDeck(root: Folder)
 	local yFloor = WorldAnchors.Y.LabFloorTop -- 0.6
 	local deckY = WorldAnchors.Y.ControlDeckTop -- 10.6
-	local wallC = Color3.fromRGB(108, 112, 116)
-	local gunmetal = Color3.fromRGB(46, 52, 58)
-	local floorC = Color3.fromRGB(78, 82, 86)
-	local tintGlass = Color3.fromRGB(36, 48, 58)
+	local hasKit = BioLabAssetPlacer.HasAssets()
+	local wallC = if hasKit then Color3.fromHex("#CBD2D5") else Color3.fromRGB(108, 112, 116)
+	local gunmetal = if hasKit then Color3.fromHex("#5C6567") else Color3.fromRGB(46, 52, 58)
+	local floorC = if hasKit then Color3.fromHex("#B3BBBB") else Color3.fromRGB(78, 82, 86)
+	local tintGlass = if hasKit then Color3.fromHex("#8FE8E6") else Color3.fromRGB(36, 48, 58)
+	local shellMat = if hasKit then Enum.Material.SmoothPlastic else Enum.Material.Concrete
 
-	-- 4 industrial concrete floor slabs around the DropPit cutout X[-6,6], Z[-56,-44]
-	PartUtil.MakePart({ Name = "FloorFront", Size = Vector3.new(64, 0.6, 13), CFrame = CFrame.new(0, yFloor - 0.3, -37.5), Color = floorC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "FloorBack", Size = Vector3.new(64, 0.6, 29), CFrame = CFrame.new(0, yFloor - 0.3, -70.5), Color = floorC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "FloorWest", Size = Vector3.new(26, 0.6, 12), CFrame = CFrame.new(-19, yFloor - 0.3, -50), Color = floorC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "FloorEast", Size = Vector3.new(26, 0.6, 12), CFrame = CFrame.new(19, yFloor - 0.3, -50), Color = floorC, Material = Enum.Material.Concrete, Parent = root })
+	-- 4 structural floor slabs around the DropPit cutout X[-6,6], Z[-56,-44].
+	-- When modular 3D floor tiles are active, keep a crisp 16x16 DropPit surround at LabFloorTop and sink outer sub-floor 0.32 studs to prevent Z-fighting.
+	local outerFloorY = if hasKit then (yFloor - 0.62) else (yFloor - 0.3)
+	PartUtil.MakePart({ Name = "FloorFront", Size = Vector3.new(64, 0.6, 13), CFrame = CFrame.new(0, outerFloorY, -37.5), Color = floorC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "FloorBack", Size = Vector3.new(64, 0.6, 29), CFrame = CFrame.new(0, outerFloorY, -70.5), Color = floorC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "FloorWest", Size = Vector3.new(26, 0.6, 12), CFrame = CFrame.new(-19, outerFloorY, -50), Color = floorC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "FloorEast", Size = Vector3.new(26, 0.6, 12), CFrame = CFrame.new(19, outerFloorY, -50), Color = floorC, Material = shellMat, Parent = root })
+	if hasKit then
+		-- Flush collar around the DropPit opening (X[-8,8], Z[-60,-36]) bridging the omitted modular tiles cleanly at yFloor
+		local collarC = Color3.fromHex("#5C6567")
+		PartUtil.MakePart({ Name = "PitCollarN", Size = Vector3.new(16, 0.6, 4), CFrame = CFrame.new(0, yFloor - 0.3, -58), Color = collarC, Material = Enum.Material.Metal, Parent = root })
+		PartUtil.MakePart({ Name = "PitCollarS", Size = Vector3.new(16, 0.6, 8), CFrame = CFrame.new(0, yFloor - 0.3, -40), Color = collarC, Material = Enum.Material.Metal, Parent = root })
+		PartUtil.MakePart({ Name = "PitCollarW", Size = Vector3.new(2, 0.6, 12), CFrame = CFrame.new(-7, yFloor - 0.3, -50), Color = collarC, Material = Enum.Material.Metal, Parent = root })
+		PartUtil.MakePart({ Name = "PitCollarE", Size = Vector3.new(2, 0.6, 12), CFrame = CFrame.new(7, yFloor - 0.3, -50), Color = collarC, Material = Enum.Material.Metal, Parent = root })
+	end
 
-	-- Brushed concrete outer shell (X[-32,32], Z[-85,-31], Y[0.6,26.6]) + gunmetal ceiling
-	PartUtil.MakePart({ Name = "BackWall", Size = Vector3.new(64, 26, 1), CFrame = CFrame.new(0, yFloor + 13, -84.5), Color = wallC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "WestWall", Size = Vector3.new(1, 26, 54), CFrame = CFrame.new(-31.5, yFloor + 13, -58), Color = wallC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "EastWall", Size = Vector3.new(1, 26, 54), CFrame = CFrame.new(31.5, yFloor + 13, -58), Color = wallC, Material = Enum.Material.Concrete, Parent = root })
-	PartUtil.MakePart({ Name = "Ceiling", Size = Vector3.new(64, 1, 54), CFrame = CFrame.new(0, yFloor + 25.5, -58), Color = Color3.fromRGB(40, 45, 50), Material = Enum.Material.Metal, Parent = root })
+	-- Outer structural shell (X[-32,32], Z[-85,-31], Y[0.6,26.6]) + clean high-tech ceiling
+	PartUtil.MakePart({ Name = "BackWall", Size = Vector3.new(64, 26, 1), CFrame = CFrame.new(0, yFloor + 13, -84.5), Color = wallC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "WestWall", Size = Vector3.new(1, 26, 54), CFrame = CFrame.new(-31.5, yFloor + 13, -58), Color = wallC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "EastWall", Size = Vector3.new(1, 26, 54), CFrame = CFrame.new(31.5, yFloor + 13, -58), Color = wallC, Material = shellMat, Parent = root })
+	PartUtil.MakePart({ Name = "Ceiling", Size = Vector3.new(64, 1, 54), CFrame = CFrame.new(0, yFloor + 25.5, -58), Color = if hasKit then Color3.fromHex("#A3B1B0") else Color3.fromRGB(40, 45, 50), Material = Enum.Material.Metal, Parent = root })
 
-	-- Front wall at Z = -31: Bay Door (X[-10,10]), dark tinted observation windows, pedestrian Lab Entry (X[-28,-21])
+	-- Front wall at Z = -31: Bay Door (X[-10,10]), observation windows, pedestrian Lab Entry (X[-28,-21])
 	local header = PartUtil.MakePart({ Name = "FrontHeader", Size = Vector3.new(64, 10, 2), CFrame = CFrame.new(0, yFloor + 21, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.AddSign(header, "WORKSHOP BIO-LAB", Enum.NormalId.Back, Color3.fromRGB(28, 33, 39), Color3.fromRGB(204, 224, 232), 0.25, 10)
+	PartUtil.AddSign(header, "WORKSHOP BIO-LAB", Enum.NormalId.Back, Color3.fromRGB(16, 26, 32), Color3.fromHex("#22E8D2"), 0.25, 10)
 	PartUtil.MakePart({ Name = "PillarE1", Size = Vector3.new(1.5, 16, 2), CFrame = CFrame.new(10.75, yFloor + 8, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
 	PartUtil.MakePart({ Name = "PillarE2", Size = Vector3.new(2.5, 16, 2), CFrame = CFrame.new(30.75, yFloor + 8, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.MakePart({ Name = "EastSill", Size = Vector3.new(18, 2.4, 2), CFrame = CFrame.new(20.5, yFloor + 1.2, -31), Color = wallC, Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "EastSill", Size = Vector3.new(18, 2.4, 2), CFrame = CFrame.new(20.5, yFloor + 1.2, -31), Color = wallC, Material = shellMat, Parent = root })
 	PartUtil.MakePart({ Name = "EastTop", Size = Vector3.new(18, 1.6, 2), CFrame = CFrame.new(20.5, yFloor + 15.2, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.MakePart({ Name = "EastObsWindow", Size = Vector3.new(18, 12, 0.5), CFrame = CFrame.new(20.5, yFloor + 8.4, -31), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.42, Reflectance = 0.35, Parent = root })
+	PartUtil.MakePart({ Name = "EastObsWindow", Size = Vector3.new(18, 12, 0.5), CFrame = CFrame.new(20.5, yFloor + 8.4, -31), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.55, Reflectance = 0.28, Parent = root })
 
 	PartUtil.MakePart({ Name = "PillarW1", Size = Vector3.new(1.5, 16, 2), CFrame = CFrame.new(-10.75, yFloor + 8, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.MakePart({ Name = "WestSill", Size = Vector3.new(9.5, 2.4, 2), CFrame = CFrame.new(-16.25, yFloor + 1.2, -31), Color = wallC, Material = Enum.Material.Concrete, Parent = root })
+	PartUtil.MakePart({ Name = "WestSill", Size = Vector3.new(9.5, 2.4, 2), CFrame = CFrame.new(-16.25, yFloor + 1.2, -31), Color = wallC, Material = shellMat, Parent = root })
 	PartUtil.MakePart({ Name = "WestTop", Size = Vector3.new(9.5, 1.6, 2), CFrame = CFrame.new(-16.25, yFloor + 15.2, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.MakePart({ Name = "WestObsWindow", Size = Vector3.new(9.5, 12, 0.5), CFrame = CFrame.new(-16.25, yFloor + 8.4, -31), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.42, Reflectance = 0.35, Parent = root })
+	PartUtil.MakePart({ Name = "WestObsWindow", Size = Vector3.new(9.5, 12, 0.5), CFrame = CFrame.new(-16.25, yFloor + 8.4, -31), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.55, Reflectance = 0.28, Parent = root })
 	local entryHeader = PartUtil.MakePart({ Name = "EntryHeader", Size = Vector3.new(7, 7, 2), CFrame = CFrame.new(-24.5, yFloor + 12.5, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
-	PartUtil.AddSign(entryHeader, "LAB ENTRY", Enum.NormalId.Back, Color3.fromRGB(30, 44, 36), Color3.fromRGB(184, 218, 188), 0.28, 6)
+	PartUtil.AddSign(entryHeader, "LAB ENTRY", Enum.NormalId.Back, Color3.fromRGB(16, 28, 32), Color3.fromHex("#22E8D2"), 0.28, 6)
 	PartUtil.MakePart({ Name = "PillarW2", Size = Vector3.new(4, 16, 2), CFrame = CFrame.new(-30, yFloor + 8, -31), Color = gunmetal, Material = Enum.Material.Metal, Parent = root })
 
-	-- Gunmetal Control Deck at ControlDeckTop = 10.6 + dark tinted observation glass + West ramp
-	PartUtil.MakePart({ Name = "ControlDeck", Size = Vector3.new(54, 1, 13), CFrame = CFrame.new(0, deckY - 0.5, -77.5), Color = gunmetal, Material = Enum.Material.DiamondPlate, Parent = root })
-	PartUtil.MakePart({ Name = "DeckRailing", Size = Vector3.new(50, 2.8, 0.35), CFrame = CFrame.new(0, deckY + 1.4, -71.2), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.45, Reflectance = 0.35, Parent = root })
+	-- Clean High-Tech Control Deck at ControlDeckTop = 10.6 + observation glass + West ramp
+	PartUtil.MakePart({ Name = "ControlDeck", Size = Vector3.new(54, 1, 13), CFrame = CFrame.new(0, deckY - 0.5, -77.5), Color = if hasKit then Color3.fromHex("#272C2E") else gunmetal, Material = Enum.Material.Metal, Parent = root })
+	PartUtil.MakePart({ Name = "DeckRailing", Size = Vector3.new(50, 2.8, 0.35), CFrame = CFrame.new(0, deckY + 1.4, -71.2), Color = tintGlass, Material = Enum.Material.Glass, Transparency = 0.58, Reflectance = 0.28, Parent = root })
 	PartUtil.MakePart({ Name = "RampLanding", Size = Vector3.new(4.5, 1, 4), CFrame = CFrame.new(-28.75, deckY - 0.5, -73), Color = gunmetal, Material = Enum.Material.DiamondPlate, Parent = root })
 	local ramp = Instance.new("WedgePart")
 	ramp.Name, ramp.Size = "ControlDeckRamp", Vector3.new(4.5, deckY - yFloor, 15)
 	ramp.CFrame = CFrame.new(-28.75, yFloor + (deckY - yFloor) * 0.5, -63.5) * CFrame.Angles(0, math.rad(180), 0)
-	ramp.Color, ramp.Material, ramp.Anchored, ramp.Parent = Color3.fromRGB(62, 68, 74), Enum.Material.DiamondPlate, true, root
+	ramp.Color, ramp.Material, ramp.Anchored, ramp.Parent = gunmetal, Enum.Material.DiamondPlate, true, root
 end
 
 local function buildHazards(root: Folder)
