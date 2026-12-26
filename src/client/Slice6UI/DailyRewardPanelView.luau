@@ -184,7 +184,8 @@ function DailyRewardPanelView.Build(
 	UiTheme.addStroke(waitBar, C.PanelStroke, 1.2, 0.38)
 	local waitLbl = UiTheme.makeLabel(waitBar, "Checking...", 15, true, C.CashGreen)
 	waitLbl.Name, waitLbl.Size, waitLbl.TextXAlignment, waitLbl.ZIndex = "NextReward", UDim2.new(1, 0, 0, 28), Enum.TextXAlignment.Center, 7
-	local stunt = UiTheme.makeLabel(waitBar, "Try Ice Pinball from the Codex at Harbor Heights' Air Park", 11, false, C.TextMuted)
+	local Run = require(Shared.SkyRun)
+	local stunt = UiTheme.makeLabel(waitBar, "", 12, true, C.TextMain)
 	stunt.Size, stunt.Position, stunt.TextXAlignment, stunt.ZIndex = UDim2.new(1, 0, 0, 18), UDim2.fromOffset(0, 28), Enum.TextXAlignment.Center, 7
 
 	local canClaimNow = false
@@ -193,7 +194,11 @@ function DailyRewardPanelView.Build(
 	local function tickCountdown()
 		if canClaimNow or deadline == 0 then return end
 		local now = os.clock()
-		if drawer.Visible then waitLbl.Text = nextTier .. "   •   " .. formatCooldown(deadline - now) end
+		if drawer.Visible then
+			waitLbl.Text = nextTier .. "   •   " .. formatCooldown(deadline - now)
+			local day = Run.day(workspace:GetServerTimeNow())
+			stunt.Text = "World → Air Park   •   " .. Run.course(day).name .. " today   /   " .. Run.course(day + 1).name .. " at 00:00 UTC"
+		end
 		if now >= nextSync then
 			nextSync = now + 30
 			Remotes.get(Remotes.Names.RequestMonetizationSync):FireServer()

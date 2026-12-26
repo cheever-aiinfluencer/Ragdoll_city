@@ -48,7 +48,6 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 		if clockGui.Parent then clockGui:Destroy() end
 	end)
 
-	-- Sculpted 4.22:1 Winged Trapezoid Clock Chassis (760x180 -> 252x60 desktop / 180x42 compact) flush at top edge
 	local eventBox = Theme.makePanel(clockGui, UDim2.fromOffset(252, 60), UDim2.fromScale(0.5, 0), C.PanelBg, 1, 8)
 	eventBox.Name, eventBox.AnchorPoint = "CityEventClock", Vector2.new(0.5, 0)
 	local clockPlate = SteelWidgets.makeHeroPlate(eventBox, "HudClockPlate", 0, Color3.new(1, 1, 1), 0.05)
@@ -129,6 +128,7 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 	end
 
 	local renderRecap = require(script.Parent.StuntRecapHud)(gui, connections)
+	local renderSkyRun = require(script.Parent.SkyRunHud)(gui, connections)
 	local ready, nextClick = false, 0
 	table.insert(connections, claim.Activated:Connect(function()
 		if not ready or os.clock() < nextClick then return end
@@ -136,7 +136,6 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 		Remotes.get(Remotes.Names.ClaimSessionGift):FireServer()
 	end))
 	table.insert(connections, Remotes.get(Remotes.Names.BreachFxEvent).OnClientEvent:Connect(warning))
-
 	local function render()
 		if not gui.Parent then return end
 		local now = workspace:GetServerTimeNow()
@@ -146,6 +145,7 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 		local open = state == "Tasks"
 		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		local driving = hum and hum.SeatPart ~= nil
+		renderSkyRun(now, size, state, driving)
 		local deadline = workspace:GetAttribute("NextBreachAt") or 0
 		local bounty = (player:GetAttribute("BountyUntil") or 0) - now
 		local recap = player:GetAttribute("ChainRecap") or ""
@@ -207,7 +207,6 @@ return function(gui: ScreenGui, tasks: TextButton, connections: { RBXScriptConne
 			elseif ready then "CLAIM " .. times[index] .. "m GIFT\n" .. prizes[index]
 			else "GIFT " .. index .. "/6   •   " .. clock(remaining) .. "\n" .. prizes[index]
 	end
-
 	table.insert(connections, player:GetAttributeChangedSignal("ChainRecap"):Connect(render))
 	table.insert(connections, player:GetAttributeChangedSignal("StuntRecapToken"):Connect(render))
 	table.insert(connections, player:GetAttributeChangedSignal("StuntRematchId"):Connect(render))

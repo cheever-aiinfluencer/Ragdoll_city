@@ -57,7 +57,7 @@ function CityChaosPanels.BuildDistrictsTab(parent: Frame, conns: { RBXScriptConn
 		local spec = GameConfig.Districts.Catalog[districtId]
 		if not spec then continue end
 
-		local card = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 100), UDim2.fromOffset(0, 84 + (idx - 1) * 108), C.PanelLight, 0.22, 10)
+		local card = UiTheme.makePanel(parent, UDim2.new(1, 0, 0, 100), UDim2.fromOffset(0, 152 + (idx - 1) * 108), C.PanelLight, 0.22, 10)
 		card.Name, card.ZIndex = districtId, 5
 		UiTheme.addStroke(card, spec.Color, 1.25, 0.36)
 

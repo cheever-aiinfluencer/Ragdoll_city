@@ -3,6 +3,7 @@ local Server=script.Parent.Parent
 local Players=game:GetService("Players")
 local Remotes=require(game.ReplicatedStorage.Shared.Remotes)
 local Clipboard=require(Server.Combat.StuntClipboard)
+local SkyRunTimer = require(script.Parent.SkyRunTimer)
 local Profile=require(Server.Data.ProfileService)
 local Debris=game:GetService("Debris")
 local Activities={}
@@ -60,6 +61,8 @@ local function ring(folder:Folder,x:number,height:number,color:Color3)
 		local m=hit:FindFirstAncestorOfClass("Model")
 		if not m or math.abs(hit.AssemblyLinearVelocity.Y)<9 or (hit.Position-center).Magnitude>6 then return end
 		local p=Players:GetPlayerFromCharacter(m)
+		-- Practice can continue during the existing 15s cash cooldown.
+		if p then SkyRunTimer.cross(p, x, workspace:GetServerTimeNow()) end
 		if not p and m:GetAttribute("IsDummy") and (m:GetAttribute("ThrownAt") or 0)+5>os.clock() then
 			p=Players:GetPlayerByUserId(m:GetAttribute("ThrowOwner") or 0)
 		end
@@ -124,6 +127,7 @@ function Activities.init()
 				if not car.Parent or (car:GetPivot().Position-Vector3.new(82,3,-46)).Magnitude>16 then serviced[car]=nil end
 			end
 			for _,p in Players:GetPlayers() do
+				if p:GetAttribute("SkyStart") then SkyRunTimer.check(p, workspace:GetServerTimeNow()) end
 				local h=p.Character and p.Character:FindFirstChildOfClass("Humanoid")
 				local pad=lastPad[p]
 				if pad then

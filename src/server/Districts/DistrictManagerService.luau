@@ -32,6 +32,7 @@ local BUILDERS: { [string]: BuilderFn } = {
 
 local TELEPORT_DESTS: { [string]: CFrame } = {
 	MainStreet = WorldAnchors.Districts.MainStreetTeleport,
+	AirPark = WorldAnchors.CityLife.AirPark,
 	HarborHeights = CFrame.lookAt(Vector3.new(0, 4.2, 363), Vector3.new(0, 4.2, 373)),
 	HighwayOverpass = WorldAnchors.Districts.HighwayOverpass.Teleport,
 	ConstructionSite = WorldAnchors.Districts.ConstructionSite.Teleport,
@@ -162,6 +163,13 @@ local function handleTeleport(player: Player, districtId: unknown)
 	if hum.SeatPart then sendToast(player, "Exit your vehicle to travel.", "Info"); return end
 	hrp.AssemblyLinearVelocity, hrp.AssemblyAngularVelocity = Vector3.zero, Vector3.zero
 	char:PivotTo(targetCf)
+	if districtId == "AirPark" then
+		player:SetAttribute("SkyStart", nil)
+		player:SetAttribute("SkyGates", nil)
+		player:SetAttribute("SkyArrival", workspace:GetServerTimeNow())
+		sendToast(player, "Air Park • Bounce through the rings in order", "Info")
+		return
+	end
 	local entry = (GameConfig.Districts.Catalog :: { [string]: any })[districtId]
 	local label = if districtId == "MainStreet" then "Main Street" elseif districtId == "HarborHeights" then "Harbor Heights" elseif entry then entry.Name else districtId
 	sendToast(player, "Arrived at " .. label, "Info")

@@ -56,4 +56,35 @@ return function(parent: Frame, conns: { RBXScriptConnection }, travel: (string) 
 	end
 	featured(0, "MainStreet", "Main Street", "Shops, plaza & street brawls", "CitySkyline", C.SlowMoCyan)
 	featured(1, "HarborHeights", "Harbor Heights", "Clinic, ramps & Air Park", "DoctorMedkit", C.CashGreen)
+
+	local Run = require(game.ReplicatedStorage.Shared.SkyRun)
+	local race = UiTheme.makeButton(parent, "", C.SteelDark, UDim2.new(1, 0, 0, 60), 14, 9)
+	race.Name, race.Position, race.ZIndex = "TravelAirPark", UDim2.fromOffset(0, 83), 5
+	local heading = UiTheme.makeLabel(race, "", 15, true, C.AccentGold)
+	heading.Position, heading.Size, heading.ZIndex = UDim2.fromOffset(16, 7), UDim2.new(1, -140, 0, 21), 6
+	local route = UiTheme.makeLabel(race, "", 12, true, C.TextMain)
+	route.Position, route.Size, route.ZIndex = UDim2.fromOffset(16, 31), UDim2.new(1, -140, 0, 19), 6
+	local pill, action = SteelWidgets.makeBadgePill(race, "RACE  ›", C.AccentGold, UDim2.fromOffset(92, 28), UDim2.new(1, -106, 0, 16), 6)
+	pill.AnchorPoint = Vector2.zero
+	local function update()
+		local day = Run.day(workspace:GetServerTimeNow())
+		local today = Run.course(day)
+		heading.Text = "AIR PARK   /   DAILY   •   " .. today.name
+		local p = game.Players.LocalPlayer
+		local best = p:GetAttribute("SkyDay") == day and p:GetAttribute("SkyBest")
+		action.Text = if best then "RETRY  ›" else "RACE  ›"
+		local progress = if best then string.format("Session best %.2fs", best) else table.concat(today.gates, " → ")
+		route.Text = progress .. "     Tomorrow • " .. Run.course(day + 1).name
+	end
+	update()
+	table.insert(conns, parent:GetPropertyChangedSignal("Visible"):Connect(update))
+	table.insert(conns, game.Players.LocalPlayer:GetAttributeChangedSignal("SkyBest"):Connect(update))
+	task.spawn(function()
+		while race.Parent do
+			local now = workspace:GetServerTimeNow()
+			task.wait(math.min(60, 86401 - now % 86400))
+			if race.Parent then update() end
+		end
+	end)
+	table.insert(conns, race.Activated:Connect(function() travel("AirPark") end))
 end

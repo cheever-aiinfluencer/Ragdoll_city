@@ -179,7 +179,7 @@ function CityChaosUi.Init(deps: CityChaosDeps?)
 		if trim then trim:Destroy() end
 		tabButtons[def.Key] = btn
 		table.insert(connections, btn.Activated:Connect(function() selectTab(def.Key) end))
-		local page = UiTheme.makePanel(body.Parent :: Instance, UDim2.new(1, -12, 0, if def.Key == "Districts" then 414 else 320), UDim2.fromOffset(4, 214), nil, 1)
+		local page = UiTheme.makePanel(body.Parent :: Instance, UDim2.new(1, -12, 0, if def.Key == "Districts" then 482 else 320), UDim2.fromOffset(4, 214), nil, 1)
 		page.Name, page.Visible, page.ZIndex = def.Key .. "Page", false, 4
 		tabPages[def.Key] = page
 	end
