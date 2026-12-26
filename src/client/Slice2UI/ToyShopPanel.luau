@@ -240,6 +240,14 @@ function ToyShopPanel.build(gui: ScreenGui, conns: { RBXScriptConnection }, moda
 		local spec = catalog[toyId]
 		if spec then cards[toyId] = buildCard(scroll, toyId, idx, spec) end
 	end
+	-- Freeze the order for this visit so the item never moves under a second tap.
+	local crowbar = cards.Crowbar.Root
+	local normalOrder = crowbar.LayoutOrder
+	table.insert(conns, modal:GetPropertyChangedSignal("Visible"):Connect(function()
+		local guided = modal.Visible and game.Players.LocalPlayer:GetAttribute("CityIntroStep") == 2
+		crowbar.LayoutOrder = if guided then 0 else normalOrder
+		if guided then scroll.CanvasPosition = Vector2.zero end
+	end))
 
 	-- Sculpted 6.04:1 Machined Steel Bottom Combat Dock (1160x192 -> 556x92) with sheer glass fallback
 	local quickBar = UiTheme.makePanel(gui, UDim2.fromOffset(556, 92), UDim2.new(0.5, 0, 1, -10), C.PanelBg, 1, 10)

@@ -21,7 +21,7 @@ local REGISTER_REWARD = require(Shared.GameConfig).BurgerRegisterCash
 local RATE_LIMIT_SEC = 0.3
 
 local STEPS: { StepDef } = table.freeze({
-	table.freeze({ Id = "RobRegister", Title = string.format("1/7  Burger Blitz  +$%d", REGISTER_REWARD), Hint = "Open the front door", Pos = Vector3.new(-50, 4.25, -31), BonusCash = 0 }),
+	table.freeze({ Id = "RobRegister", Title = string.format("1/7  Burger Blitz  +$%d", REGISTER_REWARD), Hint = "Walk in and find the register", Pos = Vector3.new(-50, 4.25, -31), BonusCash = 0 }),
 	table.freeze({ Id = "UnlockWeapon", Title = "2/7 Unlock a Weapon", Hint = "Open Arsenal and unlock an item", Pos = Vector3.new(-24, 4.5, 18), BonusCash = 100 }),
 	table.freeze({ Id = "CallCar", Title = "3/7 Call a Car", Hint = "Arsenal or World → + CAR", Pos = WorldAnchors.Vehicles.PlayerVehicleSpawn.Position + Vector3.new(0, 3, 0), BonusCash = 100 }),
 	table.freeze({ Id = "EnterBioLab", Title = "4/7 Enter the Bio-Lab", Hint = "Use LAB ENTRY on the left", Pos = Vector3.new(-24.5, 4, -32), BonusCash = 100 }),
@@ -33,7 +33,7 @@ local STEPS: { StepDef } = table.freeze({
 local opening = {
 	{Id="StreetWelcome", Title="1/7  Taunt a heckler  +$60", Hint="Taunt a street NPC", Pos=WorldAnchors.PlayerSpawn.Position, BonusCash=60},
 	{Id="UnlockWeapon", Title="2/7  Unlock Steel Crowbar", Hint="Open Arsenal", Pos=Vector3.zero, BonusCash=20},
-	{Id="RobRegister", Title="3/7  Burger Blitz  +$120", Hint="Open the front door", Pos=STEPS[1].Pos, BonusCash=80},
+	{Id="RobRegister", Title="3/7  Burger Blitz  +$120", Hint="Walk in and find the register", Pos=STEPS[1].Pos, BonusCash=80},
 	{Id="CallCar", Title="4/7  Call a car", Hint="World → + CAR", Pos=STEPS[3].Pos, BonusCash=100},
 	{Id="TriggerHazard", Title="5/7  Bio-Lab hazard", Hint="Lab entry → upstairs levers", Pos=STEPS[5].Pos, BonusCash=125}, STEPS[6],STEPS[7],
 }

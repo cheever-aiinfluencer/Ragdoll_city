@@ -651,7 +651,7 @@ function TrafficAndRoadRage.Init(initDeps: TrafficDeps?)
 		if type(vId) ~= "string" or not VALID_VEHICLES[vId] then return end
 		local now = os.clock(); if now - (spawnCd[plr] or 0) < GameConfig.Vehicles.SpawnCooldownSec then return end
 		spawnCd[plr] = now
-		local cf = WorldAnchors.Vehicles.PlayerVehicleSpawn
+		local cf = require(script.Parent.StarterDrive)(plr, getFactory().GetActiveVehicles(), WorldAnchors.Vehicles.PlayerVehicleSpawn)
 		if not spotClear(cf.Position, 11, nil) then cf = cf * CFrame.new(0, 0, -16) end
 		local car: Model = getFactory().SpawnVehicle(vId :: Types.VehicleId, cf, false)
 		car:SetAttribute("OwnerUserId", plr.UserId); hookImpact(car)

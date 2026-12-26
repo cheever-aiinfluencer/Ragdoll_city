@@ -55,7 +55,7 @@ local function buildPerimeterWalls(parent: Folder)
 	-- West lower wall (X=-30.9, facing East +X): clears Lab Entry (Z=-31) & West Ramp (Z=-56..-71)
 	BioLabAssetPlacer.Place("SM_Wall_Plain", faceDir(Vector3.new(-30.9, yFloor, -38), Vector3.xAxis), parent, { Name = "WallW_Front", BackAlign = true })
 	BioLabAssetPlacer.PlaceTubeBay(faceDir(Vector3.new(-30.9, yFloor, -46), Vector3.xAxis), parent, "WallW_TubeBay", true)
-	BioLabAssetPlacer.Place("SM_Wall_PipePanel", faceDir(Vector3.new(-30.9, yFloor, -54), Vector3.xAxis), parent, { Name = "WallW_Pipe", BackAlign = true })
+	-- Leave the structural wall exposed here. The pipe panel projects into the first two studs of the ramp.
 
 	-- East lower wall (X=+30.9, facing West -X): clears WindTunnel Fan opening at Z[-56,-44]
 	BioLabAssetPlacer.Place("SM_Wall_PipePanel", faceDir(Vector3.new(30.9, yFloor, -38), -Vector3.xAxis), parent, { Name = "WallE_Pipe", BackAlign = true })

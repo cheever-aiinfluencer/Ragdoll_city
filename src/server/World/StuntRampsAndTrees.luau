@@ -10,7 +10,7 @@ local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local WorldAnchors = require(Shared:WaitForChild("WorldAnchors") :: ModuleScript)
 local PartUtil = require((script.Parent :: Instance):WaitForChild("WorldPartUtil") :: ModuleScript)
 local ServerRoot = (script.Parent :: Instance).Parent :: Instance
-local ProfileService = require(ServerRoot:WaitForChild("Data"):WaitForChild("ProfileService") :: ModuleScript)
+local Progression = require(ServerRoot:WaitForChild("Data"):WaitForChild("ProgressionAndCrates") :: ModuleScript)
 
 local StuntRampsAndTrees = {}
 
@@ -43,7 +43,8 @@ end
 
 function StuntRampsAndTrees.AwardDriverCash(driver: Player?, pos: Vector3, amount: number, label: string, isTree: boolean?, retryCF: CFrame?)
 	if not driver or driver.Parent ~= Players then return end
-	ProfileService.AddCash(driver, amount)
+	-- Credit once to the synced wallet. Keep the original driver-only burst below.
+	Progression.AwardCash(driver, amount)
 	Remotes.get(Remotes.Names.CashBurstEvent):FireClient(driver, pos, amount, label)
 	if not isTree then
 		require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(driver, 8, "FirstStuntOrRamp")

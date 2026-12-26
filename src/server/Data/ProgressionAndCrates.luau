@@ -209,7 +209,12 @@ function ProgressionAndCrates.OnPlayerAdded(player: Player)
 		task.spawn(function()
 			while player.Parent and not player:GetAttribute("CityMode") do task.wait(0.25) end
 			if not player.Parent then return end
-			task.wait(STARTER_CRATE_DELAY)
+			-- One drop per visitor. Fast buyers get to experiment on the way to Burger Blitz.
+			local deadline = os.clock() + STARTER_CRATE_DELAY
+			while player.Parent and os.clock() < deadline do
+				if (player:GetAttribute("CityIntroStep") or 0) >= 3 then break end
+				task.wait(0.25)
+			end
 			require(script.Parent.StarterDrop)(player, SupplyCrateBuilder, claimCrate)
 		end)
 	end

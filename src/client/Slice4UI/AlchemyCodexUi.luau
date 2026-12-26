@@ -116,6 +116,18 @@ function AlchemyCodexUi.TogglePanel(tabName: string?)
 	end
 end
 
+function AlchemyCodexUi.HasDiscovered(id: string): boolean
+	return discoveredMap[id] == true
+end
+
+-- Preview only. The normal Synthesize button still owns the request to the server.
+function AlchemyCodexUi.Preview(recipe: Types.MutationRecipe)
+	if not shell or ModalManager.IsAnyOpen() then return end
+	selectedSerums = table.clone(recipe.Ingredients)
+	refreshAllPanels()
+	AlchemyCodexUi.TogglePanel("Mixer")
+end
+
 function AlchemyCodexUi.Init(deps: { [string]: any }?)
 	if shell or not Players.LocalPlayer then return end
 	if deps and type(deps.GetLockedDummy) == "function" then

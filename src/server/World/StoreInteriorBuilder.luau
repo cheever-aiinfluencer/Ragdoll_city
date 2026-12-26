@@ -18,10 +18,11 @@ local function mk(m: Model, n: string, sz: Vector3, cf: CFrame, col: Color3, mat
 	return PartUtil.MakePart({ Name = n, Size = sz, CFrame = cf, Color = col, Material = mat or Enum.Material.SmoothPlastic, CanCollide = if nocoll then false else true, Parent = m })
 end
 
-local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, title: string, openText: string, closeText: string)
+local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, title: string, openText: string, closeText: string, automatic: boolean?)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name, prompt.ActionText, prompt.ObjectText = "DoorPrompt", openText, title
 	prompt.KeyboardKeyCode, prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = Enum.KeyCode.E, 0, 10, false
+	prompt.Enabled = not automatic
 	prompt.Parent = trigger
 	local isOpen, token = false, 0
 	local function setOpen(open: boolean)
@@ -38,11 +39,15 @@ local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, titl
 				end)
 			end
 		end
-		if open then
+		if open and not automatic then
 			task.delay(AUTO_CLOSE_SEC, function()
 				if isOpen and token == myToken and trigger.Parent then setOpen(false) end
 			end)
 		end
+	end
+	if automatic then
+		task.spawn(require(script.Parent.AutomaticEntrance), trigger, setOpen, AUTO_CLOSE_SEC)
+		return
 	end
 	prompt.Triggered:Connect(function() setOpen(not isOpen) end)
 	-- Keep the entry interaction. Let players leave without turning back to aim at the prompt.
@@ -70,7 +75,7 @@ local function wireSlidingDoor(trigger: BasePart, pieces: { SlidingPiece }, titl
 	end
 end
 
-local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, facing: number, title: string)
+local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, facing: number, title: string, automatic: boolean?)
 	local dark, glassC, handleC = Color3.fromHex("FFC45C"), Color3.fromRGB(168, 212, 232), Color3.fromRGB(204, 198, 182)
 	local frameZ, leafZ, midY = frontZ - facing * 0.50, frontZ - facing * 1.16, FLOOR_TOP + DOOR_H * 0.5
 	mk(m, "DoorFrameL", Vector3.new(0.18, DOOR_H, 1.32), CFrame.new(doorX - DOOR_W * 0.5 + 0.09, midY, frameZ), dark, Enum.Material.Metal)
@@ -88,7 +93,7 @@ local function addSlidingGlassDoors(m: Model, doorX: number, frontZ: number, fac
 		table.insert(pieces, { Part = handle, Closed = hClosed, Open = hOpen })
 	end
 	local trigger = PartUtil.MakePart({ Name = "DoorTrigger", Size = Vector3.new(5.0, 4.0, 1.8), CFrame = CFrame.new(doorX, FLOOR_TOP + 3.6, frontZ), Color = dark, Transparency = 1, CanCollide = false, CastShadow = false, Parent = m })
-	wireSlidingDoor(trigger, pieces, title, "Open Door", "Close Door")
+	wireSlidingDoor(trigger, pieces, title, "Open Door", "Close Door", automatic)
 end
 
 local function addWindowWallSection(m: Model, s: EnterableSpec, cx: number, width: number, baseY: number, wallZ: number)
@@ -520,7 +525,7 @@ function StoreInteriorBuilder.BuildEnterableShell(m: Model, s: EnterableSpec, ba
 		mk(m, "DoorLintelWall", Vector3.new(DOOR_W, lintelH, 1.0), CFrame.new(s.x, lintelY, wallZ), s.wallC, s.material)
 		addWindowWallSection(m, s, s.x - (DOOR_W * 0.5 + sideW * 0.5), sideW, baseY, wallZ)
 		addWindowWallSection(m, s, s.x + (DOOR_W * 0.5 + sideW * 0.5), sideW, baseY, wallZ)
-		addSlidingGlassDoors(m, s.x, frontZ, s.facing, s.sign)
+		addSlidingGlassDoors(m, s.x, frontZ, s.facing, s.sign, s.enterable == "BurgerBlitz")
 	end
 	if s.enterable == "BurgerBlitz" then furnishBurgerBlitz(m, s, innerD, frontZ)
 	elseif s.enterable == "Donuts" then furnishDonuts(m, s, innerD, frontZ)

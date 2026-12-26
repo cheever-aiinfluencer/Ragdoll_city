@@ -10,6 +10,9 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared:WaitForChild("Remotes") :: ModuleScript)
 local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
+local Anchors = require(Shared.WorldAnchors)
+local Route = require(script.Parent.StarterRoute)
+local Toys = require(script.Parent.Parent.Slice2UI.ToybarAndShopUi)
 local UiTheme = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("UiTheme") :: ModuleScript)
 
 local C = UiTheme.Colors
@@ -25,6 +28,8 @@ local distLbl: TextLabel? = nil
 local pin: TextLabel? = nil
 local Modal = require(script.Parent.Parent.UI.ModalManager)
 local activeTargetPos: Vector3? = nil
+local missionTarget: Vector3? = nil
+local destination = ""
 local isMissionVisible = false
 
 local function getPlayerPos(): Vector3?
@@ -52,7 +57,8 @@ local function applySnapshot(snapshot: any)
 	hintElapsed = 0.15
 	lastDistText = ""
 	if distLbl then distLbl.Text = "" end
-	activeTargetPos = if typeof(s.TargetPos) == "Vector3" then s.TargetPos else nil
+	missionTarget = if typeof(s.TargetPos) == "Vector3" then s.TargetPos else nil
+	activeTargetPos, lastPinVis = missionTarget, false
 
 	if titleLbl then titleLbl.Text = s.StepTitle or "" end
 	if hintLbl then lastHintText = s.StepHint or ""; hintLbl.Text = lastHintText end
@@ -70,28 +76,14 @@ local function onRenderStep(dt: number)
 		hintElapsed = 0
 		local pref = UserInputService.PreferredInput
 		local keyboard = pref == Enum.PreferredInput.KeyboardAndMouse
-		if hintLbl then
-			local nextHint: string? = nil
-			if stepId == "StreetWelcome" then
-				local pad = pref == Enum.PreferredInput.Gamepad
-				nextHint = if keyboard then "Face an NPC • Press E" elseif pad then "Face an NPC • Press Y" else "Face an NPC • Tap TAUNT"
-			elseif stepId == "RobRegister" and pos then
-				local inside = pos.Z < -31 and pos.Z > -52 and math.abs(pos.X + 50) < 14
-				activeTargetPos = if inside then Vector3.new(-50,4.43,-43.5) else Vector3.new(-50,4.25,-31)
-				nextHint = if inside then (if keyboard then "Hold E at the register" else "Hold the register prompt") else (if keyboard then "Open the door with E" else "Use the door prompt")
-			elseif stepId == "UnlockWeapon" then
-				nextHint = if keyboard then "Arsenal [B] • Buy an item" else "Arsenal • Buy an item"
-			elseif stepId == "CallCar" then
-				nextHint = if keyboard then "Arsenal [B] → + CAR" else "Arsenal → + CAR"
-			elseif stepId == "LaunchRamp" then
-				nextHint = "Yellow ramp or lab entry"
-			elseif stepId == "TriggerHazard" and pos and Players.LocalPlayer:GetAttribute("CityIntroStep")==5 then
-				local inside = math.abs(pos.X)<32 and pos.Z < -31 and pos.Z > -85
-				activeTargetPos = if inside then Vector3.new(-16,15.5,-72.5) else Vector3.new(-24.5,4,-32)
-				nextHint = if inside then "Upstairs • Pull a lever" else "Use LAB ENTRY on the left"
-			elseif stepId == "MixSyringe" then
-				nextHint = if keyboard then "Mixer [L] • Pick 2–3 serums" else "World → Lab • Pick 2–3 serums"
-			end
+		if hintLbl and pos then
+			local nextHint
+			nextHint, activeTargetPos, destination = Route.resolve(
+				stepId, pos, missionTarget, keyboard, pref == Enum.PreferredInput.Gamepad,
+				Players.LocalPlayer:GetAttribute("CityNewVisitor") == true,
+				Toys.GetEquippedToy() == "GravityGun",
+				Anchors.isInsideLab(pos), Anchors.Y.ControlDeckTop
+			)
 			if nextHint and nextHint ~= lastHintText then
 				lastHintText = nextHint
 				hintLbl.Text = nextHint
@@ -105,12 +97,12 @@ local function onRenderStep(dt: number)
 	local target = activeTargetPos
 	if not pos then return end
 	local studs = math.floor((target - pos).Magnitude + 0.5)
-	if updateInfo and distLbl then
-		local txt = string.format("%d studs", studs)
-		if txt ~= lastDistText then lastDistText = txt; distLbl.Text = txt end
-	end
 	local camera = workspace.CurrentCamera
 	if not pin or not camera or not screenGui then return end
+	if updateInfo and distLbl then
+		local txt = Route.distance(target - pos, camera.CFrame.LookVector)
+		if txt ~= lastDistText then lastDistText = txt; distLbl.Text = txt end
+	end
 	local point, visible = camera:WorldToScreenPoint(target + Vector3.new(0, 3, 0))
 	local w = screenGui.AbsoluteSize.X
 	local show = visible and studs > 9 and not Modal.IsAnyOpen() and point.X > 68 and point.X < w - 68
@@ -120,15 +112,18 @@ local function onRenderStep(dt: number)
 		pin.Visible = show
 	end
 	if show then
-		-- Keep the marker below the wallet/tasks strip and outside the two dock columns.
+		-- Reserve the receipt strip above the marker on short screens.
 		local compact = screenGui.AbsoluteSize.Y < 480
 		local x = math.round(if compact then math.clamp(point.X, math.min(206, w/2), math.max(w/2, w-246)) else point.X)
-		local y = math.round(if compact then math.max(point.Y, 100) else point.Y)
+		-- In portrait the left rail extends below the compact receipt strip.
+		local portrait = w < 550 and screenGui.AbsoluteSize.Y > w
+		local minY = if portrait then (if x < 222 then 250 else 177) elseif compact then 118 else 0
+		local y = math.round(math.max(point.Y, minY))
 		if x ~= lastPinX or y ~= lastPinY then
 			lastPinX, lastPinY = x, y
 			pin.Position = UDim2.fromOffset(x, y)
 		end
-		local pinTxt = if stepId == "RobRegister" then (if target.Z == -31 then "Burger Blitz ▼" else "Register ▼") elseif stepId == "EnterBioLab" or target.Z == -32 then "Lab Entry ▼" else "Objective ▼"
+		local pinTxt = destination .. " ▼"
 		if pinTxt ~= lastPinText then
 			lastPinText = pinTxt
 			pin.Text = pinTxt
@@ -167,18 +162,23 @@ function OnboardingWaypointUi.Init()
 	tLbl.Font, tLbl.Position, tLbl.Size, tLbl.TextTruncate, tLbl.ZIndex = Enum.Font.GothamBlack, UDim2.fromOffset(9, 0), UDim2.new(1, -62, 0, 17), Enum.TextTruncate.AtEnd, 4
 	titleLbl = tLbl
 
-	local hLbl = UiTheme.makeLabel(card, "Hold [E] at Burger Blitz Register", 11, false, C.TextMain)
+	local hLbl = UiTheme.makeLabel(card, "", 12, true, C.TextMain)
 	hLbl.Position, hLbl.Size, hLbl.TextTruncate, hLbl.ZIndex = UDim2.fromOffset(9, 19), UDim2.new(1, -64, 0, 16), Enum.TextTruncate.AtEnd, 4
 	hintLbl = hLbl
 
-	local dLbl = UiTheme.makeLabel(card, "", 10, true, C.SlowMoCyan)
-	dLbl.Position, dLbl.Size, dLbl.ZIndex = UDim2.fromOffset(9, 38), UDim2.fromOffset(100, 14), 4
+	local dLbl = UiTheme.makeLabel(card, "", 12, true, C.SlowMoCyan)
+	dLbl.Position, dLbl.Size, dLbl.ZIndex = UDim2.fromOffset(9, 38), UDim2.fromOffset(180, 16), 4
 	distLbl = dLbl
 
 	local skipBtn = UiTheme.makeButton(card, "SKIP", C.SteelDark, UDim2.fromOffset(48, 34), 10, 7)
 	skipBtn.AnchorPoint, skipBtn.Position, skipBtn.ZIndex = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), 5
 	skipBtn.TextColor3, skipBtn.BackgroundTransparency = C.TextMuted, 0.22
+	local showExperiment, preview = require(script.Parent.NextExperiment)(card, tLbl, hLbl, dLbl, skipBtn)
 	table.insert(connections, skipBtn.Activated:Connect(function()
+		if not isMissionVisible then
+			preview()
+			return
+		end
 		Remotes.get(Remotes.Names.RequestOnboardingAction):FireServer("Skip")
 	end))
 
@@ -190,7 +190,16 @@ function OnboardingWaypointUi.Init()
 	UiTheme.addStroke(marker,C.PanelBg,2,0)
 	pin = marker
 
-	table.insert(connections, Remotes.get(Remotes.Names.OnboardingStateSync).OnClientEvent:Connect(applySnapshot))
+	local offered = false
+	table.insert(connections, Remotes.get(Remotes.Names.OnboardingStateSync).OnClientEvent:Connect(function(s)
+		if offered then return end
+		local finished = isMissionVisible and stepId == "ReleaseBayDoor" and type(s) == "table" and s.Completed
+		applySnapshot(s)
+		if finished and player:GetAttribute("CityNewVisitor") == true then
+			offered = true
+			showExperiment()
+		end
+	end))
 	table.insert(connections, RunService.RenderStepped:Connect(onRenderStep))
 	Remotes.get(Remotes.Names.RequestOnboardingAction):FireServer("Sync")
 end
