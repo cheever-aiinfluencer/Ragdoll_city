@@ -124,6 +124,15 @@ function HudController.ApplySnapshot(snapshot: Types.HudSnapshot)
 	end
 	if topRight then
 		applyUnlockGoal(topRight.UnlockGoal, snapshot)
+		if topRight.PrestigeGoal then
+			local pg = topRight.PrestigeGoal
+			local pTitle = snapshot.PrestigeGoalTitle or "👑 KINGPIN: Rank 8 Crown"
+			local pProg = snapshot.PrestigeGoalProgress or (snapshot.StreetRank or 1)
+			local pMax = math.max(1, snapshot.PrestigeGoalMax or 8)
+			pg.Title.Text = pTitle
+			pg.CostLabel.Text = string.format("%d / %d", pProg, pMax)
+			pg.BarFill.Size = UDim2.fromScale(math.clamp(pProg / pMax, 0, 1), 1)
+		end
 		for i, row in topRight.StuntRows do
 			local entry = snapshot.Stunts[i]
 			if entry then

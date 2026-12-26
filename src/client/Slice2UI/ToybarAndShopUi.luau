@@ -214,6 +214,25 @@ function ToybarAndShopUi.CycleWeapon(delta: number)
 end
 
 function ToybarAndShopUi.GetEquippedToy(): string? return equippedToy end
+function ToybarAndShopUi.GetTrialToy(): (string?, number) return trialToy, trialRemainingSec end
+function ToybarAndShopUi.IsToyUsable(toyId: string): boolean return isUsableToy(toyId) end
+function ToybarAndShopUi.GetUnlockedToys(): { [string]: boolean }
+	local copy: { [string]: boolean } = {}
+	for id, yes in unlockedSet do
+		if yes then copy[id] = true end
+	end
+	return copy
+end
+function ToybarAndShopUi.EquipToy(toyId: string?)
+	if toyId == nil or toyId == "Fists" then
+		equippedToy = nil
+		syncAutoAimContext(nil)
+		refreshUi()
+		Remotes.get(Remotes.Names.RequestEquipToy):FireServer("")
+		return
+	end
+	equipToyLocalAndServer(toyId)
+end
 function ToybarAndShopUi.IsShopOpen(): boolean return shopOpen end
 function ToybarAndShopUi.OpenShop() if not shopOpen then shopOpen = true; refreshUi(); ModalManager.Open(MODAL_ID); Remotes.get(Remotes.Names.ArsenalOpened):FireServer() end end
 function ToybarAndShopUi.CloseShop() if shopOpen then ModalManager.Close(MODAL_ID) end end

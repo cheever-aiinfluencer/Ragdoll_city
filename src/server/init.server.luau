@@ -63,6 +63,7 @@ local ZONE_STARTERS: { [string]: { string } } = {
 local onSlice5ChaosEvent: ((Player?, string) -> ())? = nil
 local onPassBStuntEvent: ((Player?, string) -> ())? = nil
 local onPhase2MissionEvent: ((Player?, string) -> ())? = nil
+local onRetentionStuntEvent: ((Player?, string) -> ())? = nil
 local getSandboxBaseGravityFn: (() -> number)? = nil
 local hasDirectorPowersFn: ((Player) -> boolean)? = nil
 
@@ -77,6 +78,9 @@ local function forwardStunt(player: Player?, eventName: string, data: { [string]
 	end
 	if onPhase2MissionEvent then
 		onPhase2MissionEvent(player, mapped)
+	end
+	if onRetentionStuntEvent then
+		onRetentionStuntEvent(player, mapped)
 	end
 end
 
@@ -422,3 +426,13 @@ require(script.LiveOps.CreatorAdminService).Init({
 	LimbDamage = LimbDamage,
 })
 require(script.Combat.SessionGifts).init(slice2.VehicleFactory)
+
+-- 14. Retention Pillars Wiring (Phases A–E: Public Street HQ, 10h Flex, 2P Co-Op Gates, Collection Book, Tomorrow Board)
+local retention = require(script:WaitForChild("RetentionWiring", 10)).Init(script, {
+	ProfileService = slice2.ProfileService,
+	ProgressionAndCrates = slice2.ProgressionAndCrates,
+	StuntClipboard = StuntClipboard,
+	AnalyticsTracker = slice6.AnalyticsTracker,
+	PassManager = slice6.PassManager,
+})
+onRetentionStuntEvent = retention.OnRetentionEvent

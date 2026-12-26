@@ -219,11 +219,16 @@ function DailyRewardPanelView.Build(
 		canClaimNow = snapshot.CanClaim == true
 		local tier = ladder[math.clamp(snapshot.NextDay, 1, #ladder)] or ladder[1]
 
-		if snapshot.GraceAvailable then
-			shieldLbl.Text, shieldLbl.TextColor3 = "STREAK SHIELD READY  •  1 missed day forgiven", C.SlowMoCyan
+		local shields = snapshot.ShieldsAvailable or (if snapshot.GraceAvailable then 1 else 0)
+		local life = snapshot.LifetimeStreak or snapshot.CurrentStreak
+		local best = snapshot.BestStreak or life
+		if shields > 0 then
+			shieldLbl.Text = string.format("STREAK: %d DAYS (BEST %d)  •  %d SHIELD(S) READY", life, best, shields)
+			shieldLbl.TextColor3 = C.SlowMoCyan
 			shieldStroke.Color = C.SlowMoCyan
 		else
-			shieldLbl.Text, shieldLbl.TextColor3 = "STREAK SHIELD USED THIS WEEK", C.AccentGold
+			shieldLbl.Text = string.format("STREAK: %d DAYS (BEST %d)  •  FINISH DAY 7 FOR +1 SHIELD", life, best)
+			shieldLbl.TextColor3 = C.AccentGold
 			shieldStroke.Color = C.AccentGold
 		end
 

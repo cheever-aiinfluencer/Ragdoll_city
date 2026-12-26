@@ -175,8 +175,10 @@ function ChaosBreachService.StopActiveBreach()
 	if activeBreach then endActiveBreach(true) end
 end
 
+local warningPending = false
+
 function ChaosBreachService.TriggerBreach(breachId: Types.BreachId?, _player: Player?): boolean
-	if activeBreach ~= nil then return false end
+	if activeBreach ~= nil or warningPending then return false end
 	local chosen: Types.BreachId
 	local order = GameConfig.Breaches.Order
 	if breachId ~= nil then
@@ -187,25 +189,40 @@ function ChaosBreachService.TriggerBreach(breachId: Types.BreachId?, _player: Pl
 		rotationIdx = (rotationIdx % #order) + 1; chosen = order[rotationIdx] :: Types.BreachId
 	end
 	Clock.pause()
-	breachToken += 1; local myToken = breachToken
-	activeBreach, chaosMeter, breachEndTime = chosen, GameConfig.Breaches.ChaosThreshold, os.clock() + GameConfig.Breaches.DurationSec
 	local def = (GameConfig.Breaches.Catalog :: { [string]: any })[chosen]
-	activeCleanup = BreachEventsRunner.StartBreach(chosen, {
-		DummySpawner = depsRef.DummySpawner, RagdollRig = depsRef.RagdollRig, LimbDamage = depsRef.LimbDamage,
-		NpcBrain = depsRef.NpcBrain, ProvocationService = depsRef.ProvocationService, BroadcastFx = broadcastFx,
-	})
-	broadcastFx("BreachStarted", { BreachId = chosen, Name = def.Name, Duration = GameConfig.Breaches.DurationSec })
-	if depsRef.OnBreachStarted then depsRef.OnBreachStarted(_player, chosen) end
-	Remotes.get(Remotes.Names.ToastEvent):FireAllClients(string.format("CHAOS BREACH: %s — %s", def.Name, def.Subtitle), "Warning")
-	syncAll()
-	activeTicker = task.spawn(function()
-		while breachToken == myToken and activeBreach == chosen do
-			task.wait(1)
-			if breachToken ~= myToken then break end
-			if os.clock() >= breachEndTime then endActiveBreach(true); break end
-			syncAll()
-		end
-	end)
+
+	local function launchNow()
+		warningPending = false
+		if activeBreach ~= nil then return end
+		breachToken += 1; local myToken = breachToken
+		activeBreach, chaosMeter, breachEndTime = chosen, GameConfig.Breaches.ChaosThreshold, os.clock() + GameConfig.Breaches.DurationSec
+		activeCleanup = BreachEventsRunner.StartBreach(chosen, {
+			DummySpawner = depsRef.DummySpawner, RagdollRig = depsRef.RagdollRig, LimbDamage = depsRef.LimbDamage,
+			NpcBrain = depsRef.NpcBrain, ProvocationService = depsRef.ProvocationService, BroadcastFx = broadcastFx,
+		})
+		broadcastFx("BreachStarted", { BreachId = chosen, Name = def.Name, Duration = GameConfig.Breaches.DurationSec })
+		if depsRef.OnBreachStarted then depsRef.OnBreachStarted(_player, chosen) end
+		Remotes.get(Remotes.Names.ToastEvent):FireAllClients(string.format("CHAOS BREACH: %s — %s", def.Name, def.Subtitle), "Warning")
+		syncAll()
+		activeTicker = task.spawn(function()
+			while breachToken == myToken and activeBreach == chosen do
+				task.wait(1)
+				if breachToken ~= myToken then break end
+				if os.clock() >= breachEndTime then endActiveBreach(true); break end
+				syncAll()
+			end
+		end)
+	end
+
+	-- Manual trigger gets a crisp 6s dramatic telegraph (automatic BreachClock already gave 10s warning)
+	if _player ~= nil then
+		warningPending = true
+		broadcastFx("BreachWarning", { BreachId = chosen, Name = def.Name, Duration = 6 })
+		Remotes.get(Remotes.Names.ToastEvent):FireAllClients(string.format("INCOMING BREACH: %s in 6s!", def.Name), "Warning")
+		task.delay(6, launchNow)
+	else
+		launchNow()
+	end
 	return true
 end
 

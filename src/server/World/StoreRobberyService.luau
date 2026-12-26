@@ -146,7 +146,7 @@ local function handleRobbery(player: Player, regPart: BasePart, prompt: Proximit
 
 	local storeName = tostring(regPart:GetAttribute("StoreName") or "Store Register")
 	local rawPayout, rawCd = regPart:GetAttribute("Payout"), regPart:GetAttribute("CooldownSec")
-	local payout = if typeof(rawPayout) == "number" and rawPayout > 0 then math.floor(rawPayout) else 120
+	local basePayout = if typeof(rawPayout) == "number" and rawPayout > 0 then math.floor(rawPayout) else 120
 	local cooldownSec = if typeof(rawCd) == "number" and rawCd > 0 then rawCd else 45
 	local isVault, pos = regPart:GetAttribute("IsVault") == true, regPart.Position
 
@@ -154,6 +154,19 @@ local function handleRobbery(player: Player, regPart: BasePart, prompt: Proximit
 	nextReadyAt[regPart] = now + cooldownSec
 	local pToken = (promptTokens[regPart] or 0) + 1
 	promptTokens[regPart] = pToken
+	prompt.ActionText = "Cracking..."
+
+	-- Phase A: 1.2s anticipation dial ticks before weighted jackpot reveal (75% / 20% / 5%)
+	local tickSfx = Instance.new("Sound")
+	tickSfx.SoundId, tickSfx.Volume, tickSfx.RollOffMaxDistance, tickSfx.Parent = ALARM_SOUND_ID, 0.4, 40, regPart
+	for step = 1, 3 do
+		if not player.Parent or not regPart.Parent then tickSfx:Destroy(); return end
+		tickSfx.PlaybackSpeed = 0.85 + step * 0.25
+		tickSfx:Play()
+		task.wait(0.38)
+	end
+	tickSfx:Destroy()
+
 	prompt.ActionText = "Empty (Restocking)"
 	task.delay(cooldownSec, function()
 		if promptTokens[regPart] == pToken and prompt.Parent then
@@ -161,7 +174,34 @@ local function handleRobbery(player: Player, regPart: BasePart, prompt: Proximit
 		end
 	end)
 
-	awardRobberyCash(player, payout, pos, storeName)
+	local roll = math.random(1, 100)
+	local mult, tierName = 1.0, "STANDARD"
+	local rarity: "Common" | "Rare" | "Mythic" = "Common"
+	if roll <= 5 then
+		mult, tierName, rarity = 3.0, "MYTHIC JACKPOT", "Mythic"
+	elseif roll <= 25 then
+		mult, tierName, rarity = 1.75, "RARE STACK", "Rare"
+	end
+	local payout = math.floor(basePayout * mult)
+
+	awardRobberyCash(player, payout, pos, if rarity == "Common" then storeName else string.format("%s (%s!)", storeName, tierName))
+	if rarity ~= "Common" then
+		Remotes.get(Remotes.Names.CrateRevealEvent):FireClient(player, {
+			Source = storeName,
+			Rarity = rarity,
+			RewardTitle = string.format("+$%d %s!", payout, tierName),
+			RewardSubtitle = if rarity == "Mythic" then "5% Vault Jackpot Hit!" else "20% Bonus Cash Bundle!",
+			ReelLabels = { string.format("$%d", basePayout), string.format("$%d Stack", math.floor(basePayout * 1.75)), string.format("$%d JACKPOT", math.floor(basePayout * 3)), string.format("+$%d %s!", payout, tierName) },
+			WinningIndex = 4,
+		})
+		if depsRef.ProfileService and type(depsRef.ProfileService.UnlockTrophy) == "function" then
+			depsRef.ProfileService.UnlockTrophy(player, "BankHeistKing")
+		end
+	end
+	if depsRef.ProfileService and type(depsRef.ProfileService.AddStreetXp) == "function" then
+		depsRef.ProfileService.AddStreetXp(player, if isVault then 28 else 14)
+	end
+
 	require(script.Parent.Parent.Analytics.AnalyticsTracker).LogOnboardingStep(player, 4, "FirstRegisterRobbed")
 	Remotes.get(Remotes.Names.RobberyEvent):FireAllClients(player.Name, storeName, payout, pos)
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, string.format("%s robbed! +$%d Cash!", storeName, payout), "Reward")

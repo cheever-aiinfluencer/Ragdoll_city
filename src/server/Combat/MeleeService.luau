@@ -70,9 +70,17 @@ local function pruneDebrisQueue()
 	end
 end
 
-local function emitImpactVfx(position: Vector3, normal: Vector3, intensity: number, boneBroken: boolean, limb: Types.LimbId?)
+local function emitImpactVfx(position: Vector3, normal: Vector3, intensity: number, boneBroken: boolean, limb: Types.LimbId?, attackerUserId: number?, targetModel: Model?, damage: number?, popText: string?)
 	local payload: Types.VfxImpactPayload = {
-		Position = position, Normal = normal, Intensity = math.clamp(intensity, 0, 1), BoneBroken = boneBroken, Limb = limb,
+		AttackerUserId = attackerUserId,
+		Position = position,
+		Normal = normal,
+		Intensity = math.clamp(intensity, 0, 1),
+		BoneBroken = boneBroken,
+		Limb = limb,
+		TargetModel = targetModel,
+		Damage = damage,
+		PopText = popText,
 	}
 	Remotes.get(Remotes.Names.VfxImpactEvent):FireAllClients(payload)
 end
@@ -165,9 +173,14 @@ local function hitDummy(player: Player, dummy: Model, hitPart: BasePart, action:
 	if deps.LimbDamage and deps.LimbDamage.ApplyLimbDamage then
 		local res = deps.LimbDamage.ApplyLimbDamage(dummy, limb, damage, baseDir * 0.5, player)
 		fractured = res == true or (typeof(res) == "table" and res.Fractured == true)
-	else
-		emitImpactVfx(hitPos, -baseDir, if isShove then 0.55 else 0.75, false, limb)
 	end
+	local popLabel = if countered then "COUNTER!"
+		elseif npcBlocked then "BLOCKED"
+		elseif isStomp then "STOMP!"
+		elseif isFinisher then "UPPERCUT!"
+		elseif fractured then "CRACK!"
+		else nil
+	emitImpactVfx(hitPos, -baseDir, if isFinisher or isStomp or countered then 0.92 elseif isShove then 0.55 else 0.72, fractured, limb, player.UserId, dummy, damage, popLabel)
 
 	local isKoNow = wasAlive and ((humBefore ~= nil and humBefore.Health <= 0) or dummy:GetAttribute("IsKnockedOut") == true)
 	local appliedViaRig = false

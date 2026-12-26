@@ -11,6 +11,9 @@ local TILE_ORDER: { string } = {
 	"ArsenalDockBtn",
 	"DojoToggleBtn",
 	"CityToggleBtn",
+	"HqToggleBtn",
+	"BookToggleBtn",
+	"EventsToggleBtn",
 	"StoreToggleBtn",
 	"SandboxToggleBtn",
 	"AdminToggleBtn",
@@ -19,6 +22,9 @@ local TILE_SET: { [string]: boolean } = {
 	ArsenalDockBtn = true,
 	DojoToggleBtn = true,
 	CityToggleBtn = true,
+	HqToggleBtn = true,
+	BookToggleBtn = true,
+	EventsToggleBtn = true,
 	StoreToggleBtn = true,
 	SandboxToggleBtn = true,
 	AdminToggleBtn = true,
@@ -110,6 +116,7 @@ function Layout.bind(gui: ScreenGui, connections: { RBXScriptConnection })
 			local isAdminBtn = name == "AdminToggleBtn"
 			local reveal = if isAdminBtn then adminVisible
 				elseif name == "DojoToggleBtn" then (all or phase >= 2)
+				elseif name == "HqToggleBtn" then true
 				else (all or (arsenal and phase >= 2) or name == "CityToggleBtn")
 			local visible = reveal and not modal and not open and not driving
 			anchor.Visible = visible

@@ -5,6 +5,7 @@
 
 local ContextActionService = game:GetService("ContextActionService")
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
@@ -26,6 +27,7 @@ local wasAirborne = false
 local handbrake = false
 local drifting = false
 local steerInput = 0
+local smoothSteer = 0
 
 local function readControls(seat: VehicleSeat): (number, number)
 	local thr = seat.ThrottleFloat
@@ -53,13 +55,37 @@ local function stepDrive(dt: number)
 	end
 
 	local cf = ch.CFrame
-	local grounded = cf.UpVector.Y > 0.32 and workspace:Raycast(cf.Position, -cf.UpVector * (ch.Size.Y * 0.5 + 2.6), rayParams) ~= nil
+	local halfH = ch.Size.Y * 0.5
+	local rayReach = halfH + 0.80
+	local halfZ = math.max(ch.Size.Z * 0.32, 2.4)
+	local down = Vector3.new(0, -rayReach, 0)
+	local hitF = workspace:Raycast((cf * CFrame.new(0, 0, -halfZ)).Position, down, rayParams)
+	local hitR = workspace:Raycast((cf * CFrame.new(0, 0, halfZ)).Position, down, rayParams)
+	local hitC = if not hitF and not hitR then workspace:Raycast(cf.Position, down, rayParams) else nil
+	local grounded = cf.UpVector.Y > 0.35 and (hitF ~= nil or hitR ~= nil or hitC ~= nil)
 	if not grounded then
 		wasAirborne, drifting = true, false
+		smoothSteer += (0 - smoothSteer) * math.clamp(dt * 8, 0, 1)
 		if lv.Enabled then lv.Enabled = false end
 		if av.Enabled then av.Enabled = false end
 		return
 	end
+
+	-- Compute valid road/ramp surface normal (ignore steep curbs/walls so bumps never tilt us sideways)
+	local normalSum = Vector3.zero
+	local minClearance = math.huge
+	for _, h in { hitF, hitR, hitC } do
+		if h then
+			if h.Normal.Y >= 0.72 then
+				normalSum += h.Normal
+			end
+			local clearance = h.Distance - halfH
+			if clearance < minClearance then
+				minClearance = clearance
+			end
+		end
+	end
+	local targetUp = if normalSum.Magnitude > 0.01 then normalSum.Unit else Vector3.yAxis
 
 	local flat = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	local fwd = if flat.Magnitude > 0.01 then flat.Unit else Vector3.new(0, 0, -1)
@@ -70,47 +96,57 @@ local function stepDrive(dt: number)
 
 	if wasAirborne then
 		velXZ, driveSpeed, wasAirborne = realXZ, realFwd, false
-	elseif math.abs(driveSpeed - realFwd) > 14 then
+	elseif math.abs(driveSpeed - realFwd) > 12 then
 		-- Prevent phantom speed lockup when bumping a wall or heavy obstacle
 		driveSpeed += (realFwd - driveSpeed) * math.clamp(dt * 8, 0, 1)
 	end
 
-	local maxSpd = (mdl:GetAttribute("DriveMaxSpeed") :: number?) or 48
+	local maxSpd = (mdl:GetAttribute("DriveMaxSpeed") :: number?) or 40
 	local nitroUntil = mdl:GetAttribute("NitroUntil")
 	if typeof(nitroUntil) == "number" and nitroUntil > workspace:GetServerTimeNow() then maxSpd *= 1.35 end
-	local accel = (mdl:GetAttribute("DriveAccel") :: number?) or 40
-	local turnRate = (mdl:GetAttribute("DriveTurn") :: number?) or 2.50
+	local accel = (mdl:GetAttribute("DriveAccel") :: number?) or 32
+	local turnRate = (mdl:GetAttribute("DriveTurn") :: number?) or 1.85
 	local thr, str = readControls(seat)
-	steerInput = str
+	local steerRamp = if math.abs(str) > math.abs(smoothSteer) then 6.5 else 11.0
+	smoothSteer += (str - smoothSteer) * math.clamp(dt * steerRamp, 0, 1)
+	if math.abs(smoothSteer) < 0.01 and math.abs(str) < 0.01 then smoothSteer = 0 end
+	steerInput = smoothSteer
 
-	local target = if handbrake then 0 elseif math.abs(thr) > 0.05 then thr * (if thr >= 0 then maxSpd else maxSpd * 0.52) else 0
-	local braking = handbrake or (math.abs(thr) > 0.05 and math.abs(driveSpeed) > 4 and math.sign(thr) ~= math.sign(driveSpeed))
-	local rate = if handbrake then accel * 1.8 elseif braking then accel * 2.5 elseif target == 0 then accel * 1.1 else accel
+	local target = if handbrake then 0 elseif math.abs(thr) > 0.05 then thr * (if thr >= 0 then maxSpd else maxSpd * 0.48) else 0
+	local braking = handbrake or (math.abs(thr) > 0.05 and math.abs(driveSpeed) > 3 and math.sign(thr) ~= math.sign(driveSpeed))
+	local rate = if handbrake then accel * 2.0 elseif braking then accel * 2.6 elseif target == 0 then accel * 1.15 else accel
 	driveSpeed += math.clamp(target - driveSpeed, -rate * dt, rate * dt)
 
-	local hardDrift = (handbrake or math.abs(str) > 0.65) and math.abs(driveSpeed) >= 26
-	local grip = if hardDrift then 3.2 else 13.5
+	-- Only drift when handbrake is intentionally held at speed (prevents twitchy spinouts on normal turns)
+	local hardDrift = handbrake and math.abs(smoothSteer) > 0.25 and math.abs(driveSpeed) >= 18
+	local grip = if hardDrift then 3.6 else 11.5
 	velXZ = velXZ:Lerp(fwd * driveSpeed, math.clamp(grip * dt, 0, 1))
-	drifting = hardDrift or math.abs(velXZ:Dot(right)) > 10
+	drifting = hardDrift or math.abs(velXZ:Dot(right)) > 11
 
 	local mass = math.max(ch.AssemblyMass, 14)
 	lv.Enabled = true
-	lv.MaxForce = mass * 1600
+	lv.MaxForce = mass * 1400
 	lv.PlaneVelocity = Vector2.new(velXZ.X, velXZ.Z)
 
-	-- Gentle anti-snag hop if pressing throttle while snagged on a low curb/prop/ragdoll
-	if math.abs(thr) > 0.5 and math.abs(realFwd) < 1.8 and math.abs(realVel.Y) < 1.5 then
-		ch:ApplyImpulse(Vector3.new(0, mass * 1.6, 0))
+	-- Keep tires firmly planted on flat asphalt after minor bumps (never hop upward!)
+	if targetUp.Y > 0.96 and minClearance > 0.14 and realVel.Y > -3 then
+		ch:ApplyImpulse(Vector3.new(0, -mass * math.min(minClearance * 3.2, 2.2) * math.min(dt * 60, 1.5), 0))
 	end
 
-	local steerActive = math.abs(str) > 0.05
-	local tScale = if steerActive then math.clamp(math.abs(driveSpeed) / 7, 0.55, 1.0) else 0
-	local revSign = if driveSpeed < -1.0 then -1 elseif thr < -0.1 and math.abs(driveSpeed) <= 1.0 then -1 else 1
-	local yaw = -str * turnRate * tScale * (if hardDrift then 1.32 else 1.08) * revSign
-	local curAng = ch.AssemblyAngularVelocity
+	-- Speed-sensitive smooth steering: no turret-spinning when stopped, calmer steering at highway speed
+	local absSpd = math.abs(driveSpeed)
+	local lowScale = math.clamp(absSpd / 9, 0, 1)
+	local highTaper = 1 - 0.38 * math.clamp((absSpd - 18) / 36, 0, 1)
+	local revSign = if driveSpeed < -1.0 then -1 elseif thr < -0.1 and absSpd <= 1.0 then -1 else 1
+	local yaw = -smoothSteer * turnRate * lowScale * highTaper * (if hardDrift then 1.22 else 1.0) * revSign
+
+	-- Active self-leveling pitch/roll correction toward road/ramp normal so bumps never leave the car crooked
+	local tiltAxis = cf.UpVector:Cross(targetUp)
+	local corrX = math.clamp(tiltAxis.X * 8.5, -5.0, 5.0)
+	local corrZ = math.clamp(tiltAxis.Z * 8.5, -5.0, 5.0)
 	av.Enabled = true
-	av.MaxTorque = mass * 2600
-	av.AngularVelocity = Vector3.new(curAng.X * 0.85, yaw, curAng.Z * 0.85)
+	av.MaxTorque = mass * 1400
+	av.AngularVelocity = Vector3.new(corrX, yaw, corrZ)
 end
 
 function VehicleDriveClient.SetHandbrake(held: boolean)
@@ -141,7 +177,7 @@ function VehicleDriveClient.SetActiveVehicle(seat: VehicleSeat?, chassis: BasePa
 
 	activeSeat, activeChassis, activeModel = seat, chassis, model
 	activeLV, activeAV, rayParams = nil, nil, nil
-	driveSpeed, velXZ, wasAirborne, handbrake, drifting, steerInput = 0, Vector3.zero, false, false, false, 0
+	driveSpeed, velXZ, wasAirborne, handbrake, drifting, steerInput, smoothSteer = 0, Vector3.zero, false, false, false, 0, 0
 
 	if seat and chassis and model then
 		local lv = chassis:FindFirstChild("DriveVelocity")
@@ -150,7 +186,11 @@ function VehicleDriveClient.SetActiveVehicle(seat: VehicleSeat?, chassis: BasePa
 			activeLV, activeAV = lv, av
 			local rp = RaycastParams.new()
 			rp.FilterType = Enum.RaycastFilterType.Exclude
-			rp.FilterDescendantsInstances = { model }
+			rp.RespectCanCollide = true
+			local excl: { Instance } = { model }
+			local lpChar = Players.LocalPlayer and Players.LocalPlayer.Character
+			if lpChar then table.insert(excl, lpChar) end
+			rp.FilterDescendantsInstances = excl
 			rayParams = rp
 			local curVel = chassis.AssemblyLinearVelocity
 			velXZ = Vector3.new(curVel.X, 0, curVel.Z)

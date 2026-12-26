@@ -604,7 +604,12 @@ local function stepTraffic(dt: number)
 		local f = Vector3.new(l.X, 0, l.Z)
 		local cur = if f.Magnitude > 0.01 then f.Unit else Vector3.new(rec.LaneDir, 0, 0)
 		local yawErr = math.atan2(cur:Cross(direction).Y, cur:Dot(direction))
-		rec.DesiredAV = Vector3.new(0, math.clamp(yawErr * 4.0, -2.5, 2.5), 0)
+		local tiltAxis = rec.Chassis.CFrame.UpVector:Cross(Vector3.yAxis)
+		rec.DesiredAV = Vector3.new(
+			math.clamp(tiltAxis.X * 6.5, -3.5, 3.5),
+			math.clamp(yawErr * 4.0, -2.5, 2.5),
+			math.clamp(tiltAxis.Z * 6.5, -3.5, 3.5)
+		)
 		rec.DriveActive = true
 	end
 	if trafficRunning then spawnAcc += dt; if spawnAcc >= 1.5 then spawnAcc = 0; spawnTrafficCar() end end

@@ -87,13 +87,13 @@ GameConfig.Vehicles = table.freeze({
 	RoadRageBlockSec = 2.2,
 	SpawnCooldownSec = 3.0,
 	MaxSpeedByType = table.freeze({
-		MuscleCar = 56,
-		PoliceCruiser = 50,
-		SwatVan = 38,
-		CitySedan = 44,
-		Lowrider = 48,
-		SuperCar = 68,
-		ArmoredSUV = 46,
+		MuscleCar = 46,
+		PoliceCruiser = 42,
+		SwatVan = 33,
+		CitySedan = 38,
+		Lowrider = 40,
+		SuperCar = 54,
+		ArmoredSUV = 39,
 	}),
 })
 
@@ -259,11 +259,11 @@ GameConfig.Perks = table.freeze({
 GameConfig.GarageVehicles = table.freeze({
 	Order = table.freeze({ "CitySedan", "MuscleCar", "Lowrider", "SuperCar", "ArmoredSUV" }),
 	Catalog = table.freeze({
-		CitySedan = table.freeze({ Name = "City Sedan", Tag = "STARTER", Speed = "44", UnlockHint = "Starter Ride" }),
-		MuscleCar = table.freeze({ Name = "Muscle Car", Tag = "MISSION 1", Speed = "52", UnlockHint = "Complete Mission 1: Boost a Ride" }),
-		Lowrider = table.freeze({ Name = "Custom Lowrider", Tag = "MISSION 3", Speed = "48", UnlockHint = "Complete Mission 3: Skyline Airtime" }),
-		SuperCar = table.freeze({ Name = "Apex SuperCar", Tag = "MISSION 6", Speed = "68", UnlockHint = "Complete Mission 6: Downtown Boss" }),
-		ArmoredSUV = table.freeze({ Name = "Armored SUV", Tag = "MISSION 6", Speed = "46", UnlockHint = "Complete Mission 6: Downtown Boss" }),
+		CitySedan = table.freeze({ Name = "City Sedan", Tag = "STARTER", Speed = "38", UnlockHint = "Starter Ride" }),
+		MuscleCar = table.freeze({ Name = "Muscle Car", Tag = "MISSION 1", Speed = "46", UnlockHint = "Complete Mission 1: Boost a Ride" }),
+		Lowrider = table.freeze({ Name = "Custom Lowrider", Tag = "MISSION 3", Speed = "40", UnlockHint = "Complete Mission 3: Skyline Airtime" }),
+		SuperCar = table.freeze({ Name = "Apex SuperCar", Tag = "MISSION 6", Speed = "54", UnlockHint = "Complete Mission 6: Downtown Boss" }),
+		ArmoredSUV = table.freeze({ Name = "Armored SUV", Tag = "MISSION 6", Speed = "39", UnlockHint = "Complete Mission 6: Downtown Boss" }),
 	}),
 })
 
@@ -349,6 +349,77 @@ GameConfig.Missions = table.freeze({
 			UnlockVehicles = table.freeze({ "SuperCar", "ArmoredSUV" }),
 			ArmorLevel = 2,
 		}),
+	}),
+})
+
+-- 7 Retention Pillars Configuration (Street Ranks, Public Street HQ, Co-Op Gates, Trophies, Tomorrow Board)
+GameConfig.Retention = table.freeze({
+	Ranks = table.freeze({
+		table.freeze({ Level = 1, Title = "Rookie", MinXp = 0, Unlock = "Starter Street HQ Plot" }),
+		table.freeze({ Level = 2, Title = "Street Scrapper", MinXp = 25, Unlock = "Neon Cuffs Aura & HQ Neon Arch" }),
+		table.freeze({ Level = 3, Title = "Alley Brawler", MinXp = 90, Unlock = "HQ Boombox & Custom Paint" }),
+		table.freeze({ Level = 4, Title = "Block Menace", MinXp = 200, Unlock = "HQ Stunt Cannon & Underglow" }),
+		table.freeze({ Level = 5, Title = "Chaos Enforcer", MinXp = 380, Unlock = "Chrome Shoulder Aura" }),
+		table.freeze({ Level = 6, Title = "District Boss", MinXp = 640, Unlock = "HQ Vault Display & Gold Trim" }),
+		table.freeze({ Level = 7, Title = "Bio-Lab Syndicate", MinXp = 980, Unlock = "Hologram HQ Billboard" }),
+		table.freeze({ Level = 8, Title = "City Kingpin", MinXp = 1450, Unlock = "Floating Kingpin Crown (10h Flex)" }),
+		table.freeze({ Level = 9, Title = "Apex Director", MinXp = 2100, Unlock = "Apex Bio-Glow Trail" }),
+		table.freeze({ Level = 10, Title = "Ragdoll Legend", MinXp = 3000, Unlock = "Golden Halo & Legend Tag" }),
+	}),
+	HqThemes = table.freeze({
+		Order = table.freeze({ "NeonStreet", "GoldPenthouse", "CyberLab", "GarageIndustrial", "ToxicHazard" }),
+		Catalog = table.freeze({
+			NeonStreet = table.freeze({ Name = "Neon Street", BaseHex = "1C222D", AccentHex = "22E8D2", Cost = 0 }),
+			GarageIndustrial = table.freeze({ Name = "Steel Garage", BaseHex = "262B32", AccentHex = "F88E3E", Cost = 0 }),
+			CyberLab = table.freeze({ Name = "Bio-Lab Cyber", BaseHex = "14242A", AccentHex = "48AEFF", Cost = 350 }),
+			ToxicHazard = table.freeze({ Name = "Toxic Hazard", BaseHex = "1D241C", AccentHex = "9EF83E", Cost = 500 }),
+			GoldPenthouse = table.freeze({ Name = "Gold Penthouse", BaseHex = "2A2218", AccentHex = "F6C042", Cost = 900 }),
+		}),
+	}),
+	HqItems = table.freeze({
+		Order = table.freeze({ "CarTurntable", "TrophyCase", "PunchingBag", "NeonArch", "Boombox", "StuntCannon", "VaultDisplay", "HologramSign" }),
+		Catalog = table.freeze({
+			CarTurntable = table.freeze({ Name = "Car Turntable", Cost = 0, SlotHint = "Shows your styled Garage ride" }),
+			TrophyCase = table.freeze({ Name = "Trophy Case", Cost = 0, SlotHint = "Displays unlocked city trophies" }),
+			PunchingBag = table.freeze({ Name = "Heavy Bag", Cost = 120, SlotHint = "Punchable training dummy bag" }),
+			NeonArch = table.freeze({ Name = "Neon Entry Arch", Cost = 180, SlotHint = "Glowing custom street entrance" }),
+			Boombox = table.freeze({ Name = "Street Boombox", Cost = 240, SlotHint = "Pumps synth beats at your HQ" }),
+			StuntCannon = table.freeze({ Name = "HQ Stunt Cannon", Cost = 420, SlotHint = "Launches visitors across the block" }),
+			VaultDisplay = table.freeze({ Name = "Gold Vault Stack", Cost = 650, SlotHint = "Flexes your heist cash pile" }),
+			HologramSign = table.freeze({ Name = "Holo Sky-Beam", Cost = 950, SlotHint = "Projects your HQ name in the sky" }),
+		}),
+	}),
+	PaintSwatches = table.freeze({
+		"22E8D2", "F6C042", "F05266", "48AEFF", "A87AFF", "3AE49A", "F88E3E", "F85C94", "E8EEF6", "1E242E",
+	}),
+	Trophies = table.freeze({
+		Order = table.freeze({ "FirstHqClaim", "BankHeistKing", "CoopVaultCracker", "CoopTitanSlayer", "Streak7Survivor", "IncubatorHatched", "KingpinRank8" }),
+		Catalog = table.freeze({
+			FirstHqClaim = table.freeze({ Name = "Block Owner", Hint = "Claim & customize your public Street HQ", Rarity = "Common" }),
+			BankHeistKing = table.freeze({ Name = "Jackpot Bandit", Hint = "Roll a Rare or Mythic robbery jackpot", Rarity = "Rare" }),
+			CoopVaultCracker = table.freeze({ Name = "Dynamic Duo", Hint = "Crack the 2-Player Armored Mega-Vault with a partner", Rarity = "Rare" }),
+			CoopTitanSlayer = table.freeze({ Name = "Titan Breakers", Hint = "Open a 2-Player Heavy Titan Crate or Co-Op Breach", Rarity = "Rare" }),
+			Streak7Survivor = table.freeze({ Name = "7-Day Veteran", Hint = "Reach a 7-day login streak", Rarity = "Rare" }),
+			IncubatorHatched = table.freeze({ Name = "Mad Alchemist", Hint = "Hatch a Rare Serum inside the 20h Lab Incubator", Rarity = "Mythic" }),
+			KingpinRank8 = table.freeze({ Name = "City Kingpin", Hint = "Reach Street Rank 8 to unlock the Floating Crown", Rarity = "Mythic" }),
+		}),
+	}),
+	Coop = table.freeze({
+		MegaVaultCooldownSec = 90,
+		MegaVaultPayout = 450,
+		MegaVaultXp = 45,
+		FriendBonusPerFriend = 0.15,
+		MaxFriendBonus = 0.45,
+	}),
+	IncubatorDurationSec = 20 * 3600,
+	DailyEvents = table.freeze({
+		table.freeze({ Title = "DOUBLE ROBBERY DAY", Bonus = "+50% Cash on every Store & Bank Heist" }),
+		table.freeze({ Title = "ZERO-G STUNT FEST", Bonus = "Bonus Air-Time XP & Low-Gravity Breaches" }),
+		table.freeze({ Title = "BIO-LAB MUTANT RUSH", Bonus = "2x Alchemy Discovery Cash & Incubator Boost" }),
+		table.freeze({ Title = "CO-OP CREW PAYDAY", Bonus = "Extra Mega-Vault & Friend Crew Multipliers" }),
+		table.freeze({ Title = "TURBO CRATE FRENZY", Bonus = "Faster Supply Drops & Higher Mythic Odds" }),
+		table.freeze({ Title = "SATURDAY CHAOS LIVE", Bonus = "Peak Weekend Breaches & Rare Blueprint Drops" }),
+		table.freeze({ Title = "STREET KINGPIN SUNDAY", Bonus = "+35% Street Rank XP across every activity" }),
 	}),
 })
 

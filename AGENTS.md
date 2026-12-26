@@ -1,9 +1,21 @@
 # Instructions for coding agents (Ragdoll Project, Roblox / Luau, synced with Rojo)
 
-## Skills & Personas
-Project skills and personas are in `.agents/skills/`:
-- **Load `roblox-collaboration-mode` FIRST** for every Roblox task.
-- Use `roblox-experience-designer` (loops/retention/monetization) and `roblox-scripter` (Luau architecture/security) when relevant.
+When the user asks to start or resume a numbered session, read the master instructions and the matching numbered section in SESSION_PROMPTS.md. Run only that session. Session 11 is planning only.
+
+## Skills & Token-Light Project Plugins
+Project skills are bundled into toggleable plugins under `.agents/plugins/` to keep default context tiny (only 4 core skills stay active at rest):
+
+| Plugin (`dir`) | Default | Enable When Working On... | Disable After |
+| :--- | :--- | :--- | :--- |
+| `ragdoll-core` | **ON** | Always on (`roblox-collaboration-mode`, `roblox-studio-mcp`, `roblox-luau-core`, `roblox-luau-patterns`). | Keep ON |
+| `ragdoll-systems` | OFF | Architecture, DataStore/ProfileStore, RemoteEvents, security audits, strict Luau types, performance, Rojo/Selene/Lune tooling. | Turn OFF when switching back to UI/world/design |
+| `ragdoll-gameplay` | OFF | Ragdoll physics/constraints, custom moves (`ragdoll-move-factory`), NPC AI, world building, camera, input. | Turn OFF once gameplay/world slice finishes |
+| `ragdoll-polish-ui` | OFF | HUD/UI, animations, VFX, motion design, spatial audio, lighting/atmosphere, localization. | Turn OFF once UI/polish slice finishes |
+| `ragdoll-liveops-design` | OFF | Game design, retention/FTUE, player psychology, growth analytics, Open Cloud, pre-publish release checklist. | Turn OFF after planning or release audit |
+
+### Plugin Lifecycle Guidance (Agent Responsibility)
+- **Proactively prompt toggles:** Before starting a task that needs a disabled plugin above, tell the owner which plugin to turn ON with its direct link `[<name>](customization://<dir>)` (never `plugin://`, and never hand-edit `~/.gemini/config/config.json` or call restricted mutation RPCs). When that task phase wraps up, remind them with the same link to turn it back OFF to stay token-light.
+- **Load `roblox-collaboration-mode` FIRST** for every Roblox task (always available in `ragdoll-core`).
 - High-risk changes (DataStore schemas, migrations, wiping data, monetization setup, publishing) require explicit owner approval first.
 
 ## Token & Context Efficiency Rules (STRICT)

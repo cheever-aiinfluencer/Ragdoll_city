@@ -13,6 +13,11 @@ local WATCHED_GUIS: { [string]: boolean } = {
 	Slice6SandboxGui = true,
 	Slice6LobbyGui = true,
 	Phase2MissionsAndPerksGui = true,
+	HqCustomizerGui = true,
+	CollectionBookGui = true,
+	TomorrowBoardGui = true,
+	CrateRevealGui = true,
+	CoopGatePromptGui = true,
 	CityReceipts = true,
 	GunSight = true,
 }

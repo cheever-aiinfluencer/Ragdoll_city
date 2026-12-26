@@ -96,6 +96,9 @@ CustomAssetIds.UiFrames = {
 	HudRadarBezel = "rbxassetid://118719096075599",
 	HudHexPip = "rbxassetid://82906562934362",
 	DiamondTreadTile = "rbxassetid://126501640028413", -- seamless truck-bed star & diamond tread overlay
+	WheelWedge = "rbxassetid://125212139531832", -- 60° brushed-steel radial wedge PNG (Group 106360012)
+	WheelWedgeGlow = "rbxassetid://139280994902443", -- 60° tintable rim-glow wedge PNG (Group 106360012)
+	WheelCenterHub = "rbxassetid://127908578236014", -- circular brushed-steel hub PNG (Group 106360012)
 } :: { [string]: string }
 
 -- Exact 9-slice center bounds { x0, y0, x1, y1 } matching custom-assets/ui-frames/manifest.json

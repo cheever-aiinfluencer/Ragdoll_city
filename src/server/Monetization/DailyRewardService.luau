@@ -76,16 +76,20 @@ end
 function DailyRewardService.GetSnapshot(player: Player): Types.DailyRewardSnapshot
 	local data: Types.DailyRewardData = if deps
 		then deps.ProfileService.GetDailyRewards(player)
-		else { Streak = 0, LastClaimEpoch = 0, GraceUsed = false, TotalClaims = 0 }
+		else { Streak = 0, LastClaimEpoch = 0, GraceUsed = false, TotalClaims = 0, LifetimeStreak = 0, BestStreak = 0, ShieldsAvailable = 1, RecoveryQuestActive = false }
 	local eval = evaluateDaily(data, os.time())
 	return {
 		CurrentStreak = eval.CurrentStreak,
 		NextDay = eval.NextDay,
 		CanClaim = eval.CanClaim,
 		SecondsUntilNextClaim = eval.SecondsUntilNextClaim,
-		GraceAvailable = eval.GraceAvailable,
+		GraceAvailable = eval.GraceAvailable or ((data.ShieldsAvailable or 0) > 0),
 		LastClaimUsedGrace = lastClaimUsedGrace[player] == true,
 		TotalClaims = data.TotalClaims,
+		LifetimeStreak = data.LifetimeStreak or eval.CurrentStreak,
+		BestStreak = data.BestStreak or (data.LifetimeStreak or eval.CurrentStreak),
+		ShieldsAvailable = data.ShieldsAvailable or (if data.GraceUsed then 0 else 1),
+		RecoveryQuestActive = data.RecoveryQuestActive == true,
 	}
 end
 
@@ -108,25 +112,47 @@ local function handleClaim(player: Player)
 	if not eval.CanClaim then DailyRewardService.SyncPlayer(player); return end
 
 	local day = math.clamp(eval.NextDay, 1, LADDER_DAYS)
-	local graceUsed = if eval.WillReset then false elseif eval.WillUseGrace then true else data.GraceUsed
-	if day >= LADDER_DAYS then graceUsed = false end
+	local shields = data.ShieldsAvailable or (if data.GraceUsed then 0 else 1)
+	local usedShield = eval.WillUseGrace
+	if eval.WillReset and shields > 0 then
+		-- Earned Streak Shield automatically saves the player's uncapped lifetime streak!
+		shields -= 1
+		usedShield = true
+	end
+	local prevLifetime = data.LifetimeStreak or data.Streak
+	local nextLifetime = if eval.WillReset and not usedShield then 1 else (prevLifetime + 1)
+	local bestStreak = math.max(data.BestStreak or prevLifetime, nextLifetime)
+	if day >= LADDER_DAYS then
+		shields = math.min(3, shields + 1)
+	end
+	local graceUsed = shields <= 0
 
 	local updated: Types.DailyRewardData = {
-		Streak = day, LastClaimEpoch = nowEpoch, GraceUsed = graceUsed, TotalClaims = data.TotalClaims + 1,
+		Streak = day,
+		LastClaimEpoch = nowEpoch,
+		GraceUsed = graceUsed,
+		TotalClaims = data.TotalClaims + 1,
+		LifetimeStreak = nextLifetime,
+		BestStreak = bestStreak,
+		ShieldsAvailable = shields,
+		RecoveryQuestActive = false,
 	}
-	lastClaimUsedGrace[player] = eval.WillUseGrace
+	lastClaimUsedGrace[player] = usedShield
 
 	d.ProfileService.SetDailyRewards(player, updated)
+	if nextLifetime >= 7 and typeof((d.ProfileService :: any).UnlockTrophy) == "function" then
+		(d.ProfileService :: any).UnlockTrophy(player, "Streak7Survivor")
+	end
 	task.spawn(d.ProfileService.SaveProfile, player)
 
 	local tier = LADDER[day]
 	if tier then d.AwardCash(player, tier.Cash, "Day " .. tostring(day) .. " Daily Reward") end
-	if eval.WillUseGrace then
-		sendToast(player, "Missed a day? Your 1-day streak shield saved your streak!", "Info")
+	if usedShield then
+		sendToast(player, string.format("STREAK SHIELD SAVED YOU! %d-Day Streak kept alive!", nextLifetime), "Info")
 	end
 	if day == LADDER_DAYS then
 		if d.OnDay7Bonus then pcall(d.OnDay7Bonus, player) end
-		sendToast(player, "7-DAY STREAK JACKPOT! Bonus Crate Trial unlocked!", "Reward")
+		sendToast(player, string.format("7-DAY JACKPOT! (%d-Day Total Streak + Earned Streak Shield!)", nextLifetime), "Reward")
 	end
 
 	DailyRewardService.SyncPlayer(player)

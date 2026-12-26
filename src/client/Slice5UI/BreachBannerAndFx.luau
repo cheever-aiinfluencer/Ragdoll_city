@@ -2,9 +2,11 @@
 -- Top-center live Breach / Co-op event pill and Debris-cleaned 3D Breach VFX spawner.
 
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -29,6 +31,9 @@ local coopLabel: TextLabel? = nil
 local activeColor: Color3 = UiTheme.Colors.AccentRed
 local latestBreach: Types.BreachStateSnapshot? = nil
 local latestCoop: Types.CoopStateSnapshot? = nil
+local warningUntil = 0
+local warningName = ""
+local warningCc: ColorCorrectionEffect? = nil
 
 local function constrainText(lbl: TextLabel, minSize: number, maxSize: number)
 	lbl.TextScaled = true
@@ -98,9 +103,55 @@ local function spawnTitanShockwave(pos: Vector3)
 	Debris:AddItem(ring, 1.1)
 end
 
+local function triggerBreachWarning(name: string, duration: number)
+	warningName = name
+	warningUntil = os.clock() + math.clamp(duration, 2, 15)
+	if not warningCc or not warningCc.Parent then
+		local cc = Instance.new("ColorCorrectionEffect")
+		cc.Name = "BreachWarningTint"
+		cc.Parent = Lighting
+		warningCc = cc
+	end
+	local cc = warningCc :: ColorCorrectionEffect
+	TweenService:Create(cc, TweenInfo.new(0.6, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TintColor = Color3.fromRGB(255, 206, 188),
+		Contrast = 0.08,
+	}):Play()
+
+	local alarm = Instance.new("Sound")
+	alarm.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+	alarm.Volume = 0.32
+	alarm.PlaybackSpeed = 0.72
+	alarm.Parent = SoundService
+	alarm:Play()
+	Debris:AddItem(alarm, 1.2)
+
+	task.delay(duration, function()
+		if os.clock() >= warningUntil - 0.1 and warningCc and warningCc.Parent then
+			TweenService:Create(warningCc, TweenInfo.new(0.8, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				TintColor = Color3.new(1, 1, 1),
+				Contrast = 0,
+			}):Play()
+		end
+	end)
+end
+
 local function onBreachFx(eventKind: any, payload: any)
 	if typeof(eventKind) ~= "string" then return end
-	local pos = readPos(if typeof(payload) == "table" then payload else {})
+	local tbl = if typeof(payload) == "table" then payload else {}
+	if eventKind == "BreachWarning" then
+		local bName = if typeof(tbl.Name) == "string" then tbl.Name else "CHAOS BREACH"
+		local dur = if typeof(tbl.Duration) == "number" then tbl.Duration else 6
+		triggerBreachWarning(bName, dur)
+		return
+	elseif eventKind == "BreachStarted" or eventKind == "BreachEnded" then
+		warningUntil = 0
+		if warningCc and warningCc.Parent then
+			TweenService:Create(warningCc, TweenInfo.new(0.5), { TintColor = Color3.new(1, 1, 1), Contrast = 0 }):Play()
+		end
+		return
+	end
+	local pos = readPos(tbl)
 	if eventKind == "MeteorWarn" then
 		spawnMeteorWarn(pos)
 	elseif eventKind == "MeteorImpact" then
@@ -123,6 +174,12 @@ local function refreshBanner()
 		activeColor = if spec then spec.Color else UiTheme.Colors.AccentRed
 		badge.Text, badge.BackgroundColor3, stroke.Color = "BREACH", activeColor, activeColor
 		lbl.Text = string.format("%s — %ds", title, math.max(0, math.ceil(latestBreach.TimeRemainingSec)))
+		breachVisible = true
+	elseif os.clock() < warningUntil then
+		local rem = math.max(1, math.ceil(warningUntil - os.clock()))
+		activeColor = UiTheme.Colors.AccentOrange
+		badge.Text, badge.BackgroundColor3, stroke.Color = "INCOMING", activeColor, activeColor
+		lbl.Text = string.format("%s IN %ds!", string.upper(warningName), rem)
 		breachVisible = true
 	end
 	frame.Visible = breachVisible
@@ -205,6 +262,9 @@ function BreachBannerAndFx.Init(parentGui: ScreenGui)
 	coopFrame, coopStroke, coopBadge, coopLabel = cFrame, cStroke, cBadge, cLbl
 
 	table.insert(connections, RunService.Heartbeat:Connect(function()
+		if os.clock() < warningUntil then
+			refreshBanner()
+		end
 		if frame.Visible then
 			stroke.Transparency = 0.05 + (0.5 + 0.5 * math.sin(os.clock() * 6.5)) * 0.45
 		end

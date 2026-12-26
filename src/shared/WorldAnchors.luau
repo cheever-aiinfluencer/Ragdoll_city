@@ -220,4 +220,21 @@ WorldAnchors.CityLife = table.freeze({
 	Promenade = CFrame.new(16,4,363),
 	AirPark = CFrame.new(-62,4,381)*CFrame.Angles(0,math.pi,0),
 })
+
+-- Retention Pillars: 6 Public Street HQ Lots (well-spaced clear of storefronts/ramps/Bio-Lab),
+-- 2-Player Co-Op Mega-Vault (off South Avenue), Bio-Lab Rooftop Tomorrow Billboard & 20h Incubator.
+WorldAnchors.HqPads = table.freeze({
+	table.freeze({ Pos = Vector3.new(-98, 0.6, 38), YawDeg = 0 }),
+	table.freeze({ Pos = Vector3.new(-58, 0.6, 38), YawDeg = 0 }),
+	table.freeze({ Pos = Vector3.new(68, 0.6, 38), YawDeg = 0 }),
+	table.freeze({ Pos = Vector3.new(108, 0.6, 38), YawDeg = 0 }),
+	table.freeze({ Pos = Vector3.new(-116, 0.6, -38), YawDeg = 180 }),
+	table.freeze({ Pos = Vector3.new(104, 0.6, -38), YawDeg = 180 }),
+})
+
+WorldAnchors.CoopMegaVault = Vector3.new(-28, 0.6, 56)
+WorldAnchors.TomorrowBoard = Vector3.new(26, 26.5, -31)
+WorldAnchors.TomorrowPodium = Vector3.new(-16, 0.6, -27.2)
+WorldAnchors.LabIncubator = Vector3.new(15, 0.6, -37)
+
 return table.freeze(WorldAnchors)

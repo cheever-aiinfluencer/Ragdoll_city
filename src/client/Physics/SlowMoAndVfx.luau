@@ -12,6 +12,7 @@ local Types = require(Shared:WaitForChild("Types") :: ModuleScript)
 local Director = require(script.Parent.CameraDirector)
 local Audio = require(script.Parent.Parent.Audio.AudioMixController)
 local Reactions = require(script.Parent.NpcReactions)
+local HitPopFx = require(script.Parent.HitPopFx)
 local XRayImpactCam = require((script.Parent :: Instance):WaitForChild("XRayImpactCam") :: ModuleScript)
 
 export type SlowMoVfxDeps = { BindKey: boolean?, OnSlowMoChanged: ((active: boolean, pitchScale: number) -> ())? }
@@ -114,6 +115,7 @@ local function spawnImpactBurst(payload: Types.VfxImpactPayload)
 		if intensity >= 0.65 then playAnchorSfx(anchor, "rbxasset://sounds/impact_explosion_03.mp3", 0.36, 1.65) end
 	end
 	Reactions.impact(payload.TargetModel, payload.Normal or Vector3.yAxis, intensity)
+	HitPopFx.OnImpact(payload)
 	local revealed = violenceStyle ~= "Off" and XRayImpactCam.OnImpact(payload)
 	if not revealed and violenceStyle ~= "Off" and payload.TargetModel and payload.AttackerUserId == game.Players.LocalPlayer.UserId then
 		Director.hit(pos)

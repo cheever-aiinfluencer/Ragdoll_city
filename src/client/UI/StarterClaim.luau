@@ -80,8 +80,8 @@ return function(gui: ScreenGui, connections: { RBXScriptConnection })
 				local isAdmin = player:GetAttribute("IsCityAdmin") == true or player:GetAttribute("CityLiveConsole") == true
 				local dock = not driving
 				local ratio = math.clamp(gui.AbsoluteSize.Y / 680, 0.72, 1)
-				local colsUsed = if phase == 1 and not isAdmin then 1 else 2
-				local x = if dock then (if colsUsed == 1 then 86 else 164) * ratio else 0
+				local colsUsed = if phase == 1 and not isAdmin then 2 elseif compact and isAdmin then 3 else 2
+				local x = if dock then (if colsUsed == 1 then 86 elseif colsUsed == 2 then 164 else 242) * ratio else 0
 				btn.Position = UDim2.fromOffset(16 + x, 12 + 134 * ratio)
 				ready = dist <= 14 and not driving
 				btn.Visible = not modal.IsAnyOpen() and part ~= nil and root ~= nil

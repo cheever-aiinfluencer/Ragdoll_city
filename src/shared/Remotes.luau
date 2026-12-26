@@ -71,6 +71,13 @@ Remotes.Names = table.freeze({
 	-- Phase 2: GTA Missions, Personal Garage & Permanent Perks (Client -> Server)
 	RequestMissionAction = "RequestMissionAction",                 -- (action: "Sync"|"SpawnVehicle"|"ClearStars"|"TeleportSafehouse", arg: string?)
 
+	-- Retention Pillars (Client -> Server)
+	RequestHqAction = "RequestHqAction",                           -- (action: string, payload: { [string]: any }?)
+	RequestVehicleStyle = "RequestVehicleStyle",                   -- (style: VehicleStyleData)
+	RequestCollectionSync = "RequestCollectionSync",               -- ()
+	RequestTomorrowAction = "RequestTomorrowAction",               -- (action: "Sync"|"StartIncubator"|"ClaimIncubator")
+	RequestCoopGateSync = "RequestCoopGateSync",                   -- ()
+
 	-- Slice 1: Server -> Client
 	NpcVoiceEvent = "NpcVoiceEvent",
 	VfxImpactEvent = "VfxImpactEvent",
@@ -111,6 +118,14 @@ Remotes.Names = table.freeze({
 
 	-- Phase 2: Server -> Client
 	MissionStateSync = "MissionStateSync",           -- (snapshot: MissionSnapshot)
+
+	-- Retention Pillars (Server -> Client)
+	HqStateSync = "HqStateSync",                     -- (snapshot: HqSnapshot)
+	CollectionBookSync = "CollectionBookSync",       -- (snapshot: CollectionBookSnapshot)
+	TomorrowBoardSync = "TomorrowBoardSync",         -- (snapshot: TomorrowBoardSnapshot)
+	CrateRevealEvent = "CrateRevealEvent",           -- (payload: CrateRevealPayload)
+	CoopGateStateEvent = "CoopGateStateEvent",       -- (status: CoopGateStatus)
+	RankUpEvent = "RankUpEvent",                     -- (newRank: number, title: string, unlockText: string)
 })
 
 local cachedFolder: Folder? = nil

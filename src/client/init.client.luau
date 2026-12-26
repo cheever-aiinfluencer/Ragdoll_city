@@ -73,9 +73,11 @@ local ToybarAndShopUi: any = nil
 local Slice2UIFolder = script:WaitForChild("Slice2UI", 10)
 if Slice2UIFolder then
 	ToybarAndShopUi = require(Slice2UIFolder:WaitForChild("ToybarAndShopUi", 10))
+	local WeaponWheelUi = require(Slice2UIFolder:WaitForChild("WeaponWheelUi", 10))
 	local MinimapAndToyFx = require(Slice2UIFolder:WaitForChild("MinimapAndToyFx", 10))
 	local VehicleHudClient = require(Slice2UIFolder:WaitForChild("VehicleHudClient", 10))
 	ToybarAndShopUi.Init({ BindKeys = true })
+	WeaponWheelUi.Init({ ToyClient = ToybarAndShopUi })
 	MinimapAndToyFx.Init({})
 	VehicleHudClient.Init()
 end
@@ -198,5 +200,13 @@ task.spawn(require(script.UI.StreetFriends))
 require(script.UI.CityEntry)()
 require(script.UI.CityLiveConsole)()
 require(script.UI.FighterDojoUi).Init()
+
+-- Retention Pillars UI (Phases A–E: Crate Reveal, Street HQ Studio, 2P Co-Op Banner, Collection Book, Tomorrow Events)
+require(script:WaitForChild("Slice2UI", 10):WaitForChild("CrateRevealUi", 10)).Init()
+require(script:WaitForChild("HQ", 10):WaitForChild("HqCustomizerUi", 10)).Init()
+require(script:WaitForChild("Slice5UI", 10):WaitForChild("CoopGatePromptUi", 10)).Init()
+require(script:WaitForChild("Slice4UI", 10):WaitForChild("CollectionBookUi", 10)).Init()
+require(script:WaitForChild("Slice6UI", 10):WaitForChild("TomorrowBoardUi", 10)).Init()
+
 require(script.UI.IdleScreenGuiCuller).Init()
 require(script.Physics.WorldLightAndSignCuller).Init()

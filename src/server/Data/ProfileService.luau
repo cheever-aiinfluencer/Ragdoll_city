@@ -241,4 +241,89 @@ function ProfileService.SetDailyRewards(player: Player, data: Types.DailyRewardD
 	dirtyFlags[player] = true
 end
 
+function ProfileService.GetStreetRankInfo(player: Player): (number, string, number, number)
+	local p = profiles[player]
+	local xp = if p and typeof(p.StreetXp) == "number" then p.StreetXp else 0
+	local ranks = GameConfig.Retention.Ranks
+	local cur = ranks[1]
+	local nextXp = ranks[2].MinXp
+	for i, r in ranks do
+		if xp >= r.MinXp then
+			cur = r
+			nextXp = if ranks[i + 1] then ranks[i + 1].MinXp else r.MinXp
+		end
+	end
+	return cur.Level, cur.Title, xp, nextXp
+end
+
+function ProfileService.AddStreetXp(player: Player, delta: number): (number, boolean, string, string)
+	local p = profiles[player]
+	if not p or not ProfileSchema.IsFinite(delta) or delta <= 0 then
+		local lvl, title = ProfileService.GetStreetRankInfo(player)
+		return lvl, false, title, ""
+	end
+	local prevRank = p.StreetRank or 1
+	p.StreetXp = math.floor((p.StreetXp or 0) + delta)
+	local ranks = GameConfig.Retention.Ranks
+	local newEntry = ranks[1]
+	for _, r in ranks do
+		if (p.StreetXp :: number) >= r.MinXp then newEntry = r end
+	end
+	p.StreetRank = math.max(prevRank, newEntry.Level)
+	dirtyFlags[player] = true
+	player:SetAttribute("StreetRank", p.StreetRank)
+	player:SetAttribute("StreetXp", p.StreetXp)
+	player:SetAttribute("StreetRankTitle", newEntry.Title)
+	local rankedUp = (p.StreetRank :: number) > prevRank
+	return p.StreetRank :: number, rankedUp, newEntry.Title, newEntry.Unlock
+end
+
+function ProfileService.UnlockTrophy(player: Player, trophyId: string): boolean
+	local p = profiles[player]
+	local tCatalog = GameConfig.Retention.Trophies.Catalog :: { [string]: any }
+	if not p or not tCatalog[trophyId] then return false end
+	local set = p.UnlockedTrophies or {}
+	p.UnlockedTrophies = set
+	if set[trophyId] then return false end
+	set[trophyId] = true
+	dirtyFlags[player] = true
+	return true
+end
+
+function ProfileService.GetHqPlot(player: Player): Types.HqPlotData
+	local p = profiles[player]
+	return ProfileSchema.SanitizeHqPlot(if p then p.HqPlot else nil)
+end
+
+function ProfileService.SetHqPlot(player: Player, data: Types.HqPlotData)
+	local p = profiles[player]
+	if not p then return end
+	p.HqPlot = ProfileSchema.SanitizeHqPlot(data)
+	dirtyFlags[player] = true
+end
+
+function ProfileService.GetVehicleStyle(player: Player): Types.VehicleStyleData
+	local p = profiles[player]
+	return ProfileSchema.SanitizeVehicleStyle(if p then p.VehicleStyle else nil)
+end
+
+function ProfileService.SetVehicleStyle(player: Player, style: Types.VehicleStyleData)
+	local p = profiles[player]
+	if not p then return end
+	p.VehicleStyle = ProfileSchema.SanitizeVehicleStyle(style)
+	dirtyFlags[player] = true
+end
+
+function ProfileService.GetIncubator(player: Player): Types.IncubatorData
+	local p = profiles[player]
+	return ProfileSchema.SanitizeIncubator(if p then p.Incubator else nil)
+end
+
+function ProfileService.SetIncubator(player: Player, data: Types.IncubatorData)
+	local p = profiles[player]
+	if not p then return end
+	p.Incubator = ProfileSchema.SanitizeIncubator(data)
+	dirtyFlags[player] = true
+end
+
 return ProfileService

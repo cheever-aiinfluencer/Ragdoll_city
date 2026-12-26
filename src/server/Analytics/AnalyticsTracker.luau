@@ -145,6 +145,11 @@ function AnalyticsTracker.OnPlayerRemoving(player: Player)
 	sessions[player] = nil
 end
 
+function AnalyticsTracker.LogRetentionEvent(player: Player, eventName: string, value: number?)
+	if not player or not player.Parent or type(eventName) ~= "string" then return end
+	logEvent(player, eventName, value or 1)
+end
+
 function AnalyticsTracker.Init()
 	if initialized then return end
 	initialized = true

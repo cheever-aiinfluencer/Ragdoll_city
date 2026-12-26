@@ -28,6 +28,7 @@ export type TopLeftRefs = {
 }
 export type TopRightRefs = {
 	UnlockGoal: UnlockGoalRefs,
+	PrestigeGoal: UnlockGoalRefs?,
 	StuntRows: { StuntRowRefs },
 	ResetStreetBtn: TextButton?,
 	ResetLabBtn: TextButton?,
@@ -271,12 +272,12 @@ function HudPanels.buildTopLeft(gui: ScreenGui, conns: { RBXScriptConnection }):
 end
 
 function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection }, _cleanEnabled: boolean, _xrayEnabled: boolean?): TopRightRefs
-	local holder = UiTheme.makePanel(gui, UDim2.fromOffset(268, 212), UDim2.new(1, -12, 0, 10), nil, 1)
+	local holder = UiTheme.makePanel(gui, UDim2.fromOffset(268, 252), UDim2.new(1, -12, 0, 10), nil, 1)
 	holder.Name = "TopRightClipboard"
 	holder.AnchorPoint = Vector2.new(1, 0)
 	UiTheme.attachResponsiveScale(holder, conns)
 
-	local card = UiTheme.makePanel(holder, UDim2.fromOffset(268, 208), UDim2.fromOffset(0, 0), C.PanelBg, 0.14, 12)
+	local card = UiTheme.makePanel(holder, UDim2.fromOffset(268, 248), UDim2.fromOffset(0, 0), C.PanelBg, 0.14, 12)
 	UiTheme.applyGlass(card, C.AccentGold, {
 		CornerRadius = 12,
 		FrameKind = "Modal",
@@ -320,8 +321,18 @@ function HudPanels.buildTopRight(gui: ScreenGui, conns: { RBXScriptConnection },
 
 	local unlockGoal = buildUnlockGoalPill(card)
 
+	-- 1-Week Prestige Goal row (Pillar 4: 3-Goals Hierarchy)
+	local prestigeGoal = buildUnlockGoalPill(card)
+	prestigeGoal.Button.Name = "PrestigeGoalPill"
+	prestigeGoal.Button.Position = UDim2.fromOffset(0, 198)
+	prestigeGoal.Stroke.Color = C.AccentPurple
+	prestigeGoal.Title.Text = "👑 KINGPIN GOAL: Rank 8 Crown"
+	prestigeGoal.Title.TextColor3 = C.AccentPurple
+	prestigeGoal.CostLabel.Text = "LV.1 / 8"
+
 	return {
 		UnlockGoal = unlockGoal,
+		PrestigeGoal = prestigeGoal,
 		StuntRows = stuntRows,
 		ResetStreetBtn = nil,
 		ResetLabBtn = nil,

@@ -129,13 +129,68 @@ function ProgressionAndCrates.GrantGiftTrial(player: Player): boolean
 	return true
 end
 
+local function findNearbyPartner(player: Player, origin: Vector3): Player?
+	for _, other in Players:GetPlayers() do
+		if other ~= player and other.Character then
+			local hrp = other.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") and (hrp.Position - origin).Magnitude <= 22 then
+				return other
+			end
+		end
+	end
+	return nil
+end
+
 local function claimCrate(player: Player, crateId: string)
-	local starter=player:GetAttribute("StarterCrateId")==crateId
+	local starter = player:GetAttribute("StarterCrateId") == crateId
+	local isHeavyCoop, cratePos = SupplyCrateBuilder.GetCrateInfo(crateId)
 	if not SupplyCrateBuilder.Consume(player, crateId, CRATE_CLAIM_RANGE) then return end
 	ensureProfile(player)
-	local trialToy = if starter and not isOwned(player,"GravityGun") then "GravityGun" else pickTrialToy(player)
-	if starter then player:SetAttribute("StarterCrateId",nil) end
-	grantTrial(player, trialToy, "Supply Crate")
+
+	local partner = if isHeavyCoop and cratePos then findNearbyPartner(player, cratePos) else nil
+	local roll = math.random(1, 100)
+	local rarity: "Common" | "Rare" | "Mythic" = if roll <= 5 then "Mythic" elseif roll <= 30 then "Rare" else "Common"
+	if partner and rarity == "Common" then rarity = "Rare" end
+
+	local trialToy = if starter and not isOwned(player, "GravityGun") then "GravityGun" else pickTrialToy(player)
+	if starter then player:SetAttribute("StarterCrateId", nil) end
+
+	local sourceLabel = if isHeavyCoop then (if partner then "2P TITAN CO-OP CRATE" else "TITAN CRATE") else "SUPPLY CRATE"
+	local cashBonus = if rarity == "Mythic" then 360 elseif rarity == "Rare" then 200 else CRATE_BONUS_CASH
+	if partner then cashBonus = math.floor(cashBonus * 1.5) end
+
+	local rewardTitle = if trialToy and CATALOG[trialToy] then CATALOG[trialToy].Name .. " Trial" else string.format("+$%d Jackpot", cashBonus)
+	local rewardSub = if trialToy then string.format("%ds Trial + $%d Bonus!", CRATE_TRIAL_SEC, math.floor(cashBonus * 0.5)) else "Instant Cash Drop!"
+
+	local reelLabels = { "$120 Cash", "Gravity Gun", "RPG Launcher", "$200 Rare Stack", "Black Hole Cannon", "$360 Mythic Drop", rewardTitle }
+	Remotes.get(Remotes.Names.CrateRevealEvent):FireClient(player, {
+		Source = sourceLabel,
+		Rarity = rarity,
+		RewardTitle = rewardTitle,
+		RewardSubtitle = rewardSub,
+		ReelLabels = reelLabels,
+		WinningIndex = #reelLabels,
+	})
+
+	grantTrial(player, trialToy, sourceLabel)
+	if trialToy then
+		setSyncedCash(player, getSyncedCash(player) + math.floor(cashBonus * 0.5))
+	elseif cashBonus > CRATE_BONUS_CASH then
+		setSyncedCash(player, getSyncedCash(player) + (cashBonus - CRATE_BONUS_CASH))
+	end
+	if deps.ProfileService and type(deps.ProfileService.AddStreetXp) == "function" then
+		deps.ProfileService.AddStreetXp(player, if rarity == "Mythic" then 35 elseif rarity == "Rare" then 20 else 12)
+	end
+
+	if partner then
+		setSyncedCash(partner, getSyncedCash(partner) + cashBonus)
+		sendToast(partner, string.format("CO-OP TITAN CRATE w/ %s: +$%d!", player.DisplayName, cashBonus), "Reward")
+		if deps.ProfileService and type(deps.ProfileService.UnlockTrophy) == "function" then
+			deps.ProfileService.UnlockTrophy(player, "CoopTitanSlayer")
+			deps.ProfileService.UnlockTrophy(partner, "CoopTitanSlayer")
+		end
+	end
+	notifyChanged(player)
 end
 
 local function onRequestBuyToy(player: Player, toyId: unknown)

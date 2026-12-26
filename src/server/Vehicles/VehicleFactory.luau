@@ -32,37 +32,37 @@ local SUPERCAR_COLORS: { Color3 } = { Color3.fromRGB(204, 24, 38), Color3.fromRG
 local SPECS: { [string]: VehicleSpec } = {
 	MuscleCar = {
 		Name = "Muscle Car", VisualId = "MuscleCar", Size = Vector3.new(7.4, 2.2, 14.4), Body = Color3.fromRGB(138, 22, 26), Cabin = Color3.fromRGB(138, 22, 26), Accent = Color3.fromRGB(28, 30, 34),
-		CabSize = Vector3.new(6.1, 2.35, 5.7), CabOff = Vector3.new(0, 2.18, 0.9), Siren = false, Spoiler = true, Accel = 46, Turn = 2.65, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.24,
+		CabSize = Vector3.new(6.1, 2.35, 5.7), CabOff = Vector3.new(0, 2.18, 0.9), Siren = false, Spoiler = true, Accel = 36, Turn = 1.90, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.24,
 	},
 	PoliceCruiser = {
 		Name = "Police Cruiser", VisualId = "PoliceCruiser", Size = Vector3.new(7.4, 2.2, 14.8), Body = Color3.fromRGB(20, 22, 26), Cabin = Color3.fromRGB(234, 237, 240), Accent = Color3.fromRGB(20, 24, 32),
-		CabSize = Vector3.new(6.3, 2.45, 6.4), CabOff = Vector3.new(0, 2.24, 0.3), Siren = true, Spoiler = false, Accel = 42, Turn = 2.50, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.20,
+		CabSize = Vector3.new(6.3, 2.45, 6.4), CabOff = Vector3.new(0, 2.24, 0.3), Siren = true, Spoiler = false, Accel = 34, Turn = 1.85, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.20,
 	},
 	SwatVan = {
 		Name = "SWAT Van", VisualId = "SwatVan", Size = Vector3.new(8.2, 2.4, 16.8), Body = Color3.fromRGB(36, 40, 46), Cabin = Color3.fromRGB(32, 36, 42), Accent = Color3.fromRGB(52, 58, 68),
-		CabSize = Vector3.new(7.8, 3.6, 12.2), CabOff = Vector3.new(0, 2.85, 1.8), Siren = true, Spoiler = false, Accel = 32, Turn = 1.95, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.06,
+		CabSize = Vector3.new(7.8, 3.6, 12.2), CabOff = Vector3.new(0, 2.85, 1.8), Siren = true, Spoiler = false, Accel = 26, Turn = 1.50, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.06,
 	},
 	CitySedan = {
 		Name = "City Sedan", VisualId = "CitySedan", Size = Vector3.new(7.0, 2.05, 13.6), Body = Color3.fromRGB(158, 165, 174), Cabin = Color3.fromRGB(158, 165, 174), Accent = Color3.fromRGB(196, 202, 210),
-		CabSize = Vector3.new(5.9, 2.35, 6.2), CabOff = Vector3.new(0, 2.16, 0.35), Siren = false, Spoiler = false, Accel = 38, Turn = 2.45, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.22,
+		CabSize = Vector3.new(5.9, 2.35, 6.2), CabOff = Vector3.new(0, 2.16, 0.35), Siren = false, Spoiler = false, Accel = 30, Turn = 1.80, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.22,
 	},
 	Lowrider = {
 		Name = "Lowrider", VisualId = "CitySedan", Size = Vector3.new(7.3, 1.95, 14.6), Body = Color3.fromRGB(92, 34, 146), Cabin = Color3.fromRGB(238, 224, 196), Accent = Color3.fromRGB(218, 182, 74),
-		CabSize = Vector3.new(6.0, 2.25, 6.0), CabOff = Vector3.new(0, 2.08, 0.55), Siren = false, Spoiler = false, Accel = 40, Turn = 2.55, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.30,
+		CabSize = Vector3.new(6.0, 2.25, 6.0), CabOff = Vector3.new(0, 2.08, 0.55), Siren = false, Spoiler = false, Accel = 32, Turn = 1.85, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.30,
 	},
 	SuperCar = {
 		Name = "Super Car", VisualId = "SuperCar", Size = Vector3.new(7.6, 1.78, 14.8), Body = Color3.fromRGB(204, 24, 38), Cabin = Color3.fromRGB(22, 24, 28), Accent = Color3.fromRGB(24, 26, 30),
-		CabSize = Vector3.new(5.6, 1.95, 5.4), CabOff = Vector3.new(0, 1.88, 0.55), Siren = false, Spoiler = true, Accel = 58, Turn = 2.95, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.34,
+		CabSize = Vector3.new(5.6, 1.95, 5.4), CabOff = Vector3.new(0, 1.88, 0.55), Siren = false, Spoiler = true, Accel = 44, Turn = 2.05, BodyMaterial = Enum.Material.Metal, BodyReflectance = 0.34,
 	},
 	ArmoredSUV = {
 		Name = "Armored SUV", VisualId = "ArmoredSUV", Size = Vector3.new(7.8, 2.35, 15.6), Body = Color3.fromRGB(38, 42, 48), Cabin = Color3.fromRGB(34, 38, 44), Accent = Color3.fromRGB(20, 22, 26),
-		CabSize = Vector3.new(7.0, 2.85, 9.4), CabOff = Vector3.new(0, 2.52, 1.25), Siren = false, Spoiler = false, Accel = 39, Turn = 2.20, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.06,
+		CabSize = Vector3.new(7.0, 2.85, 9.4), CabOff = Vector3.new(0, 2.52, 1.25), Siren = false, Spoiler = false, Accel = 31, Turn = 1.65, BodyMaterial = Enum.Material.SmoothPlastic, BodyReflectance = 0.06,
 	},
 }
 
 local DIM_A, DIM_B = Color3.fromRGB(28, 44, 82), Color3.fromRGB(82, 34, 26)
-local WHEEL_PHYS_ROLLING = PhysicalProperties.new(1.2, 0.01, 0.0, 100, 100)
-local WHEEL_PHYS_BRAKING = PhysicalProperties.new(1.2, 0.65, 0.0, 12, 100)
+local WHEEL_PHYS_ROLLING = PhysicalProperties.new(2.4, 0.01, 0.0, 100, 100)
+local WHEEL_PHYS_BRAKING = PhysicalProperties.new(2.4, 0.65, 0.0, 12, 100)
 local VehicleFactory = {}
 local vehiclesFolder: Folder?, heartbeatConn: RBXScriptConnection? = nil, nil
 local activeList: { VehicleRecord }, activeByModel: { [Model]: VehicleRecord } = {}, {}
@@ -234,12 +234,13 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	hull.CustomPhysicalProperties = PhysicalProperties.new(0.5, 0.04, 0.0, 1, 1)
 	hull.CFrame, hull.Parent = chassis.CFrame * CFrame.new(0, 0.56, 0), model
 	local hw = Instance.new("WeldConstraint"); hw.Part0, hw.Part1, hw.Parent = chassis, hull, hull
-	local isSwat = spec.VisualId == "SwatVan"
-	local wR = if isSwat then 1.16 else 0.96
-	local axleZ = if isSwat then spec.Size.Z * 0.5 - 3.0 else spec.Size.Z * 0.5 - 2.55
+	local isHeavy = spec.VisualId == "SwatVan" or spec.VisualId == "ArmoredSUV"
+	local wR = if isHeavy then 1.04 else 0.84
+	local axleZ = if isHeavy then spec.Size.Z * 0.5 - 3.0 else spec.Size.Z * 0.5 - 2.55
 	local initialBraking = isTraffic ~= true
 	local wPhys = if initialBraking then WHEEL_PHYS_BRAKING else WHEEL_PHYS_ROLLING
 	local wheels: { Part } = {}
+	local wheelTrackX = math.max(spec.Size.X * 0.5 - wR - 0.15, 1.45)
 	local wIdx = 0
 	for _, sz in { -1, 1 } do
 		for _, sx in { -1, 1 } do
@@ -247,7 +248,7 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 			local wp = Instance.new("Part")
 			wp.Name, wp.Shape, wp.Transparency, wp.CanCollide, wp.CanQuery, wp.CanTouch = "WheelCollider_" .. wIdx, Enum.PartType.Ball, 1, true, false, false
 			wp.Size, wp.CustomPhysicalProperties = Vector3.new(wR * 2, wR * 2, wR * 2), wPhys
-			wp.CFrame, wp.Parent = chassis.CFrame * CFrame.new(sx * (spec.Size.X * 0.5 - 0.45), -spec.Size.Y * 0.5 + wR, sz * axleZ), model
+			wp.CFrame, wp.Parent = chassis.CFrame * CFrame.new(sx * wheelTrackX, -spec.Size.Y * 0.5 + wR, sz * axleZ), model
 			local ww = Instance.new("WeldConstraint"); ww.Part0, ww.Part1, ww.Parent = chassis, wp, wp
 			table.insert(wheels, wp)
 		end
@@ -255,6 +256,25 @@ function VehicleFactory.SpawnVehicle(vehicleId: Types.VehicleId | string, spawnC
 	local visuals: { SirenL: Part?, SirenR: Part?, StrobeColorA: Color3?, StrobeColorB: Color3? }
 	if CustomAssetLoader.MountCustomVehicleBody(model, chassis, id, spec.Size) then
 		model:SetAttribute("IsCustomAsset", true)
+		-- Fit physics wheels & upper hull strictly inside visual custom body bounds (zero invisible curb overhang!)
+		local bodyMdl = model:FindFirstChild("CustomVehicleBody")
+		if bodyMdl and bodyMdl:IsA("Model") then
+			local _, visSz = bodyMdl:GetBoundingBox()
+			hull.Size = Vector3.new(math.max(visSz.X - 0.4, 3.6), spec.Size.Y * 0.62, math.max(visSz.Z - 0.85, 8.0))
+			hull.CFrame = chassis.CFrame * CFrame.new(0, 0.62, 0)
+			local slotNames = { "Wheel_FL", "Wheel_FR", "Wheel_RL", "Wheel_RR" }
+			for i, slotName in slotNames do
+				local visW = bodyMdl:FindFirstChild(slotName, true)
+				local physW = wheels[i]
+				if visW and visW:IsA("BasePart") and physW then
+					local loc = chassis.CFrame:PointToObjectSpace(visW.Position)
+					local sx = if loc.X < 0 then -1 else 1
+					local outerX = math.abs(loc.X) + visW.Size.X * 0.5
+					local centerX = sx * math.max(outerX - wR, 1.35)
+					physW.CFrame = chassis.CFrame * CFrame.new(centerX, -spec.Size.Y * 0.5 + wR, loc.Z)
+				end
+			end
+		end
 		visuals = attachCustomVehicleLights(model, chassis, spec)
 	else
 		visuals = VehicleDetailBuilder.BuildVisuals(model, chassis, spec.VisualId, {

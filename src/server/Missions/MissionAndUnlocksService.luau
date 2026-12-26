@@ -284,6 +284,10 @@ local function handleSpawnVehicle(player: Player, vehicleId: string)
 	local model = deps.VehicleFactory.SpawnVehicle(vehicleId, spawnCF)
 	if model then
 		model:SetAttribute("PersonalOwnerUserId", player.UserId)
+		local okHq, hqSvc = pcall(require, script.Parent.Parent.HQ.PlayerHqService)
+		if okHq and type(hqSvc.ApplyVehicleStyle) == "function" then
+			hqSvc.ApplyVehicleStyle(player, model)
+		end
 		personalVehicles[player] = model
 		lastGarageSpawnAt[player] = os.clock()
 		toast(player, string.format("GARAGE DELIVERY: %s dropped ahead!", catalogEntry.Name), "Reward")

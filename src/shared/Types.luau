@@ -118,6 +118,8 @@ export type VfxImpactPayload = {
 	Limb: LimbId?,
 	TargetModel: Model?,
 	HitKind: ("Impact" | "Gun" | "Explosion")?,
+	Damage: number?,
+	PopText: string?,
 }
 
 export type StuntEntry = {
@@ -141,6 +143,44 @@ export type DailyRewardData = {
 	LastClaimEpoch: number,
 	GraceUsed: boolean,
 	TotalClaims: number,
+	LifetimeStreak: number?,
+	BestStreak: number?,
+	ShieldsAvailable: number?,
+	RecoveryQuestActive: boolean?,
+}
+
+export type HqThemeId = "NeonStreet" | "GoldPenthouse" | "CyberLab" | "GarageIndustrial" | "ToxicHazard"
+export type HqItemId = "CarTurntable" | "TrophyCase" | "Boombox" | "StuntCannon" | "VaultDisplay" | "NeonArch" | "PunchingBag" | "HologramSign"
+
+export type HqPlacedItem = {
+	ItemId: HqItemId,
+	SlotIndex: number,
+	YawDeg: number,
+}
+
+export type HqPlotData = {
+	ThemeId: HqThemeId,
+	AccentHex: string,
+	SignText: string,
+	SidekickName: string,
+	SidekickArchetype: NpcArchetype,
+	SidekickColorHex: string,
+	PlacedItems: { HqPlacedItem },
+	UnlockedItems: { [string]: boolean },
+}
+
+export type VehicleStyleData = {
+	PrimaryHex: string,
+	AccentHex: string,
+	UnderglowHex: string,
+	PlateText: string,
+}
+
+export type IncubatorData = {
+	Active: boolean,
+	StartedEpoch: number,
+	ReadyEpoch: number,
+	RecipeId: string,
 }
 
 export type PlayerProfileV1 = {
@@ -158,6 +198,12 @@ export type PlayerProfileV1 = {
 	OwnedVehicles: { [string]: boolean }?,
 	UnlockedPerks: { [string]: boolean }?,
 	ArmorLevel: number?,
+	StreetRank: number?,
+	StreetXp: number?,
+	HqPlot: HqPlotData?,
+	VehicleStyle: VehicleStyleData?,
+	UnlockedTrophies: { [string]: boolean }?,
+	Incubator: IncubatorData?,
 }
 
 export type MissionSnapshot = {
@@ -191,6 +237,15 @@ export type HudSnapshot = {
 	TrialToy: ToyId?,
 	TrialRemainingSec: number?,
 	ActiveVehicleCount: number?,
+	StreetRank: number?,
+	StreetRankTitle: string?,
+	StreetRankXp: number?,
+	StreetRankNextXp: number?,
+	PrestigeGoalTitle: string?,
+	PrestigeGoalProgress: number?,
+	PrestigeGoalMax: number?,
+	FriendCrewCount: number?,
+	FriendCrewMult: number?,
 }
 
 -- Slice 5: Expanded Districts, City Chaos Breaches & Co-op Party Modes
@@ -242,6 +297,10 @@ export type DailyRewardSnapshot = {
 	GraceAvailable: boolean,
 	LastClaimUsedGrace: boolean,
 	TotalClaims: number,
+	LifetimeStreak: number?,
+	BestStreak: number?,
+	ShieldsAvailable: number?,
+	RecoveryQuestActive: boolean?,
 }
 
 -- Pass B: Sandbox Settings, NPC Look, Multiplayer Lobby & Guided Onboarding
@@ -284,6 +343,66 @@ export type OnboardingSnapshot = {
 	StepHint: string,
 	RewardCash: number,
 	TargetPos: Vector3?,
+}
+
+export type HqSnapshot = {
+	PlotIndex: number?,
+	Data: HqPlotData,
+	VehicleStyle: VehicleStyleData,
+	StreetRank: number,
+	StreetRankTitle: string,
+	StreetXp: number,
+	NextRankXp: number,
+	UnlockedTrophies: { [string]: boolean },
+}
+
+export type CoopGateStatus = {
+	GateId: string,
+	Title: string,
+	PlayersOnPad: number,
+	RequiredPlayers: number,
+	OnPad: boolean,
+	RewardText: string,
+	CooldownRemainingSec: number,
+	FriendCrewCount: number,
+	FriendCrewMult: number,
+}
+
+export type CollectionBookEntry = {
+	Id: string,
+	Name: string,
+	Category: "Weapons" | "Mutations" | "Vehicles" | "Trophies",
+	Unlocked: boolean,
+	Hint: string,
+	Rarity: "Common" | "Rare" | "Mythic",
+}
+
+export type CollectionBookSnapshot = {
+	Entries: { CollectionBookEntry },
+	TotalUnlocked: number,
+	TotalEntries: number,
+	CategoryCounts: { [string]: { Unlocked: number, Total: number } },
+}
+
+export type TomorrowBoardSnapshot = {
+	TodayTitle: string,
+	TodayBonusText: string,
+	TomorrowTitle: string,
+	TomorrowBonusText: string,
+	SecondsUntilReset: number,
+	Incubator: IncubatorData,
+	IncubatorRemainingSec: number,
+	IncubatorReady: boolean,
+	IncubatorRecipeName: string,
+}
+
+export type CrateRevealPayload = {
+	Source: string,
+	Rarity: "Common" | "Rare" | "Mythic",
+	RewardTitle: string,
+	RewardSubtitle: string,
+	ReelLabels: { string },
+	WinningIndex: number,
 }
 
 return {}

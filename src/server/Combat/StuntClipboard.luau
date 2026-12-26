@@ -100,11 +100,13 @@ local function sendToast(player: Player, message: string, accent: "Info" | "Rewa
 	Remotes.get(Remotes.Names.ToastEvent):FireClient(player, message, accent)
 end
 
-local snapshotExtender: ((Player, Types.HudSnapshot) -> ())? = nil
+local snapshotExtenders: { (Player, Types.HudSnapshot) -> () } = {}
 local cashMultiplierProvider: ((Player) -> number)? = nil
 local onStuntCompletedCb: ((Player, string) -> ())? = nil
 
-function StuntClipboard.SetSnapshotExtender(fn: ((Player, Types.HudSnapshot) -> ())?) snapshotExtender = fn end
+function StuntClipboard.SetSnapshotExtender(fn: ((Player, Types.HudSnapshot) -> ())?)
+	if fn then table.insert(snapshotExtenders, fn) end
+end
 function StuntClipboard.SetCashMultiplierProvider(fn: ((Player) -> number)?) cashMultiplierProvider = fn end
 function StuntClipboard.SetOnStuntCompleted(fn: ((Player, string) -> ())?) onStuntCompletedCb = fn end
 
@@ -112,7 +114,7 @@ function StuntClipboard.SyncPlayer(player: Player)
 	local state = playerStates[player]
 	if state and player.Parent then
 		local snap = buildSnapshot(state)
-		if snapshotExtender then snapshotExtender(player, snap) end
+		for _, fn in snapshotExtenders do fn(player, snap) end
 		Remotes.get(Remotes.Names.HudStateSync):FireClient(player, snap)
 	end
 end

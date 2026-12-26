@@ -10,6 +10,7 @@ local Director = {}
 local camera: Camera? = nil
 local base, lastWritten = 70, 70
 local slowActive, slowFrom, slowDepth, slowStart = false, 0, 0, 0
+local wheelActive, wheelFrom, wheelDepth, wheelStart = false, 0, 0, 0
 local pulseStart, amplitude, side = -math.huge, 0, 0
 local shakeStart, shakeDur, shakeMag = -math.huge, 0.25, 0
 local parryAt, recoil, lastDomino = -math.huge, 0, -math.huge
@@ -39,6 +40,11 @@ function Director.slow(active: boolean)
 	if active == slowActive then return end
 	slowActive, slowFrom, slowStart = active, slowDepth, os.clock()
 	Audio.focus(active, "slow")
+end
+
+function Director.wheel(active: boolean)
+	if active == wheelActive then return end
+	wheelActive, wheelFrom, wheelStart = active, wheelDepth, os.clock()
 end
 
 function Director.isPunching(): boolean
@@ -111,19 +117,22 @@ local function render(dt: number)
 	local allowed = View.allowMotion() and cam.CameraType == Enum.CameraType.Custom
 	if not allowed then
 		parryAt, lastDomino, shakeMag = -math.huge, -math.huge, 0
-		held, amplitude, slowDepth, slowFrom = nil, 0, 0, 0
-		slowStart = os.clock()
+		held, amplitude, slowDepth, slowFrom, wheelDepth, wheelFrom = nil, 0, 0, 0, 0, 0
+		slowStart, wheelStart = os.clock(), os.clock()
 		if not View.allowMotion(true) or cam.CameraType ~= Enum.CameraType.Custom then shoulder = 0 end
 	end
 	local now = os.clock()
 	local goal = if slowActive and allowed then 6 else 0
 	local t = math.clamp((now - slowStart) / (if slowActive then 0.10 else 0.24), 0, 1)
 	slowDepth = goal + (slowFrom - goal) * (1 - t)^2
+	local wGoal = if wheelActive and allowed then 4 else 0
+	local wt = math.clamp((now - wheelStart) / (if wheelActive then 0.15 else 0.18), 0, 1)
+	wheelDepth = wGoal + (wheelFrom - wGoal) * (1 - wt)^2
 	local age, heavy = now - pulseStart, amplitude > 2
 	local attack, release = if heavy then 0.07 else 0.065, if heavy then 0.28 else 0.19
 	if pulseStart == parryAt then attack, release = 0.045, 0.15 end
 	local pulse = if age < attack then 1 - (1 - age / attack)^2 else math.max(0, 1 - (age - attack) / release)^2
-	local fov = math.clamp(base - slowDepth - amplitude * pulse, 1, 120)
+	local fov = math.clamp(base - slowDepth - wheelDepth - amplitude * pulse, 1, 120)
 	if math.abs(fov - lastWritten) > 0.0001 then
 		cam.FieldOfView = fov
 		lastWritten = cam.FieldOfView
